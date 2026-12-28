@@ -1,0 +1,27 @@
+name: stocknest
+
+services:
+  stocknest:
+    build:
+      context: ..
+      dockerfile: deployments/Dockerfile
+    image: stocknest:local
+    restart: unless-stopped
+    init: true
+    command: ["serve", "--config", "/etc/stocknest/config.toml"]
+    environment:
+      STOCKNEST_ADMIN_HOST: 0.0.0.0
+      STOCKNEST_WEB_STATIC_DIR: /usr/share/stocknest/web
+    ports:
+      - "${STOCKNEST_PORT:-8080}:8080"
+    volumes:
+      - ../configs/config.toml:/etc/stocknest/config.toml:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s

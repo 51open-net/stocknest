@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>StockNest sidebar regression</title>
+<div id="app"></div>
+<output>Running</output>
+<script type="module">
+  import { createApp, nextTick } from 'vue'
+  import App from '../src/App.vue'
+  import '../src/styles.css'
+
+  const root = document.querySelector('#app')
+  const result = document.querySelector('output')
+  const tick = () => new Promise(resolve => requestAnimationFrame(resolve))
+  const calls = []
+  window.fetch = async url => {
+    const method = url.split('/').pop()
+    calls.push(method)
+    const payload = method === 'CurrentSession' ? { user: { username: 'demo' } }
+      : { quotes: [{ symbol: 'US.AAPL', name: '苹果', price: '190', currency: 'USD',
+        changePercent: '1', previousClose: '188', open: '189', high: '192', low: '187',
+        volume: '100', quotedAt: '2025-07-07T10:00:00-04:00' }] }
+    return { ok: true, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => payload }
+  }
+  createApp(App).mount(root)
+  await tick()
+  if (location.search === '?test') {
+    root.hidden = result.hidden = true
+    for (const width of [1280, 390]) {
+      const frame = document.createElement('iframe')
+      frame.width = width
+      frame.height = 400
+      frame.src = '?run'
+      document.body.append(frame)
+    }
+  } else if (!location.search) {
+    result.hidden = true
+  } else {
+    try {
+      const mobile = matchMedia('(max-width: 820px)').matches
+      const sidebar = root.querySelector('aside')
+      const visible = () => getComputedStyle(sidebar).visibility === 'visible'
+      async function choose(label) {
+        if (mobile) {
+          root.querySelector('.mobile-menu').click()
+          await nextTick()
+        }
+        if (!visible()) throw new Error('Missing sidebar')
+        const button = [...sidebar.querySelectorAll('button')].find(b => b.textContent.trim() === label)
+        if (!button || button.disabled) throw new Error(label)
+        button.click()
+        await tick()
+      }
+      if (visible() === mobile) throw new Error('Incorrect initial layout')
+      await choose('自选行情')
+      if (mobile && visible()) throw new Error('Drawer still open')
+      await choose('刷新行情')
+      if (calls.at(-1) !== 'RefreshQuotes') throw new Error('Refresh')
+      await choose('拉取分钟线')
+      const dialog = root.querySelector('dialog')
+      if (!dialog.open) throw new Error('Missing dialog')
+      dialog.close()
+      await choose('退出登录')
+      if (!root.querySelector('.login-shell') || calls.at(-1) !== 'Logout') throw new Error('Logout')
+      result.value = 'PASS ' + (mobile ? 'mobile' : 'desktop')
+      result.style = 'position:fixed;top:0;left:0'
+    } catch (error) {
+      result.value = 'FAIL ' + error.message
+      result.style = 'position:fixed;top:0;right:0;z-index:100'
+    }
+  }
+</script>
+</html>

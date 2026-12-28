@@ -1,0 +1,8 @@
+.git
+.gitignore
+.env
+*.out
+coverage.*
+stocknest
+web/node_modules
+web/dist

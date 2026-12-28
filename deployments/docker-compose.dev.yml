@@ -1,0 +1,19 @@
+services:
+  stocknest:
+    build:
+      target: development
+    image: stocknest:dev
+    command: ["go", "tool", "gowatch"]
+    restart: "no"
+    read_only: false
+    environment:
+      STOCKNEST_ADMIN_HOST: 0.0.0.0
+      STOCKNEST_WEB_STATIC_DIR: ""
+    volumes:
+      - ..:/src
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+
+volumes:
+  go-mod-cache:
+  go-build-cache:

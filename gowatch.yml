@@ -1,0 +1,17 @@
+appname: "stocknest"
+build_pkg: "./cmd"
+output: "./stocknest"
+run_cmd: "./stocknest"
+cmd_args:
+  - "serve"
+  - "--config"
+  - "configs/config.toml"
+watch_exts:
+  - .go
+  - .toml
+  - .env
+excluded_paths:
+  - web
+  - data
+vendor_watch: false
+log_level: "info"
