@@ -33,7 +33,7 @@ func taskMessage(r *model.TaskRun) *marketv1.TaskRun {
 		return nil
 	}
 	return &marketv1.TaskRun{Id: r.ID, Task: r.Task, Instance: r.Instance, TriggerType: r.TriggerType, UserId: r.UserID,
-		Scheduled: r.Scheduled, Started: r.Started, Finished: r.Finished, Status: r.Status, Total: int32(r.Total),
+		Scheduled: model.TaskMillis(r.Scheduled), Started: model.TaskMillis(r.Started), Finished: model.TaskMillis(r.Finished), Status: r.Status, Total: int32(r.Total),
 		Succeeded: int32(r.Succeeded), Failed: int32(r.Failed), Empty: int32(r.Empty), Rows: int32(r.Rows), Message: r.Message}
 }
 
@@ -90,7 +90,7 @@ func (s *MarketService) GetTaskRun(ctx context.Context, req *marketv1.GetTaskRun
 	}
 	out := &marketv1.GetTaskRunResponse{Run: taskMessage(row)}
 	for _, i := range items {
-		out.Items = append(out.Items, &marketv1.TaskItem{Symbol: i.Symbol, Source: i.Source, Status: i.Status, First: i.First, Last: i.Last, Duration: i.Duration, Rows: int32(i.Rows), Message: i.Message, Fallback: i.Fallback, Attempt: i.Attempt})
+		out.Items = append(out.Items, &marketv1.TaskItem{Symbol: i.Symbol, Source: i.Source, Status: i.Status, First: model.TaskMillis(i.First), Last: model.TaskMillis(i.Last), Duration: i.Duration, Rows: int32(i.Rows), Message: i.Message, Fallback: i.Fallback, Attempt: model.TaskMillis(i.Attempt)})
 	}
 	return out, nil
 }

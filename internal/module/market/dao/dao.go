@@ -1,6 +1,8 @@
 package dao
 
 import (
+	"fmt"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -11,6 +13,9 @@ import (
 func Migrate(conn *gorm.DB) error {
 	if err := renameCommonIndexes(conn); err != nil {
 		return err
+	}
+	if err := upgradeTaskTables(conn); err != nil {
+		return fmt.Errorf("migrate task tables: %w", err)
 	}
 	if err := conn.AutoMigrate(&model.TaskRun{}, &model.TaskItem{}, &model.TaskState{}); err != nil {
 		return err

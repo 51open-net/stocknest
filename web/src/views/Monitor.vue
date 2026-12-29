@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Download, History, RefreshCw, Search, X } fr
 import { getCollectionOverview, getTaskRun, listStockCollectionStatus, listTaskRuns } from '../api/monitor'
 import { labels, tasks } from '../constants/monitor'
 import type { Stock, Run, Overview, Detail } from '../types/monitor'
-import { duration, stamp } from '../utils/monitor'
+import { activeSchedules, duration, stamp, taskTimelines } from '../utils/monitor'
 
 defineProps<{ watched: string[]; admin: boolean }>()
 const emit = defineEmits<{ pull: [symbol: string]; access: [admin: boolean] }>()
@@ -33,8 +33,10 @@ const visible = computed(() => stocks.value.filter(s =>
   (!filter.value || (filter.value === 'issues' ? failures.includes(s.status) : filter.value === s.status)) &&
   (s.symbol + s.name).toUpperCase().includes(keyword.value.toUpperCase())))
 const schedules = computed(() => overview.value?.schedules ?? [])
+const active = computed(() => activeSchedules(schedules.value))
+const timelines = computed(() => taskTimelines(schedules.value))
 const scheduler = computed(() => {
-  const lines = schedules.value.filter(l => l.task === 'minutes')
+  const lines = (active.value.length ? active.value : schedules.value).filter(l => l.task === 'minutes')
   const live = lines.filter(l => l.next)
   return live.length > 1 ? 'duplicate' : live[0]?.status ?? lines[0]?.status ?? 'unknown'
 })
@@ -91,8 +93,14 @@ async function open(run: Run) {
     drawer.value?.showModal()
   } catch (e) { error.value = e instanceof Error ? e.message : '详情加载失败' }
 }
-function tooltip(r: Run) {
-  return stamp(r.scheduled) + ' · ' + labels[r.status] + (r.id ? ' · 成功 ' + (r.succeeded ?? 0) + '/' + (r.total ?? 0) + ' · ' + duration(r) : '')
+function tooltip({ run: r, count, missed }: { run: Run; count: number; missed: boolean }) {
+  const parts = [stamp(r.scheduled), labels[r.status]]
+  if (r.id) {
+    parts.push(r.instance, '成功 ' + (r.succeeded ?? 0) + '/' + (r.total ?? 0), duration(r))
+    if (count > 1) parts.push('共 ' + count + ' 个批次')
+    if (missed) parts.push('另有漏执行')
+  }
+  return parts.join(' · ')
 }
 onMounted(() => {
   load()
@@ -123,23 +131,25 @@ onUnmounted(() => { generation++; clearInterval(timer) })
         <button @click="router.push({ path: '/monitor/stocks', query: { filter: 'issues' } })">异常股票<strong :class="{ failed: abnormal.length }">{{ abnormal.length }}</strong><small>连续失败或延迟 ›</small></button>
       </div>
       <h2>定时任务 <small>每分钟检查</small></h2>
-      <div class="scroll"><table>
+      <div v-if="active.length" class="scroll"><table>
         <thead><tr><th>任务 / 实例</th><th>调度</th><th>心跳</th><th>上次检查</th><th>结果</th><th>最近成功</th><th>下次检查</th></tr></thead>
-        <tbody><tr v-for="line in schedules" :key="line.instance + line.task">
+        <tbody><tr v-for="line in active" :key="line.instance + line.task">
           <td>{{ tasks[line.task] }}<small>{{ line.instance }}</small></td><td :class="line.status">{{ labels[line.status] }}</td>
           <td>{{ stamp(line.heartbeat, true) }}</td><td>{{ stamp(line.last?.started, true) }}</td>
           <td><button v-if="line.last" :class="line.last.status" @click="open(line.last)">{{ labels[line.last.status] }}</button><span v-else>–</span></td>
           <td>{{ stamp(line.lastSuccess) }}</td><td>{{ stamp(line.next, true) }}</td>
         </tr></tbody>
       </table></div>
-      <p v-if="!schedules.length">尚未收到调度心跳，请检查服务和数据库迁移。</p>
-      <template v-else>
+      <p v-else-if="schedules.length">暂无活跃实例</p>
+      <p v-else>尚未收到调度心跳，请检查服务和数据库迁移。</p>
+      <template v-if="timelines.length">
         <h2>最近 60 分钟</h2>
         <div class="legend"><span v-for="s in ['success','partial','failed','no_data','running','skipped','missed','unknown']" :key="s"><i :class="s" />{{ labels[s] }}</span></div>
-        <div v-for="line in schedules" :key="line.instance + line.task" class="strip">
-          <span>{{ tasks[line.task] }}<small v-if="schedules.length > 2">{{ line.instance }}</small></span>
+        <div v-for="line in timelines" :key="line.task" class="strip">
+          <span>{{ tasks[line.task] }}</span>
           <div class="ticks">
-            <button v-for="r in line.timeline" :key="r.scheduled" :class="r.status" :aria-label="tooltip(r)" :title="tooltip(r)" :aria-disabled="!r.id" @click="open(r)" />
+            <button v-for="(slot, index) in line.timeline" :key="index" :class="[slot.run.status, { missed: slot.missed }]"
+              :aria-label="tooltip(slot)" :title="tooltip(slot)" :aria-disabled="!slot.run.id" @click="open(slot.run)" />
           </div>
         </div>
       </template>
@@ -161,9 +171,9 @@ onUnmounted(() => { generation++; clearInterval(timer) })
         <button class="secondary-button"><Search :size="14"/>查询</button>
       </form>
       <div class="scroll"><table>
-        <thead><tr><th>执行时间</th><th>任务</th><th>触发方式</th><th>状态</th><th>应处理</th><th>成功</th><th>失败</th><th>无数据</th><th>耗时</th><th>操作</th></tr></thead>
+        <thead><tr><th>执行时间</th><th>任务 / 实例</th><th>触发方式</th><th>状态</th><th>应处理</th><th>成功</th><th>失败</th><th>无数据</th><th>耗时</th><th>操作</th></tr></thead>
         <tbody><tr v-for="r in runs" :key="r.id">
-          <td>{{ stamp(r.started) }}</td><td>{{ tasks[r.task] }}</td><td>{{ labels[r.triggerType] }}</td><td :class="r.status">{{ labels[r.status] }}</td>
+          <td>{{ stamp(r.started) }}</td><td>{{ tasks[r.task] }}<small>{{ r.instance }}</small></td><td>{{ labels[r.triggerType] }}</td><td :class="r.status">{{ labels[r.status] }}</td>
           <td>{{ r.total ?? 0 }}</td><td>{{ r.succeeded ?? 0 }}</td><td>{{ r.failed ?? 0 }}</td><td>{{ r.empty ?? 0 }}</td><td>{{ duration(r) }}</td><td><button @click="open(r)">详情</button></td>
         </tr></tbody>
       </table></div>
@@ -226,7 +236,7 @@ td button:hover { text-decoration: underline; }
 .metrics button:hover { background: #e6ede7; }
 .metrics strong { display: block; font-size: 21px; margin: 6px 0; color: var(--ink); }
 small, p, th, footer, .legend { color: #62746f; font-size: 12px; font-weight: 400; }
-td small, .strip small { display: block; margin-top: 4px; }
+td small { display: block; margin-top: 4px; }
 h2 { font-size: 15px; margin: 24px 0 12px; }
 h2 small { margin-left: 8px; }
 form, p { margin: 16px 0; }
@@ -249,7 +259,7 @@ footer { justify-content: flex-end; margin-top: 10px; }
 .monitor .running { --tone: #4785c5; color: #246091; }
 .monitor .no_data { --tone: #9471b2; color: #704890; }
 .monitor .unknown { --tone: #dfe5e2; }
-.monitor .missed { background: transparent; border-color: var(--negative); }
+.monitor .missed { background: var(--tone, transparent); border-color: var(--negative); }
 dialog { width: min(940px,100%); max-width: 100%; height: 100dvh; max-height: none; margin: 0 0 0 auto; border: 0; padding: 22px; background: var(--canvas); color: var(--ink); }
 dialog::backdrop { background: #10221f55; }
 dialog h2 { margin: 0; }

@@ -21,13 +21,15 @@ func (s *Service) monitorError(err error) {
 
 // Keep heartbeats independent of provider latency and of the acquisition transaction.
 func (s *Service) RunMonitor(ctx context.Context, logger *slog.Logger, enabled bool) {
-	state := &model.TaskState{Instance: s.instance, Enabled: enabled, Boot: time.Now().UnixMilli()}
+	state := &model.TaskState{Instance: s.instance, Enabled: enabled, Boot: time.Now()}
 	beat := func(stopped bool) {
 		write, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 		defer cancel()
-		state.Heartbeat = time.Now().UnixMilli()
+		state.Heartbeat = time.Now()
 		state.Stopped = stopped
-		state.LastError = s.recordError.Load()
+		if last := s.recordError.Load(); last != 0 {
+			state.LastError = time.UnixMilli(last)
+		}
 		s.monitorError(s.states.Save(write, state))
 	}
 	beat(false)
@@ -66,7 +68,7 @@ type recording struct {
 }
 
 func (s *Service) begin(ctx context.Context, task, trigger string, userID int64, planned time.Time) *recording {
-	r := &recording{s: s, TaskRun: &model.TaskRun{Task: task, TriggerType: trigger, Instance: s.instance, UserID: userID, Started: time.Now().UnixMilli(), Scheduled: planned.UnixMilli(), Status: "running"}}
+	r := &recording{s: s, TaskRun: &model.TaskRun{Task: task, TriggerType: trigger, Instance: s.instance, UserID: userID, Started: time.Now(), Scheduled: planned, Status: "running"}}
 	write, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	if err := s.runs.Create(write, r.TaskRun); err != nil {
@@ -92,10 +94,10 @@ func reason(err error) string {
 }
 
 func (r *recording) add(start time.Time, m market.MinuteResult) {
-	item := model.TaskItem{RunID: r.ID, Task: r.Task, Symbol: m.Symbol, Attempt: start.UnixMilli(), Source: m.Source, Duration: time.Since(start).Milliseconds(), Rows: m.Count, Fallback: m.FallbackReason}
+	item := model.TaskItem{RunID: r.ID, Task: r.Task, Symbol: m.Symbol, Attempt: start, Source: m.Source, Duration: time.Since(start).Milliseconds(), Rows: m.Count, Fallback: m.FallbackReason}
 	if !m.First.IsZero() {
-		item.First = m.First.UnixMilli()
-		item.Last = m.Last.UnixMilli()
+		item.First = m.First
+		item.Last = m.Last
 	}
 	switch {
 	case errors.Is(m.Err, context.Canceled):
@@ -125,7 +127,7 @@ func (r *recording) end(ctx context.Context) {
 	if r.ID == 0 {
 		return
 	}
-	r.Finished = time.Now().UnixMilli()
+	r.Finished = time.Now()
 	switch {
 	case ctx.Err() != nil:
 		r.Status = "cancelled"

@@ -24,7 +24,7 @@ func (s *Service) GetTaskRun(ctx context.Context, id int64) (*model.TaskRun, []*
 
 func (s *Service) CollectionOverview(ctx context.Context) (market.Overview, error) {
 	now := time.Now()
-	since := now.Add(-24 * time.Hour).UnixMilli()
+	since := model.TaskDateTime(now.Add(-24 * time.Hour))
 	states, err := s.states.Find(ctx, &model.TaskStateFilter{Heartbeat: db.Gte(since)}, db.WithOrder("-heartbeat", nil))
 	if err != nil {
 		return market.Overview{}, err
@@ -48,7 +48,7 @@ func overview(now time.Time, states []*model.TaskState, runs []*model.TaskRun) m
 		k := key{r.Instance, r.Task}
 		grouped[k] = append(grouped[k], r)
 		if r.Task == "minutes" {
-			if r.Started >= midnight {
+			if r.Started.UnixMilli() >= midnight {
 				o.Today++
 			}
 			o.Success += r.Succeeded
@@ -56,16 +56,16 @@ func overview(now time.Time, states []*model.TaskState, runs []*model.TaskRun) m
 		}
 	}
 	for _, state := range states {
-		if state.LastError > o.Now-60*minuteMS {
+		if model.TaskMillis(state.LastError) > o.Now-60*minuteMS {
 			o.Incomplete = true
 		}
 		for _, task := range []string{"minutes", "settlement"} {
 			rows := grouped[key{state.Instance, task}]
-			line := market.ScheduleStatus{Instance: state.Instance, Task: task, Heartbeat: state.Heartbeat, Status: "normal"}
+			line := market.ScheduleStatus{Instance: state.Instance, Task: task, Heartbeat: model.TaskMillis(state.Heartbeat), Status: "normal"}
 			disabled := task == "minutes" && !state.Enabled
 			end := o.Now
-			if state.Stopped || o.Now-state.Heartbeat > 2*minuteMS {
-				end = state.Heartbeat
+			if state.Stopped || o.Now-line.Heartbeat > 2*minuteMS {
+				end = line.Heartbeat
 			}
 			if disabled {
 				line.Status = "disabled"
@@ -75,10 +75,11 @@ func overview(now time.Time, states []*model.TaskState, runs []*model.TaskRun) m
 				line.Status = "offline"
 			}
 			// Use the actual ticker phase. Never extrapolate across process lifetimes.
-			anchor := state.Boot
+			boot := state.Boot.UnixMilli()
+			anchor := boot
 			for _, r := range rows {
 				if r.TriggerType == "timer" {
-					anchor = r.Scheduled
+					anchor = r.Scheduled.UnixMilli()
 					break
 				}
 			}
@@ -89,10 +90,10 @@ func overview(now time.Time, states []*model.TaskState, runs []*model.TaskRun) m
 			}
 			slots := map[int64]*model.TaskRun{}
 			for _, r := range rows {
-				slots[(lastSlot-r.Scheduled+minuteMS/2)/minuteMS] = r
+				slots[(lastSlot-r.Scheduled.UnixMilli()+minuteMS/2)/minuteMS] = r
 				line.Last = r
 				if r.Status == "success" {
-					line.LastSuccess = r.Finished
+					line.LastSuccess = model.TaskMillis(r.Finished)
 				}
 			}
 			// Give the runner a short grace period to persist the start record.
@@ -101,7 +102,7 @@ func overview(now time.Time, states []*model.TaskState, runs []*model.TaskRun) m
 				r := slots[i]
 				if r == nil {
 					status := "unknown"
-					if !disabled && at >= state.Boot+minuteMS-1000 && at <= end-5000 {
+					if !disabled && at >= boot+minuteMS-1000 && at <= end-5000 {
 						status = "missed"
 						if task == "minutes" && at >= midnight {
 							o.Missed++
@@ -110,7 +111,7 @@ func overview(now time.Time, states []*model.TaskState, runs []*model.TaskRun) m
 							line.Status = "late"
 						}
 					}
-					r = &model.TaskRun{Scheduled: at, Status: status}
+					r = &model.TaskRun{Scheduled: time.UnixMilli(at), Status: status}
 				}
 				if i < 60 {
 					line.Timeline = append(line.Timeline, r)
@@ -119,7 +120,7 @@ func overview(now time.Time, states []*model.TaskState, runs []*model.TaskRun) m
 			if line.Status == "normal" || line.Status == "late" {
 				if r := line.Last; r != nil && r.Status == "running" {
 					line.Status = "running"
-					if o.Now-r.Started > minuteMS {
+					if o.Now-r.Started.UnixMilli() > minuteMS {
 						line.Status = "timeout"
 					}
 				}

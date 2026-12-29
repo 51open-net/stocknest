@@ -16,6 +16,27 @@
   const tick = () => new Promise(resolve => requestAnimationFrame(resolve))
   const calls = []
   let monitorAdmin = true
+  let liveInstances = ['demo']
+  const run = { id: '5', status: 'success', task: 'minutes', instance: 'demo', triggerType: 'timer',
+    total: 1, succeeded: 1, scheduled: '1800000000000', started: '1800000000000', finished: '1800000000100' }
+  const previous = { ...run, id: '4', instance: 'previous', status: 'failed', scheduled: '1799999940000' }
+  function schedules(instance, status) {
+    return ['minutes', 'settlement'].map(task => {
+      const timeline = Array.from({ length: 60 }, (_, i) => ({
+        scheduled: String(Number(run.started) - (59-i)*60000), status: 'unknown'
+      }))
+      if (task === 'minutes') {
+        if (instance === 'previous') timeline[58] = previous
+        if (instance === 'demo') {
+          timeline[58] = { ...run, scheduled: previous.scheduled }
+          timeline[59] = run
+        }
+        if (instance === 'offline') timeline[57].status = 'missed'
+      }
+      return { instance, task, status, heartbeat: run.started, timeline,
+        next: status === 'normal' ? '1800000060000' : undefined }
+    })
+  }
   const quotes = [quote('US.AAPL', '苹果', 'USD')]
   const stocks = []
   const exchanges = [{ code: 'US', name: '美股', timeZone: 'America/New_York', sessions: [{ open: '09:30', close: '16:00' }] }]
@@ -27,14 +48,13 @@
     const method = url.split('/').pop()
     calls.push(method)
     let payload = ['CurrentSession', 'Login'].includes(method) ? { user: { username: 'demo' } } : { quotes }
-    const run = { id: '5', status: 'success', task: 'minutes', instance: 'demo', triggerType: 'timer',
-      total: 1, succeeded: 1, scheduled: '1800000000000', started: '1800000000000', finished: '1800000000100' }
     if (method === 'ListStockCollectionStatus') payload = { admin: monitorAdmin, stocks: [{ symbol: 'US.AAPL', status: 'normal', latest: run.started }] }
     if (method === 'GetCollectionOverview') payload = { now: run.started, today: 60, attempts: 60, success: 60,
-      schedules: [{ ...run, status: 'normal', last: run, heartbeat: run.started, next: '1800000060000',
-        timeline: Array.from({ length: 60 }, (_, i) => ({ ...run, scheduled: String(Number(run.started) - (59-i)*60000) })) }] }
-    if (method === 'GetTaskRun') payload = { run, items: [{ symbol: 'US.AAPL', source: 'tencent', status: 'fallback_success' }] }
-    if (method === 'ListTaskRuns') payload = { runs: [run] }
+      schedules: [...liveInstances.flatMap(id => schedules(id, 'normal')),
+        ...schedules('previous', 'stopped'), ...schedules('offline', 'offline')] }
+    if (method === 'GetTaskRun') payload = { run: JSON.parse(options.body).id === previous.id ? previous : run,
+      items: [{ symbol: 'US.AAPL', source: 'tencent', status: 'fallback_success' }] }
+    if (method === 'ListTaskRuns') payload = { runs: [run, previous] }
     if (method === 'ListStocks') payload = { stocks }
     if (method === 'ListExchanges') payload = { exchanges }
     if (method === 'AddExchange') {
@@ -185,14 +205,28 @@
       checkPage('/monitor/overview', '运行概览')
       if (mobile && visible()) throw new Error('Monitor drawer still open')
       let monitor = root.querySelector('.monitor')
-      if (monitor.querySelectorAll('.ticks button').length !== 60 || document.documentElement.scrollWidth > innerWidth) throw new Error('Monitor layout')
-      monitor.querySelector('.ticks button').click()
+      const strips = monitor.querySelectorAll('.ticks')
+      if (strips.length !== 2 || [...strips].some(s => s.children.length !== 60) || document.documentElement.scrollWidth > innerWidth) throw new Error('Monitor layout')
+      const activeRows = () => monitor.querySelectorAll('table')[0].querySelectorAll('tbody tr')
+      if (activeRows().length !== 2 || ![...activeRows()].every(r => r.textContent.includes('demo'))) throw new Error('Inactive schedules')
+      const slots = strips[0].children
+      if (!slots[57].matches('.missed') || !slots[58].matches('.failed') || !slots[59].matches('.success')) throw new Error('Merged timeline')
+      slots[58].click()
       await tick()
       const detail = monitor.querySelector('dialog')
-      if (!detail.open || !detail.textContent.includes('备用源成功')) throw new Error('Task detail')
+      if (!detail.open || !detail.textContent.includes('备用源成功') || !detail.textContent.includes('previous')) throw new Error('Task detail')
       detail.close()
+      liveInstances.push('second')
+      monitor.querySelector('header button').click()
+      await tick()
+      if (!monitor.querySelector('.duplicate') || activeRows().length !== 4 || monitor.querySelectorAll('.ticks').length !== 2) throw new Error('Duplicate scheduler')
+      liveInstances = []
+      monitor.querySelector('header button').click()
+      await tick()
+      if (!monitor.textContent.includes('暂无活跃实例') || !monitor.querySelector('.ticks .failed')) throw new Error('Stopped scheduler history')
       await choose('执行记录')
       checkPage('/monitor/runs', '执行记录')
+      if (!root.querySelector('.monitor tbody').textContent.includes('previous')) throw new Error('Missing historical instance')
       await choose('股票采集状态')
       checkPage('/monitor/stocks', '股票采集状态')
       monitor = root.querySelector('.monitor')

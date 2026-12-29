@@ -34,10 +34,10 @@ func (d *taskRunDAO) List(ctx context.Context, q market.RunQuery) ([]*model.Task
 	}
 	opts := []db.Option{db.WithOrder("-started,-id", nil), db.WithPaging(q.Page, 25)}
 	if q.Start > 0 {
-		opts = append(opts, db.WithWhere("started >= ?", q.Start))
+		opts = append(opts, db.WithWhere("started >= ?", model.TaskDateTime(time.UnixMilli(q.Start))))
 	}
 	if q.End > 0 {
-		opts = append(opts, db.WithWhere("started < ?", q.End))
+		opts = append(opts, db.WithWhere("started < ?", model.TaskDateTime(time.UnixMilli(q.End))))
 	}
 	if q.Symbol != "" {
 		opts = append(opts, db.WithWhere("EXISTS (SELECT 1 FROM market_task_items i WHERE i.run_id = market_task_runs.id AND i.symbol = ?)", q.Symbol))
@@ -48,19 +48,20 @@ func (d *taskRunDAO) List(ctx context.Context, q market.RunQuery) ([]*model.Task
 // Bound each delete and avoid dialect-specific DELETE LIMIT syntax.
 func (d *taskRunDAO) Maintain(ctx context.Context, now int64) error {
 	return d.Transaction(ctx, func(tx *gorm.DB) error {
-		stale := now - 2*time.Minute.Milliseconds()
+		at := time.UnixMilli(now)
+		stale := model.TaskDateTime(at.Add(-2 * time.Minute))
 		live := tx.Model(&model.TaskState{}).Select("instance").Where("heartbeat >= ? AND stopped = ?", stale, false)
-		if err := tx.Model(&model.TaskRun{}).Where("status = ? AND started < ? AND instance NOT IN (?)", "running", stale, live).Updates(map[string]any{"status": "interrupted", "finished": now}).Error; err != nil {
+		if err := tx.Model(&model.TaskRun{}).Where("status = ? AND started < ? AND instance NOT IN (?)", "running", stale, live).Updates(map[string]any{"status": "interrupted", "finished": model.TaskDateTime(at)}).Error; err != nil {
 			return err
 		}
-		day := int64(86400000)
+		const day = 24 * time.Hour
 		for _, p := range []struct {
 			row    any
 			column string
-			days   int64
+			days   time.Duration
 		}{{&model.TaskItem{}, "attempt", 14}, {&model.TaskRun{}, "started", 90}} {
 			var ids []int64
-			if err := tx.Model(p.row).Where(p.column+" < ?", now-p.days*day).Limit(2000).Pluck("id", &ids).Error; err != nil {
+			if err := tx.Model(p.row).Where(p.column+" < ?", model.TaskDateTime(at.Add(-p.days*day))).Limit(2000).Pluck("id", &ids).Error; err != nil {
 				return err
 			}
 			if len(ids) > 0 {
@@ -69,6 +70,6 @@ func (d *taskRunDAO) Maintain(ctx context.Context, now int64) error {
 				}
 			}
 		}
-		return tx.Where("heartbeat < ?", now-90*day).Delete(&model.TaskState{}).Error
+		return tx.Where("heartbeat < ?", model.TaskDateTime(at.Add(-90*day))).Delete(&model.TaskState{}).Error
 	})
 }

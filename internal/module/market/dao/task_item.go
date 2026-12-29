@@ -26,15 +26,15 @@ func (d *taskItemDAO) StockStats(ctx context.Context, symbols []string) ([]marke
 	for batch := range slices.Chunk(symbols, 500) {
 		var rows []struct {
 			market.StockStatus
-			OpenTime string
+			OpenTime, LastAttempt, LastSuccess time.Time `gorm:"type:datetime(3);serializer:task_utc"`
 		}
 		if err := d.conn.WithContext(ctx).Raw(`SELECT w.symbol,s.exchange_id,
  COALESCE(s.name,
  (SELECT name FROM market_quotes WHERE symbol=w.symbol ORDER BY open_time DESC LIMIT 1),'') AS name,
- COALESCE((SELECT MAX(open_time) FROM market_kline_minute WHERE stock_id=s.id),'') AS open_time,
- COALESCE(a.attempt,0) AS attempt, COALESCE(a.success,0) AS success,
+ (SELECT MAX(open_time) FROM market_kline_minute WHERE stock_id=s.id) AS open_time,
+ a.attempt AS last_attempt, a.success AS last_success,
  (SELECT COUNT(*) FROM market_task_items f WHERE f.symbol=w.symbol AND f.task='minutes'
- AND f.attempt > COALESCE(a.reset_at,0) AND f.status='failed') AS failures
+ AND (a.reset_at IS NULL OR f.attempt > a.reset_at) AND f.status='failed') AS failures
  FROM (SELECT symbol FROM market_watches WHERE symbol IN (?) UNION SELECT symbol FROM market_stocks WHERE symbol IN (?)) w
  LEFT JOIN market_stocks s ON s.symbol=w.symbol
  LEFT JOIN (SELECT symbol, MAX(attempt) AS attempt,
@@ -44,13 +44,9 @@ func (d *taskItemDAO) StockStats(ctx context.Context, symbols []string) ([]marke
 			return nil, err
 		}
 		for _, row := range rows {
-			if row.OpenTime != "" {
-				at, err := time.Parse(time.DateTime, row.OpenTime)
-				if err != nil {
-					return nil, err
-				}
-				row.Latest = at.UnixMilli()
-			}
+			row.Latest = model.TaskMillis(row.OpenTime)
+			row.Attempt = model.TaskMillis(row.LastAttempt)
+			row.Success = model.TaskMillis(row.LastSuccess)
 			result = append(result, row.StockStatus)
 		}
 	}

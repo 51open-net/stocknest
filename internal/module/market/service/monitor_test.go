@@ -32,7 +32,7 @@ func TestMonitorRecords(t *testing.T) {
 		{Symbol: stock.Symbol, Err: errors.New("private")},
 		{Symbol: stock.Symbol, Count: 1, First: now, Last: now},
 	} {
-		at := now.Add(time.Duration(j-3) * time.Minute)
+		at := now.Add(time.Duration(j-3) * time.Minute).Add(123 * time.Millisecond)
 		task, trigger := "minutes", "timer"
 		if j == 2 {
 			task, trigger = "pull", "manual"
@@ -51,33 +51,35 @@ func TestMonitorRecords(t *testing.T) {
 		t.Fatalf("items %v %v", items, err)
 	}
 	rows, err := s.StockStatus(ctx, 1, false)
-	if err != nil || len(rows) != 1 || rows[0].Failures != 1 || rows[0].Latest != now.UnixMilli() || rows[0].Success != now.Add(-3*time.Minute).UnixMilli() {
+	if err != nil || len(rows) != 1 || rows[0].Failures != 1 || rows[0].Latest != now.UnixMilli() ||
+		rows[0].Success != now.Add(-3*time.Minute).UnixMilli()+123 || rows[0].Attempt != now.Add(-2*time.Minute).UnixMilli()+123 {
 		t.Fatalf("stats %+v %v", rows, err)
 	}
 	if other, err := s.StockStatus(ctx, 2, false); err != nil || len(other) != 0 {
 		t.Fatalf("other %v %v", other, err)
 	}
-	orphan := &model.TaskRun{Status: "running", Started: now.Add(-5 * time.Minute).UnixMilli(), Instance: "dead"}
+	orphan := &model.TaskRun{Status: "running", Started: now.Add(-5 * time.Minute), Instance: "dead"}
 	if err := conn.Create(orphan).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := s.runs.Maintain(ctx, now.Add(15*24*time.Hour).UnixMilli()); err != nil {
+	cleanup := now.Add(15*24*time.Hour + 456*time.Millisecond)
+	if err := s.runs.Maintain(ctx, cleanup.UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
 	r, items, err := s.GetTaskRun(ctx, runs[0].ID)
 	if err != nil || len(items) != 0 || r.Status != "success" {
 		t.Fatalf("retention %v %v %v", r, items, err)
 	}
-	if r, _, err := s.GetTaskRun(ctx, orphan.ID); err != nil || r.Status != "interrupted" {
+	if r, _, err := s.GetTaskRun(ctx, orphan.ID); err != nil || r.Status != "interrupted" || !r.Finished.Equal(cleanup) {
 		t.Fatal(r, err)
 	}
 }
 
 func TestMonitorTimeline(t *testing.T) {
 	now := time.Date(2026, 12, 28, 10, 30, 0, 0, beijing)
-	at := now.Add(-10 * time.Second).UnixMilli()
-	state := &model.TaskState{Instance: "a", Enabled: true, Boot: at - 3*minuteMS, Heartbeat: at}
-	runs := []*model.TaskRun{{Instance: "a", Task: "minutes", TriggerType: "timer", Scheduled: at - 2*minuteMS, Started: at - 2*minuteMS, Status: "success", Succeeded: 2}, {Instance: "a", Task: "minutes", TriggerType: "timer", Scheduled: at, Started: at, Status: "skipped"}}
+	at := now.Add(-10 * time.Second)
+	state := &model.TaskState{Instance: "a", Enabled: true, Boot: at.Add(-3 * time.Minute), Heartbeat: at}
+	runs := []*model.TaskRun{{Instance: "a", Task: "minutes", TriggerType: "timer", Scheduled: at.Add(-2 * time.Minute), Started: at.Add(-2 * time.Minute), Status: "success", Succeeded: 2}, {Instance: "a", Task: "minutes", TriggerType: "timer", Scheduled: at, Started: at, Status: "skipped"}}
 	o := overview(now, []*model.TaskState{state}, runs)
 	line := o.Schedules[0]
 	if o.Today != 2 || o.Missed != 1 || o.Success != 2 || len(line.Timeline) != 60 || line.Timeline[58].Status != "missed" || line.Timeline[59].Status != "skipped" {
