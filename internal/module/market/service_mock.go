@@ -74,6 +74,51 @@ func (m *MockService) EXPECT() *MockServiceMockRecorder {
 	return m.recorder
 }
 
+// AddExchange mocks base method.
+func (m *MockService) AddExchange(ctx context.Context, exchange model.Exchange) (*model.Exchange, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AddExchange", ctx, exchange)
+	ret0, _ := ret[0].(*model.Exchange)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AddExchange indicates an expected call of AddExchange.
+func (mr *MockServiceMockRecorder) AddExchange(ctx, exchange interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddExchange", reflect.TypeOf((*MockService)(nil).AddExchange), ctx, exchange)
+}
+
+// AddStock mocks base method.
+func (m *MockService) AddStock(ctx context.Context, input string) (*model.Stock, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AddStock", ctx, input)
+	ret0, _ := ret[0].(*model.Stock)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AddStock indicates an expected call of AddStock.
+func (mr *MockServiceMockRecorder) AddStock(ctx, input interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddStock", reflect.TypeOf((*MockService)(nil).AddStock), ctx, input)
+}
+
+// CollectionOverview mocks base method.
+func (m *MockService) CollectionOverview(arg0 context.Context) (Overview, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CollectionOverview", arg0)
+	ret0, _ := ret[0].(Overview)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CollectionOverview indicates an expected call of CollectionOverview.
+func (mr *MockServiceMockRecorder) CollectionOverview(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CollectionOverview", reflect.TypeOf((*MockService)(nil).CollectionOverview), arg0)
+}
+
 // Follow mocks base method.
 func (m *MockService) Follow(ctx context.Context, userID int64, input string) error {
 	m.ctrl.T.Helper()
@@ -118,6 +163,22 @@ func (mr *MockServiceMockRecorder) GetMinutes(ctx, userID, symbol, date interfac
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMinutes", reflect.TypeOf((*MockService)(nil).GetMinutes), ctx, userID, symbol, date)
 }
 
+// GetTaskRun mocks base method.
+func (m *MockService) GetTaskRun(arg0 context.Context, arg1 int64) (*model.TaskRun, []*model.TaskItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTaskRun", arg0, arg1)
+	ret0, _ := ret[0].(*model.TaskRun)
+	ret1, _ := ret[1].([]*model.TaskItem)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// GetTaskRun indicates an expected call of GetTaskRun.
+func (mr *MockServiceMockRecorder) GetTaskRun(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTaskRun", reflect.TypeOf((*MockService)(nil).GetTaskRun), arg0, arg1)
+}
+
 // List mocks base method.
 func (m *MockService) List(ctx context.Context, userID int64) ([]model.Quote, error) {
 	m.ctrl.T.Helper()
@@ -131,6 +192,51 @@ func (m *MockService) List(ctx context.Context, userID int64) ([]model.Quote, er
 func (mr *MockServiceMockRecorder) List(ctx, userID interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockService)(nil).List), ctx, userID)
+}
+
+// ListExchanges mocks base method.
+func (m *MockService) ListExchanges(ctx context.Context) ([]*model.Exchange, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListExchanges", ctx)
+	ret0, _ := ret[0].([]*model.Exchange)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListExchanges indicates an expected call of ListExchanges.
+func (mr *MockServiceMockRecorder) ListExchanges(ctx interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListExchanges", reflect.TypeOf((*MockService)(nil).ListExchanges), ctx)
+}
+
+// ListStocks mocks base method.
+func (m *MockService) ListStocks(ctx context.Context) ([]*model.Stock, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListStocks", ctx)
+	ret0, _ := ret[0].([]*model.Stock)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListStocks indicates an expected call of ListStocks.
+func (mr *MockServiceMockRecorder) ListStocks(ctx interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListStocks", reflect.TypeOf((*MockService)(nil).ListStocks), ctx)
+}
+
+// ListTaskRuns mocks base method.
+func (m *MockService) ListTaskRuns(arg0 context.Context, arg1 RunQuery) ([]*model.TaskRun, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTaskRuns", arg0, arg1)
+	ret0, _ := ret[0].([]*model.TaskRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTaskRuns indicates an expected call of ListTaskRuns.
+func (mr *MockServiceMockRecorder) ListTaskRuns(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTaskRuns", reflect.TypeOf((*MockService)(nil).ListTaskRuns), arg0, arg1)
 }
 
 // PullMinutes mocks base method.
@@ -185,6 +291,48 @@ func (m *MockService) RunMinuteSync(ctx context.Context, logger *slog.Logger) {
 func (mr *MockServiceMockRecorder) RunMinuteSync(ctx, logger interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunMinuteSync", reflect.TypeOf((*MockService)(nil).RunMinuteSync), ctx, logger)
+}
+
+// RunMonitor mocks base method.
+func (m *MockService) RunMonitor(arg0 context.Context, arg1 *slog.Logger, arg2 bool) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "RunMonitor", arg0, arg1, arg2)
+}
+
+// RunMonitor indicates an expected call of RunMonitor.
+func (mr *MockServiceMockRecorder) RunMonitor(arg0, arg1, arg2 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunMonitor", reflect.TypeOf((*MockService)(nil).RunMonitor), arg0, arg1, arg2)
+}
+
+// SetTradingHours mocks base method.
+func (m *MockService) SetTradingHours(ctx context.Context, code string, sessions []model.TradingSession) (*model.Exchange, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetTradingHours", ctx, code, sessions)
+	ret0, _ := ret[0].(*model.Exchange)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetTradingHours indicates an expected call of SetTradingHours.
+func (mr *MockServiceMockRecorder) SetTradingHours(ctx, code, sessions interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetTradingHours", reflect.TypeOf((*MockService)(nil).SetTradingHours), ctx, code, sessions)
+}
+
+// StockStatus mocks base method.
+func (m *MockService) StockStatus(arg0 context.Context, arg1 int64, arg2 bool) ([]StockStatus, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StockStatus", arg0, arg1, arg2)
+	ret0, _ := ret[0].([]StockStatus)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StockStatus indicates an expected call of StockStatus.
+func (mr *MockServiceMockRecorder) StockStatus(arg0, arg1, arg2 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StockStatus", reflect.TypeOf((*MockService)(nil).StockStatus), arg0, arg1, arg2)
 }
 
 // Unfollow mocks base method.

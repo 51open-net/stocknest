@@ -29,7 +29,8 @@ const actionsDisabled = computed(() => !!pending.value || !quotes.value.length)
 defineExpose({
   actionsDisabled,
   refresh: () => request('RefreshQuotes'),
-  openMinutes: () => minutePull.value?.open(),
+  symbols: computed(() => quotes.value.map(q => q.symbol)),
+  openMinutes: (symbol?: string) => minutePull.value?.open(symbol),
 })
 
 async function request(method: Method, code?: string) {

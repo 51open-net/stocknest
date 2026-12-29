@@ -33,7 +33,10 @@ type Config struct {
 }
 
 type Market struct {
-	MinuteSync bool `toml:"minute_sync" env:"MINUTE_SYNC"`
+	MonitorAdmins []string `toml:"monitor_admins" env:"MONITOR_ADMINS"`
+	DelayMinutes  int      `toml:"delay_minutes" env:"DELAY_MINUTES"`
+	StaleMinutes  int      `toml:"stale_minutes" env:"STALE_MINUTES"`
+	MinuteSync    bool     `toml:"minute_sync" env:"MINUTE_SYNC"`
 }
 
 // Init 依赖注册
@@ -128,7 +131,7 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("read config: %w", err)
 	}
 
-	cfg := Config{Market: Market{MinuteSync: true}}
+	cfg := Config{Market: Market{MinuteSync: true, DelayMinutes: 3, StaleMinutes: 5}}
 	if err := toml.Unmarshal(contents, &cfg); err != nil {
 		return Config{}, fmt.Errorf("decode config: %w", err)
 	}
@@ -168,6 +171,9 @@ func Load(path string) (Config, error) {
 		if err != nil {
 			return Config{}, fmt.Errorf("parse database.conn_max_lifetime: %w", err)
 		}
+	}
+	if cfg.Market.DelayMinutes < 1 || cfg.Market.StaleMinutes <= cfg.Market.DelayMinutes {
+		return Config{}, errors.New("market.stale_minutes must exceed positive market.delay_minutes")
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err

@@ -7,7 +7,7 @@ import (
 	"math/big"
 	"reflect"
 	"slices"
-	"strings"
+
 	"time"
 
 	"github.com/51open-net/stocknest/internal/module/market"
@@ -19,29 +19,11 @@ type KLineAggregator struct{ now func() time.Time }
 
 const settlementDelay = 3 * time.Minute
 
-func exchangeZone(symbol string) *time.Location {
-	if strings.HasPrefix(symbol, "US.") {
-		return model.ExchangeZone("USD")
-	}
-	return beijing
-}
-
-func sessionClose(day market.TradingDay) time.Time {
-	hour := 15
-	if strings.HasPrefix(day.Symbol, "HK.") || strings.HasPrefix(day.Symbol, "US.") {
-		hour = 16
-	}
-	zone := exchangeZone(day.Symbol)
-	y, m, d := day.Start.In(zone).Date()
-	return time.Date(y, m, d, hour, 0, 0, 0, zone).UTC()
-}
-
-// TradingDay uses the local exchange date, including New York DST transitions.
-func (KLineAggregator) TradingDay(row model.MinuteKLine) market.TradingDay {
-	zone := exchangeZone(row.Symbol)
-	y, m, d := row.OpenTime.In(zone).Date()
+// tradingDay uses the exchange-local date, including DST transitions.
+func tradingDay(stockID int64, at time.Time, zone *time.Location) market.TradingDay {
+	y, m, d := at.In(zone).Date()
 	start := time.Date(y, m, d, 0, 0, 0, 0, zone)
-	return market.TradingDay{Symbol: row.Symbol, Start: start.UTC(), End: start.AddDate(0, 0, 1).UTC()}
+	return market.TradingDay{StockID: stockID, Start: start.UTC(), End: start.AddDate(0, 0, 1).UTC()}
 }
 
 // Update only revisits affected hours that have passed the settlement delay.
@@ -51,11 +33,23 @@ func (a KLineAggregator) Update(tx market.KLineTx, rows []model.MinuteKLine) err
 		now = a.now()
 	}
 	cutoff := now.Add(-settlementDelay)
+	hours := make(map[int64]schedule)
 	groups := make(map[market.TradingDay]map[time.Time]bool)
 	for _, row := range rows {
+		id := row.StockID
+		if _, ok := hours[id]; !ok {
+			e, err := tx.StockExchange(id)
+			if err != nil {
+				return fmt.Errorf("load exchange for stock %d: %w", id, err)
+			}
+			hours[id], err = tradingHours(e)
+			if err != nil {
+				return err
+			}
+		}
 		hour := row.OpenTime.UTC().Truncate(time.Hour)
-		day := a.TradingDay(row)
-		if hour.Add(time.Hour).After(cutoff) && sessionClose(day).After(cutoff) {
+		day := tradingDay(id, row.OpenTime, hours[id].zone)
+		if hour.Add(time.Hour).After(cutoff) && hours[id].sessionClose(day.Start).After(cutoff) {
 			continue
 		}
 		if groups[day] == nil {
@@ -64,8 +58,9 @@ func (a KLineAggregator) Update(tx market.KLineTx, rows []model.MinuteKLine) err
 		groups[day][hour] = true
 	}
 	for day, touched := range groups {
-		if err := settleDay(tx, day, touched, !sessionClose(day).After(cutoff), true); err != nil {
-			return fmt.Errorf("settle %s at %s: %w", day.Symbol, day.Start, err)
+		closed := !hours[day.StockID].sessionClose(day.Start).After(cutoff)
+		if err := settleDay(tx, day, touched, closed, true); err != nil {
+			return fmt.Errorf("settle stock %d at %s: %w", day.StockID, day.Start, err)
 		}
 	}
 	return nil
@@ -105,7 +100,7 @@ func settleDay(tx market.KLineTx, day market.TradingDay, touched map[time.Time]b
 	}
 	if closed && stored == nil && correction {
 		// The closing print may arrive before the scheduler settles the last hour.
-		rows, err := tx.Minutes(day.Symbol, day.Start, day.End)
+		rows, err := tx.Minutes(day.StockID, day.Start, day.End)
 		if err != nil {
 			return err
 		}
@@ -118,7 +113,7 @@ func settleDay(tx market.KLineTx, day market.TradingDay, touched map[time.Time]b
 		}
 	} else {
 		for _, hour := range slices.SortedFunc(maps.Keys(touched), time.Time.Compare) {
-			rows, err := tx.Minutes(day.Symbol, hour, hour.Add(time.Hour))
+			rows, err := tx.Minutes(day.StockID, hour, hour.Add(time.Hour))
 			if err != nil {
 				return err
 			}
@@ -157,7 +152,7 @@ func sortHours(hours []model.HourKLine) {
 // Aggregate expects one trading day's minutes in ascending time order.
 func (KLineAggregator) Aggregate(day market.TradingDay, minutes []model.MinuteKLine) ([]model.HourKLine, model.DayKLine, error) {
 	if len(minutes) == 0 {
-		return nil, model.DayKLine{}, fmt.Errorf("missing minutes for %s starting at %s", day.Symbol, day.Start)
+		return nil, model.DayKLine{}, fmt.Errorf("missing minutes for stock %d starting at %s", day.StockID, day.Start)
 	}
 	hours, err := hourlyLines(minutes)
 	if err != nil {
@@ -199,7 +194,7 @@ func aggregate[T model.MinuteKLine | model.HourKLine](rows []T, start time.Time)
 		row := model.MinuteKLine(raw)
 		line.Close = row.Close
 		if row.Volume > math.MaxInt64-line.Volume {
-			return line, fmt.Errorf("volume overflow for %s at %s", line.Symbol, start)
+			return line, fmt.Errorf("volume overflow for stock %d at %s", line.StockID, start)
 		}
 		line.Volume += row.Volume
 		if line.Source != row.Source {

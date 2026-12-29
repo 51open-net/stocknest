@@ -4,9 +4,9 @@ import "github.com/51open-net/stocknest/pkg/db"
 
 type User struct {
 	db.Model
-	Username     string `gorm:"type:varchar(191);not null;uniqueIndex:uk_auth_users_username"`
+	Username     string `gorm:"type:varchar(191);not null;uniqueIndex:uk_username"`
 	PasswordHash []byte `gorm:"type:varbinary(255);not null"`
-	Status       string `gorm:"type:varchar(32);not null;default:'enabled';index:idx_auth_users_status"`
+	Status       string `gorm:"type:varchar(32);not null;default:'enabled';index:idx_status"`
 }
 
 func (User) TableName() string { return "user_users" }

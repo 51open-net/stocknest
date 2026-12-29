@@ -64,7 +64,7 @@ func (s *Service) fetchMinutes(ctx context.Context, symbol string, days int) ([]
 }
 
 // Eastmoney timestamps are in Beijing time, including US sessions.
-func parseMinutes(symbol string, lines []string, start, end time.Time) ([]model.MinuteKLine, error) {
+func parseMinutes(stockID int64, lines []string, start, end time.Time) ([]model.MinuteKLine, error) {
 	var rows []model.MinuteKLine
 	for _, line := range lines {
 		f := strings.Split(line, ",")
@@ -87,7 +87,7 @@ func parseMinutes(symbol string, lines []string, start, end time.Time) ([]model.
 		if err != nil || n < 0 || strings.Trim(f[2], "0.") == "" {
 			return nil, market.ErrUnavailable
 		}
-		row := model.MinuteKLine{Symbol: symbol, OpenTime: at.UTC(), Close: f[2], High: &f[3], Low: &f[4], Volume: n, Source: "eastmoney"}
+		row := model.MinuteKLine{StockID: stockID, OpenTime: at.UTC(), Close: f[2], High: &f[3], Low: &f[4], Volume: n, Source: "eastmoney"}
 		if strings.Trim(f[1], "0.") != "" {
 			row.Open = &f[1]
 		}

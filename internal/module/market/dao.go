@@ -10,8 +10,21 @@ import (
 
 //go:generate mockgen -source $GOFILE -destination ./dao_mock.go -package $GOPACKAGE
 
+type ExchangeDAO interface {
+	Find(context.Context, *model.ExchangeFilter, ...db.Option) ([]*model.Exchange, error)
+	FindOne(context.Context, *model.ExchangeFilter, ...db.Option) (*model.Exchange, error)
+	Create(context.Context, *model.Exchange, ...db.Option) error
+	Save(context.Context, *model.Exchange, ...db.Option) error
+}
+
+type StockDAO interface {
+	FindOne(context.Context, *model.StockFilter, ...db.Option) (*model.Stock, error)
+	Find(context.Context, *model.StockFilter, ...db.Option) ([]*model.Stock, error)
+	Create(context.Context, *model.Stock, ...db.Option) error
+}
+
 type WatchDAO interface {
-	Follow(ctx context.Context, userID int64, q model.Quote) error
+	Follow(ctx context.Context, userID int64, stock *model.Stock, q model.Quote) error
 	Delete(context.Context, *model.WatchFilter) (int64, error)
 	Symbols(ctx context.Context, userID int64) ([]string, error)
 	AllSymbols(ctx context.Context) ([]string, error)
@@ -23,16 +36,17 @@ type QuoteDAO interface {
 }
 
 type MinuteKLineDAO interface {
-	LastMinute(ctx context.Context, symbol string) (time.Time, error)
+	LastMinute(ctx context.Context, stockID int64) (time.Time, error)
 	SaveMinutes(ctx context.Context, rows []model.MinuteKLine) error
 	WithKLines(ctx context.Context, write bool, fn func(KLineTx) error) error
-	MinuteSymbols(ctx context.Context) ([]string, error)
-	MinuteHours(ctx context.Context, symbol string, since time.Time) ([]time.Time, error)
+	MinuteStocks(ctx context.Context) ([]model.Stock, error)
+	MinuteHours(ctx context.Context, stockID int64, since time.Time) ([]time.Time, error)
 }
 
 // KLineTx scopes ordered reads and aggregate writes to one database transaction.
 type KLineTx interface {
-	Minutes(symbol string, start, end time.Time) ([]model.MinuteKLine, error)
+	StockExchange(stockID int64) (*model.Exchange, error)
+	Minutes(stockID int64, start, end time.Time) ([]model.MinuteKLine, error)
 	Hours(day TradingDay) ([]model.HourKLine, error)
 	Day(day TradingDay) (*model.DayKLine, error)
 	SaveHours([]model.HourKLine) error
@@ -41,6 +55,26 @@ type KLineTx interface {
 
 type HourKLineDAO interface {
 	CreateInBatches(context.Context, []model.HourKLine, int, ...db.Option) error
+}
+
+type TaskRunDAO interface {
+	Create(context.Context, *model.TaskRun, ...db.Option) error
+	Finish(context.Context, *model.TaskRun, []model.TaskItem) error
+	Find(context.Context, *model.TaskRunFilter, ...db.Option) ([]*model.TaskRun, error)
+	FindOneByID(context.Context, int64) (*model.TaskRun, error)
+	List(context.Context, RunQuery) ([]*model.TaskRun, error)
+	Maintain(context.Context, int64) error
+}
+
+type TaskItemDAO interface {
+	CreateInBatches(context.Context, []model.TaskItem, int, ...db.Option) error
+	Find(context.Context, *model.TaskItemFilter, ...db.Option) ([]*model.TaskItem, error)
+	StockStats(context.Context, []string) ([]StockStatus, error)
+}
+
+type TaskStateDAO interface {
+	Save(context.Context, *model.TaskState, ...db.Option) error
+	Find(context.Context, *model.TaskStateFilter, ...db.Option) ([]*model.TaskState, error)
 }
 
 type DayKLineDAO interface {

@@ -1,0 +1,104 @@
+package service
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/51open-net/stocknest/internal/module/market"
+	"github.com/51open-net/stocknest/internal/module/market/model"
+)
+
+func TestMonitorRecords(t *testing.T) {
+	s, conn := testService(t)
+	ctx := t.Context()
+	var exchange model.Exchange
+	if err := conn.Where("code = ?", "SH").First(&exchange).Error; err != nil {
+		t.Fatal(err)
+	}
+	stock := model.Stock{ExchangeID: exchange.ID, Symbol: "SH.600519", Name: "测试", Currency: "CNY"}
+	if err := conn.Create(&stock).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Create(&model.Watch{UserID: 1, Symbol: stock.Symbol}).Error; err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Truncate(time.Minute)
+	if err := conn.Create(&model.MinuteKLine{StockID: stock.ID, OpenTime: now, Close: "10"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for j, m := range []market.MinuteResult{
+		{Symbol: stock.Symbol, Source: "tencent", Count: 1, FallbackReason: "超时", First: now, Last: now},
+		{Symbol: stock.Symbol, Err: errors.New("private")},
+		{Symbol: stock.Symbol, Count: 1, First: now, Last: now},
+	} {
+		at := now.Add(time.Duration(j-3) * time.Minute)
+		task, trigger := "minutes", "timer"
+		if j == 2 {
+			task, trigger = "pull", "manual"
+		}
+		run := s.begin(ctx, task, trigger, 1, at)
+		run.Total = 1
+		run.add(at, m)
+		run.end(ctx)
+	}
+	runs, err := s.ListTaskRuns(ctx, market.RunQuery{Task: "minutes", Symbol: stock.Symbol, Status: "success"})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("runs %v %v", runs, err)
+	}
+	_, items, err := s.GetTaskRun(ctx, runs[0].ID)
+	if err != nil || len(items) != 1 || items[0].Status != "fallback_success" || items[0].Fallback == "" {
+		t.Fatalf("items %v %v", items, err)
+	}
+	rows, err := s.StockStatus(ctx, 1, false)
+	if err != nil || len(rows) != 1 || rows[0].Failures != 1 || rows[0].Latest != now.UnixMilli() || rows[0].Success != now.Add(-3*time.Minute).UnixMilli() {
+		t.Fatalf("stats %+v %v", rows, err)
+	}
+	if other, err := s.StockStatus(ctx, 2, false); err != nil || len(other) != 0 {
+		t.Fatalf("other %v %v", other, err)
+	}
+	orphan := &model.TaskRun{Status: "running", Started: now.Add(-5 * time.Minute).UnixMilli(), Instance: "dead"}
+	if err := conn.Create(orphan).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.runs.Maintain(ctx, now.Add(15*24*time.Hour).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	r, items, err := s.GetTaskRun(ctx, runs[0].ID)
+	if err != nil || len(items) != 0 || r.Status != "success" {
+		t.Fatalf("retention %v %v %v", r, items, err)
+	}
+	if r, _, err := s.GetTaskRun(ctx, orphan.ID); err != nil || r.Status != "interrupted" {
+		t.Fatal(r, err)
+	}
+}
+
+func TestMonitorTimeline(t *testing.T) {
+	now := time.Date(2026, 12, 28, 10, 30, 0, 0, beijing)
+	at := now.Add(-10 * time.Second).UnixMilli()
+	state := &model.TaskState{Instance: "a", Enabled: true, Boot: at - 3*minuteMS, Heartbeat: at}
+	runs := []*model.TaskRun{{Instance: "a", Task: "minutes", TriggerType: "timer", Scheduled: at - 2*minuteMS, Started: at - 2*minuteMS, Status: "success", Succeeded: 2}, {Instance: "a", Task: "minutes", TriggerType: "timer", Scheduled: at, Started: at, Status: "skipped"}}
+	o := overview(now, []*model.TaskState{state}, runs)
+	line := o.Schedules[0]
+	if o.Today != 2 || o.Missed != 1 || o.Success != 2 || len(line.Timeline) != 60 || line.Timeline[58].Status != "missed" || line.Timeline[59].Status != "skipped" {
+		t.Fatalf("overview %+v", o)
+	}
+	state.Enabled = false
+	if o := overview(now, []*model.TaskState{state}, nil); o.Missed != 0 || o.Schedules[0].Status != "disabled" {
+		t.Fatal(o)
+	}
+}
+
+func TestMonitorFreshness(t *testing.T) {
+	h := schedule{zone: beijing, sessions: []session{{570, 690}, {780, 900}}}
+	for _, tc := range []struct {
+		hour, min int
+		want      string
+	}{{9, 32, "normal"}, {9, 34, "delayed"}, {9, 36, "stale"}, {11, 45, "closed"}, {13, 1, "pending"}, {15, 15, "closed"}} {
+		now := time.Date(2026, 12, 28, tc.hour, tc.min, 0, 0, beijing)
+		got := h.freshness(now, market.StockStatus{Latest: h.at(now, 570).UnixMilli()}, 3, 5)
+		if got != tc.want {
+			t.Errorf("%v %s", tc, got)
+		}
+	}
+}

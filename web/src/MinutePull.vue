@@ -28,8 +28,8 @@ function clearResults() {
   error.value = ''
   results.value = []
 }
-function open() {
-  symbol.value = ''
+function open(code = '') {
+  symbol.value = code
   preset(1)
   dialog.value?.showModal()
 }
@@ -64,7 +64,8 @@ async function pull() {
 </script>
 
 <template>
-  <button class="secondary-button" :disabled="disabled || busy" @click="open"><Download :size="14" />拉取分钟线</button>
+  <button class="secondary-button" :disabled="disabled || busy" @click="open()"><Download :size="14" />拉取分钟线</button>
+  <Teleport to="#app">
   <dialog ref="dialog" aria-labelledby="pull-title" @cancel="busy && $event.preventDefault()">
     <header class="panel-heading">
       <div><h2 id="pull-title">单次拉取分钟线</h2><span>最近 5 个交易日内 · 北京时间</span></div>
@@ -102,6 +103,7 @@ async function pull() {
       </footer>
     </form>
   </dialog>
+  </Teleport>
 </template>
 
 <style scoped>

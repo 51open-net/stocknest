@@ -18,6 +18,100 @@ import (
 	"github.com/51open-net/stocknest/internal/module/user"
 )
 
+func TestExchangeHTTP(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	users, markets := user.NewMockService(ctrl), market.NewMockService(ctrl)
+	i := do.New()
+	defer i.Shutdown()
+	do.ProvideValue(i, config.Config{})
+	do.ProvideValue[user.Service](i, users)
+	do.ProvideValue[market.Service](i, markets)
+	handler, err := Route(i, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := user.Session{}
+	session.User.ID = 7
+	e := model.Exchange{Code: "JP", Name: "东京", TimeZone: "Asia/Tokyo", Sessions: []model.TradingSession{{Open: "09:00", Close: "15:30"}}}
+	for _, tc := range []struct{ method, body string }{
+		{"ListExchanges", "{}"},
+		{"AddExchange", `{"code":"JP","name":"东京","timeZone":"Asia/Tokyo","sessions":[{"open":"09:00","close":"15:30"}]}`},
+		{"SetTradingHours", `{"code":"JP","sessions":[{"open":"09:00","close":"15:30"}]}`},
+	} {
+		request := func(auth bool) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/"+tc.method, strings.NewReader(tc.body))
+			r.Header.Set("Content-Type", "application/json")
+			if auth {
+				r.AddCookie(&http.Cookie{Name: "stocknest_session", Value: "session"})
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			return w
+		}
+		if w := request(false); w.Code != http.StatusUnauthorized {
+			t.Fatalf("anonymous %s: %d", tc.method, w.Code)
+		}
+		users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
+		switch tc.method {
+		case "ListExchanges":
+			markets.EXPECT().ListExchanges(gomock.Any()).Return([]*model.Exchange{&e}, nil)
+		case "AddExchange":
+			markets.EXPECT().AddExchange(gomock.Any(), e).Return(&e, nil)
+		case "SetTradingHours":
+			markets.EXPECT().SetTradingHours(gomock.Any(), e.Code, e.Sessions).Return(&e, nil)
+		}
+		w := request(true)
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "15:30") || !strings.Contains(w.Body.String(), "Asia/Tokyo") {
+			t.Fatalf("%s: %d %s", tc.method, w.Code, w.Body)
+		}
+	}
+}
+
+func TestStockCatalogHTTP(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	users, markets := user.NewMockService(ctrl), market.NewMockService(ctrl)
+	i := do.New()
+	defer i.Shutdown()
+	do.ProvideValue(i, config.Config{})
+	do.ProvideValue[user.Service](i, users)
+	do.ProvideValue[market.Service](i, markets)
+	handler, err := Route(i, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := user.Session{}
+	session.User.ID = 7
+	stock := &model.Stock{Symbol: "US.AAPL", Name: "Apple", Currency: "USD"}
+	for _, method := range []string{"AddStock", "ListStocks"} {
+		body := "{}"
+		if method == "AddStock" {
+			body = `{"symbol":"AAPL"}`
+		}
+		request := func(auth bool) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/"+method, strings.NewReader(body))
+			r.Header.Set("Content-Type", "application/json")
+			if auth {
+				r.AddCookie(&http.Cookie{Name: "stocknest_session", Value: "session"})
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			return w
+		}
+		if w := request(false); w.Code != http.StatusUnauthorized {
+			t.Fatalf("anonymous %s: %d", method, w.Code)
+		}
+		users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
+		if method == "AddStock" {
+			markets.EXPECT().AddStock(gomock.Any(), "AAPL").Return(stock, nil)
+		} else {
+			markets.EXPECT().ListStocks(gomock.Any()).Return([]*model.Stock{stock}, nil)
+		}
+		if w := request(true); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "US.AAPL") {
+			t.Fatalf("%s: %d %s", method, w.Code, w.Body)
+		}
+	}
+}
+
 func TestGetMinutesHTTP(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	users := user.NewMockService(ctrl)

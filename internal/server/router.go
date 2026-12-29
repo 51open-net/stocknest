@@ -44,7 +44,7 @@ func Route(i do.Injector, logger *slog.Logger) (http.Handler, error) {
 
 	connectServer := connect.NewServer()
 	authv1connect.RegisterAuthServiceHandler(connectServer, transportv1.NewAuthService(userService))
-	marketv1connect.RegisterMarketServiceHandler(connectServer, transportv1.NewMarketService(userService, do.MustInvoke[market.Service](i)))
+	marketv1connect.RegisterMarketServiceHandler(connectServer, transportv1.NewMarketService(userService, do.MustInvoke[market.Service](i), cfg.Market.MonitorAdmins...))
 	connecthttp.Mount(mux, connectServer)
 
 	return middleware.Wrap(logger, mux), nil

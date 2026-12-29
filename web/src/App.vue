@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ArrowUpRight, ChartCandlestick, Download, LogOut, Menu, RefreshCw, X } from '@lucide/vue'
+import { ArrowUpRight, ChartCandlestick, Download, Landmark, LogOut, Menu, Plus, RefreshCw, X } from '@lucide/vue'
+import { Activity } from '@lucide/vue'
+import Monitor from './Monitor.vue'
+import Exchanges from './Exchanges.vue'
 import HeaderWeek from './HeaderWeek.vue'
+import Stocks from './Stocks.vue'
 import Watchlist from './Watchlist.vue'
 
 type User = { username: string }
@@ -13,12 +17,20 @@ const user = ref<User | null>(null)
 const loginError = ref('')
 const loading = ref(false)
 const sidebarOpen = ref(false)
+const pages = {
+  watchlist: { title: '自选行情', subtitle: '腾讯行情快照 · 交易所当地时间 · 报价可能延迟', icon: ChartCandlestick },
+  stocks: { title: '添加股票', subtitle: '共享股票库 · 沪深 A 股、港股、美股', icon: Plus },
+  exchanges: { title: '交易市场', subtitle: '交易所当地时间 · 周一至周五 · 所有账号共享', icon: Landmark },
+  monitor: { title: '采集监控', subtitle: '分钟线同步与 K 线结算 · 北京时间', icon: Activity },
+}
+const page = ref<keyof typeof pages>('watchlist')
 const watchlist = ref<InstanceType<typeof Watchlist>>()
 
-function selectAction(action: 'watchlist' | 'refresh' | 'openMinutes') {
+function selectAction(action: keyof typeof pages | 'refresh' | 'openMinutes') {
   sidebarOpen.value = false
-  if (action === 'watchlist') window.scrollTo({ top: 0 })
-  else watchlist.value?.[action]()
+  page.value = action === 'refresh' || action === 'openMinutes' ? 'watchlist' : action
+  window.scrollTo({ top: 0 })
+  if (action === 'refresh' || action === 'openMinutes') watchlist.value?.[action]()
 }
 
 async function call<T>(method: string, body: Record<string, unknown> = {}): Promise<T> {
@@ -37,6 +49,7 @@ async function login() {
 async function logout() {
   await call('Logout')
   sidebarOpen.value = false
+  page.value = 'watchlist'
   user.value = null
   password.value = ''
 }
@@ -72,8 +85,9 @@ onMounted(async () => { try { const response = await call<{ user: User }>('Curre
         <button class="icon-button sidebar-close" aria-label="关闭导航" @click="sidebarOpen = false"><X :size="18" /></button>
       </div>
       <nav class="main-nav" aria-label="主导航">
-        <button class="nav-item active" aria-current="page" @click="selectAction('watchlist')">
-          <ChartCandlestick :size="18" /><span>自选行情</span>
+        <button v-for="(item, key) in pages" :key="key" class="nav-item" :class="{ active: page === key }"
+          :aria-current="page === key ? 'page' : undefined" @click="selectAction(key)">
+          <component :is="item.icon" :size="18" /><span>{{ item.title }}</span>
         </button>
         <div class="nav-label">数据采集</div>
         <button class="nav-item" :disabled="!watchlist || watchlist.actionsDisabled" @click="selectAction('refresh')">
@@ -101,11 +115,14 @@ onMounted(async () => { try { const response = await call<{ user: User }>('Curre
         <div class="page-heading">
           <div>
             <HeaderWeek />
-            <h1>自选行情</h1>
-            <p>腾讯行情快照 · 交易所当地时间 · 报价可能延迟</p>
+            <h1>{{ pages[page].title }}</h1>
+            <p>{{ pages[page].subtitle }}</p>
           </div>
         </div>
-        <Watchlist ref="watchlist" />
+        <Monitor v-if="page === 'monitor'" :watched="watchlist?.symbols ?? []" @pull="watchlist?.openMinutes($event)" />
+        <Stocks v-if="page === 'stocks'" />
+        <Exchanges v-if="page === 'exchanges'" />
+        <Watchlist v-show="page === 'watchlist'" ref="watchlist" />
       </main>
     </div>
   </div>

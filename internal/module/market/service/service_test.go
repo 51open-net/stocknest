@@ -51,11 +51,65 @@ func testService(t *testing.T) (*Service, *gorm.DB) {
 	return s.(*Service), db
 }
 
+func testExchangeID(t *testing.T, conn *gorm.DB, code string) int64 {
+	t.Helper()
+	var e model.Exchange
+	if err := conn.First(&e, "code = ?", code).Error; err != nil {
+		t.Fatal(err)
+	}
+	return e.ID
+}
+
+func testStock(t *testing.T, conn *gorm.DB, symbol string) *model.Stock {
+	t.Helper()
+	row := &model.Stock{Symbol: symbol, Name: symbol, ExchangeID: testExchangeID(t, conn, symbolExchange(symbol))}
+	if err := conn.Create(row).Error; err != nil {
+		t.Fatal(err)
+	}
+	return row
+}
+
 func fixture(key, code, at, price string) string {
 	f := make([]string, 35)
 	f[1], f[2], f[3], f[4], f[5], f[6] = "测试股票", code, price, "12.50", "12.30", "1234.0"
 	f[30], f[32], f[33], f[34] = at, "-0.80", "12.80", "12.20"
 	return "v_" + key + `="` + strings.Join(f, "~") + `";` + "\n"
+}
+
+func TestStockCatalogIndependentOfWatches(t *testing.T) {
+	ctx := t.Context()
+	s, conn := testService(t)
+	var pulls int
+	s.client.Transport = transport(func(req *http.Request) (*http.Response, error) {
+		pulls++
+		if req.URL.Path != "/q=hk00700" {
+			t.Fatalf("unexpected pull: %s", req.URL.Path)
+		}
+		body, err := simplifiedchinese.GBK.NewEncoder().String(fixture("hk00700", "00700", "2026/12/28 16:08:10", "12.45"))
+		if err != nil {
+			return nil, err
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	if _, err := s.AddStock(ctx, "123"); !errors.Is(err, market.ErrSymbol) {
+		t.Fatal(err)
+	}
+	for _, code := range []string{" 00700 ", "hk.00700"} {
+		stock, err := s.AddStock(ctx, code)
+		if err != nil || stock.ID <= 0 || stock.ExchangeID != testExchangeID(t, conn, "HK") || stock.Symbol != "HK.00700" || stock.Name != "测试股票" || stock.Currency != "HKD" {
+			t.Fatalf("add: %+v, %v", stock, err)
+		}
+	}
+	rows, err := s.ListStocks(ctx)
+	if err != nil || len(rows) != 1 || rows[0].Symbol != "HK.00700" || pulls != 1 {
+		t.Fatalf("list: %+v, %v, pulls=%d", rows, err, pulls)
+	}
+	for table, want := range map[string]int64{"market_stocks": 1, "market_watches": 0, "market_quotes": 0} {
+		var count int64
+		if err := conn.Table(table).Count(&count).Error; err != nil || count != want {
+			t.Fatalf("%s: count=%d, %v", table, count, err)
+		}
+	}
 }
 
 func TestWatchlist(t *testing.T) {
@@ -187,7 +241,11 @@ func TestTencentLive(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing %s", symbol)
 		}
-		if err := s.watches.Follow(ctx, 1, q); err != nil {
+		stock, err := s.stockForQuote(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.watches.Follow(ctx, 1, stock, q); err != nil {
 			t.Fatal(err)
 		}
 	}

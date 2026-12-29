@@ -19,7 +19,8 @@ type minuteDay struct {
 	Points []string `json:"data"`
 }
 
-func (s *Service) tencentMinutes(ctx context.Context, symbol string, start, end time.Time, days int) ([]model.MinuteKLine, error) {
+func (s *Service) tencentMinutes(ctx context.Context, stock *model.Stock, start, end time.Time, days int) ([]model.MinuteKLine, error) {
+	symbol := stock.Symbol
 	key := strings.ToLower(symbol[:2]) + symbol[3:]
 	endpoint := "day"
 	zone := beijing
@@ -90,7 +91,7 @@ func (s *Service) tencentMinutes(ctx context.Context, symbol string, start, end 
 			if len(rows) > 0 && !rows[len(rows)-1].OpenTime.Before(at) {
 				return nil, market.ErrUnavailable
 			}
-			rows = append(rows, model.MinuteKLine{Symbol: symbol, OpenTime: at.UTC(), Close: f[1], Volume: n, Source: "tencent"})
+			rows = append(rows, model.MinuteKLine{StockID: stock.ID, OpenTime: at.UTC(), Close: f[1], Volume: n, Source: "tencent"})
 		}
 	}
 	return rows, nil

@@ -5,6 +5,13 @@ package stocknest.market.v1;
 option go_package = "github.com/51open-net/stocknest/pkg/gen/market/v1;marketv1";
 
 service MarketService {
+  rpc GetCollectionOverview(GetCollectionOverviewRequest) returns (CollectionOverview);
+  rpc ListTaskRuns(ListTaskRunsRequest) returns (ListTaskRunsResponse);
+  rpc GetTaskRun(GetTaskRunRequest) returns (TaskDetail);
+  rpc ListStockCollectionStatus(ListStockCollectionStatusRequest) returns (StockCollectionResponse);
+  // Shared stock catalog, independent of the caller's watchlist.
+  rpc AddStock(AddStockRequest) returns (Stock);
+  rpc ListStocks(ListStocksRequest) returns (ListStocksResponse);
   rpc ListWatchlist(ListWatchlistRequest) returns (Watchlist);
   rpc FollowStock(FollowStockRequest) returns (Watchlist);
   rpc UnfollowStock(UnfollowStockRequest) returns (Watchlist);
@@ -13,6 +20,19 @@ service MarketService {
   // Read stored minutes for a watched symbol without contacting providers.
   rpc GetMinutes(GetMinutesRequest) returns (GetMinutesResponse);
   rpc GetKLines(GetKLinesRequest) returns (GetKLinesResponse);
+  rpc ListExchanges(ListExchangesRequest) returns (ListExchangesResponse);
+  rpc AddExchange(AddExchangeRequest) returns (Exchange);
+  rpc SetTradingHours(SetTradingHoursRequest) returns (Exchange);
+}
+
+message AddStockRequest { string symbol = 1; }
+message ListStocksRequest {}
+message ListStocksResponse { repeated Stock stocks = 1; }
+
+message Stock {
+  string symbol = 1;
+  string name = 2;
+  string currency = 3;
 }
 
 message GetMinutesRequest {
@@ -91,4 +111,111 @@ message Quote {
   int64 volume = 10;
   // RFC 3339 in the exchange's time zone.
   string quoted_at = 11;
+}
+
+// Ordered, same-day trading intervals in exchange-local HH:MM.
+message TradingSession {
+  string open = 1;
+  string close = 2;
+}
+
+message Exchange {
+  string code = 1;
+  string name = 2;
+  string time_zone = 3;
+  repeated TradingSession sessions = 4;
+}
+
+message ListExchangesRequest {}
+message ListExchangesResponse { repeated Exchange exchanges = 1; }
+
+message AddExchangeRequest {
+  string code = 1;
+  string name = 2;
+  string time_zone = 3;
+  repeated TradingSession sessions = 4;
+}
+
+// Monitor times and durations are Unix milliseconds and milliseconds respectively.
+message GetCollectionOverviewRequest {}
+message CollectionOverview {
+  repeated ScheduleStatus schedules = 1;
+  int32 today = 2;
+  int32 missed = 3;
+  int32 success = 4;
+  int32 attempts = 5;
+  bool incomplete = 6;
+  int64 now = 7;
+}
+message ScheduleStatus {
+  string instance = 1;
+  string task = 2;
+  string status = 3;
+  int64 heartbeat = 4;
+  int64 next = 5;
+  int64 last_success = 6;
+  TaskRun last = 7;
+  repeated TaskRun timeline = 8;
+}
+message ListTaskRunsRequest {
+  string task = 1;
+  string status = 2;
+  string symbol = 3;
+  int64 start = 4;
+  int64 end = 5;
+  int32 page = 6;
+}
+message ListTaskRunsResponse { repeated TaskRun runs = 1; }
+message GetTaskRunRequest { int64 id = 1; }
+message TaskDetail {
+  TaskRun run = 1;
+  repeated TaskItem items = 2;
+}
+message TaskRun {
+  int64 id = 1;
+  string instance = 2;
+  string task = 3;
+  string trigger_type = 4;
+  int64 scheduled = 5;
+  int64 started = 6;
+  int64 finished = 7;
+  string status = 8;
+  int32 total = 9;
+  int32 succeeded = 10;
+  int32 failed = 11;
+  int32 empty = 12;
+  int32 rows = 13;
+  string message = 14;
+  int64 user_id = 15;
+}
+message TaskItem {
+  string symbol = 1;
+  string source = 2;
+  string status = 3;
+  int64 first = 4;
+  int64 last = 5;
+  int64 duration = 6;
+  int32 rows = 7;
+  string message = 8;
+  string fallback = 9;
+  int64 attempt = 10;
+}
+message ListStockCollectionStatusRequest {}
+message StockCollectionResponse {
+  bool admin = 1;
+  repeated StockCollectionStatus stocks = 2;
+}
+message StockCollectionStatus {
+  string symbol = 1;
+  string name = 2;
+  string status = 3;
+  int64 attempt = 4;
+  int64 success = 5;
+  int64 latest = 6;
+  int32 failures = 7;
+}
+
+message SetTradingHoursRequest {
+  string code = 1;
+  repeated TradingSession sessions = 2;
 }

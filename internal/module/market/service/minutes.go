@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
+	"github.com/51open-net/stocknest/pkg/db"
 )
 
 // PullMinutes only accepts stocks on the caller's watchlist.
@@ -28,9 +28,18 @@ func (s *Service) PullMinutes(ctx context.Context, userID int64, input string, s
 		}
 		symbols = []string{symbol}
 	}
+	stocks, err := s.stocksForSymbols(ctx, symbols)
+	if err != nil {
+		return nil, err
+	}
+	run := s.begin(ctx, "pull", "manual", userID, time.Now())
+	defer run.end(ctx)
+	run.Total = len(symbols)
 	var results []market.MinuteResult
-	for _, symbol := range symbols {
-		result := s.syncMinutes(ctx, symbol, start, end, 5)
+	for _, stock := range stocks {
+		began := time.Now()
+		result := s.syncMinutes(ctx, stock, start, end, 5)
+		run.add(began, result)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -39,22 +48,39 @@ func (s *Service) PullMinutes(ctx context.Context, userID int64, input string, s
 	return results, nil
 }
 
-func (s *Service) syncMinutes(ctx context.Context, symbol string, start, end time.Time, days int) market.MinuteResult {
+func (s *Service) stocksForSymbols(ctx context.Context, symbols []string) ([]*model.Stock, error) {
+	if len(symbols) == 0 {
+		return nil, nil
+	}
+	stocks, err := s.stocks.Find(ctx, nil, db.WithWhere("symbol IN ?", symbols), db.WithOrder("symbol", nil))
+	if err != nil {
+		return nil, fmt.Errorf("load watched stocks: %w", err)
+	}
+	if len(stocks) != len(symbols) {
+		return nil, fmt.Errorf("missing stock for watched symbol")
+	}
+	return stocks, nil
+}
+
+func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, end time.Time, days int) market.MinuteResult {
+	symbol := stock.Symbol
 	result := market.MinuteResult{Symbol: symbol, Source: "eastmoney"}
 	lines, err := s.fetchMinutes(ctx, symbol, days)
 	var rows []model.MinuteKLine
 	if err == nil {
-		rows, err = parseMinutes(symbol, lines, start, end)
+		rows, err = parseMinutes(stock.ID, lines, start, end)
 	}
 	if err != nil && ctx.Err() == nil {
+		result.FallbackReason = reason(err)
 		result.Source = "tencent"
-		rows, err = s.tencentMinutes(ctx, symbol, start, end, days)
+		rows, err = s.tencentMinutes(ctx, stock, start, end, days)
 	}
 	if err != nil || len(rows) == 0 {
 		result.Err = err
 		return result
 	}
 	if err := s.minutes.SaveMinutes(ctx, rows); err != nil {
+		result.ErrorStage = "分钟线写入失败"
 		result.Err = fmt.Errorf("save minute data: %w", err)
 		return result
 	}
@@ -72,61 +98,60 @@ func (s *Service) RunMinuteSync(ctx context.Context, logger *slog.Logger) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
-			s.syncWatched(ctx, logger, time.Now())
+		case planned := <-ticker.C:
+			s.syncWatched(ctx, logger, time.Now(), planned)
 		}
 	}
 }
 
-func (s *Service) syncWatched(ctx context.Context, logger *slog.Logger, now time.Time) {
+func (s *Service) syncWatched(ctx context.Context, logger *slog.Logger, now, planned time.Time) {
+	run := s.begin(ctx, "minutes", "timer", 0, planned)
+	defer run.end(ctx)
 	symbols, err := s.watches.AllSymbols(ctx)
 	if err != nil {
+		run.Message = "读取自选股失败"
 		logger.Error("list stocks for minute sync", "error", err)
 		return
 	}
-	for _, symbol := range symbols {
+	hours, err := s.schedules(ctx)
+	if err != nil {
+		run.Message = "读取交易时段失败"
+		logger.Error("load trading hours for minute sync", "error", err)
+		return
+	}
+	stocks, err := s.stocksForSymbols(ctx, symbols)
+	if err != nil {
+		run.Message = "读取股票失败"
+		logger.Error("load watched stocks", "error", err)
+		return
+	}
+	for _, stock := range stocks {
+		symbol := stock.Symbol
 		if ctx.Err() != nil {
 			return
 		}
-		if !sessionActive(symbol, now) {
+		sessions, ok := hours[stock.ExchangeID]
+		if !ok || !sessions.sessionActive(now) {
 			continue
 		}
+		began := time.Now()
+		run.Total++
 		// Fetch the full current session to recover from downtime, and recheck
 		// the last stored minute because its price may still have been moving.
-		start := now.Add(-10 * time.Hour)
-		last, err := s.minutes.LastMinute(ctx, symbol)
+		start := sessions.at(now, sessions.sessions[0].open)
+		last, err := s.minutes.LastMinute(ctx, stock.ID)
 		if err != nil {
+			run.add(began, market.MinuteResult{Symbol: symbol, Err: err, ErrorStage: "读取最新分钟失败"})
 			logger.Error("read last minute", "symbol", symbol, "error", err)
 			continue
 		}
 		if last.After(start) {
 			start = last
 		}
-		result := s.syncMinutes(ctx, symbol, start, now, 1)
+		result := s.syncMinutes(ctx, stock, start, now, 1)
+		run.add(began, result)
 		if result.Err != nil && ctx.Err() == nil {
 			logger.Warn("minute sync failed", "symbol", symbol, "error", result.Err)
 		}
 	}
-}
-
-func sessionActive(symbol string, now time.Time) bool {
-	local := now.In(beijing)
-	usStock := strings.HasPrefix(symbol, "US.")
-	if usStock {
-		local = now.In(model.ExchangeZone("USD"))
-	}
-	if local.Weekday() == time.Saturday || local.Weekday() == time.Sunday {
-		return false
-	}
-	hm := local.Hour()*100 + local.Minute()
-	if hm < 930 {
-		return false
-	}
-	if usStock {
-		return hm <= 1630
-	}
-	if strings.HasPrefix(symbol, "HK.") {
-		return hm <= 1230 || hm >= 1300 && hm <= 1630
-	}
-	return hm <= 1200 || hm >= 1300 && hm <= 1530
 }

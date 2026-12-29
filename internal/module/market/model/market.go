@@ -35,8 +35,8 @@ type WatchFilter struct {
 // Quote is a shared snapshot unique by symbol and UTC quote time.
 type Quote struct {
 	ID            int64     `gorm:"primaryKey;autoIncrement"`
-	Symbol        string    `gorm:"size:16;not null;uniqueIndex:,composite:symbol_open_time,priority:1"`
-	OpenTime      time.Time `gorm:"type:datetime;not null;serializer:market_utc;uniqueIndex:,composite:symbol_open_time,priority:2"`
+	Symbol        string    `gorm:"size:16;not null;uniqueIndex:uk_symbol_open_time,priority:1"`
+	OpenTime      time.Time `gorm:"type:datetime;not null;serializer:market_utc;uniqueIndex:uk_symbol_open_time,priority:2"`
 	Name          string    `gorm:"size:128;not null"`
 	Currency      string    `gorm:"size:3;not null"`
 	Price         string    `gorm:"type:decimal(22,6);not null"`

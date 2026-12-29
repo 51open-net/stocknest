@@ -9,15 +9,17 @@ import (
 // KLineFilter uses UTC DATETIME text for the market_utc columns.
 type KLineFilter struct {
 	ID       db.F[int64]
-	Symbol   db.F[string]
+	StockID  db.F[int64]
 	OpenTime db.F[string]
 }
 
 // MinuteKLine uses the provider's minute label in UTC.
+// The DAO creates the (stock_id, open_time) unique index for each period.
 type MinuteKLine struct {
 	ID       int64     `gorm:"primaryKey;autoIncrement"`
-	Symbol   string    `gorm:"size:16;not null;uniqueIndex:,composite:symbol_open_time,priority:1"`
-	OpenTime time.Time `gorm:"type:datetime;not null;serializer:market_utc;uniqueIndex:,composite:symbol_open_time,priority:2"`
+	Stock    *Stock    `gorm:"foreignKey:StockID"`
+	StockID  int64     `gorm:"not null"`
+	OpenTime time.Time `gorm:"type:datetime;not null;serializer:market_utc"`
 	Open     *string   `gorm:"type:decimal(22,6)"`
 	High     *string   `gorm:"type:decimal(22,6)"`
 	Low      *string   `gorm:"type:decimal(22,6)"`

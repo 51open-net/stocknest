@@ -4,77 +4,126 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
+	"github.com/51open-net/stocknest/pkg/db"
 )
 
 // RunKLineSync works independently of network polling, including lunch breaks
 // and days when a user only imports minutes manually.
 func (s *Service) RunKLineSync(ctx context.Context, logger *slog.Logger) {
-	var last time.Time
+	var last settlement
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
+	planned, trigger := time.Now(), "startup"
 	for ctx.Err() == nil {
-		now := time.Now()
-		boundary := now.Add(-settlementDelay).UTC().Truncate(time.Hour)
-		if boundary.After(last) {
-			if err := s.settleKLines(ctx, last, now); err == nil {
-				last = boundary
-			} else if ctx.Err() == nil {
-				logger.Error("settle K lines", "error", err)
-			}
+		run := s.begin(ctx, "settlement", trigger, 0, planned)
+		err := s.settleBatch(ctx, &last, time.Now(), run)
+		if err != nil {
+			run.Message = "K 线结算失败"
+		}
+		run.end(ctx)
+		if err != nil && ctx.Err() == nil {
+			logger.Error("settle K lines", "error", err)
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case planned = <-ticker.C:
+			trigger = "timer"
 		}
 	}
 }
 
-func (s *Service) settleKLines(ctx context.Context, last, now time.Time) error {
-	symbols, err := s.minutes.MinuteSymbols(ctx)
+type settlement struct {
+	cutoff time.Time
+	closed map[int64]time.Time
+}
+
+func (s *Service) settleKLines(ctx context.Context, last *settlement, now time.Time) error {
+	return s.settleBatch(ctx, last, now, nil)
+}
+
+func (s *Service) settleBatch(ctx context.Context, last *settlement, now time.Time, run *recording) (err error) {
+	hours, err := s.schedules(ctx)
 	if err != nil {
 		return err
 	}
-	a := KLineAggregator{}
-	for _, symbol := range symbols {
-		since := last
-		// At close include stocks with no trades in the final hour.
-		if !last.IsZero() {
-			day := a.TradingDay(model.MinuteKLine{Symbol: symbol, OpenTime: last})
-			closeAt := sessionClose(day)
-			if last.Before(closeAt) && !now.Add(-settlementDelay).Before(closeAt) {
-				since = day.Start
-			}
+	cutoff := now.Add(-settlementDelay).UTC()
+	// Track non-hour closes as well as changes to today's closing time.
+	closed := make(map[int64]time.Time)
+	for code, sessions := range hours {
+		closeAt := sessions.sessionClose(cutoff)
+		if !closeAt.After(cutoff) {
+			closed[code] = closeAt
 		}
-		keys, err := s.minutes.MinuteHours(ctx, symbol, since)
+	}
+	if !cutoff.Truncate(time.Hour).After(last.cutoff) && maps.Equal(last.closed, closed) {
+		return nil
+	}
+	stocks, err := s.minutes.MinuteStocks(ctx)
+	if err != nil {
+		return err
+	}
+
+	if run != nil {
+		run.Total = len(stocks)
+	}
+	for _, stock := range stocks {
+		symbol := stock.Symbol
+		began := time.Now()
+		err := func() error {
+			code := stock.ExchangeID
+			sessions, ok := hours[code]
+			if !ok {
+				return fmt.Errorf("missing trading hours for %s", symbol)
+			}
+			since := last.cutoff.Truncate(time.Hour)
+			// At close include stocks with no trades in the final hour.
+			if !last.cutoff.IsZero() {
+				day := tradingDay(stock.ID, last.cutoff, sessions.zone)
+				closeAt := sessions.sessionClose(day.Start)
+				if !cutoff.Before(closeAt) && !closeAt.Equal(last.closed[code]) {
+					since = day.Start
+				}
+			}
+			keys, err := s.minutes.MinuteHours(ctx, stock.ID, since)
+			if err != nil {
+				return err
+			}
+			for len(keys) > 0 {
+				day := tradingDay(stock.ID, keys[0], sessions.zone)
+				touched := make(map[time.Time]bool)
+				closed := !sessions.sessionClose(day.Start).After(cutoff)
+				for len(keys) > 0 && keys[0].Before(day.End) {
+					if closed || !keys[0].Add(time.Hour).After(cutoff) {
+						touched[keys[0]] = true
+					}
+					keys = keys[1:]
+				}
+				if len(touched) == 0 {
+					continue
+				}
+				if err := s.minutes.WithKLines(ctx, true, func(tx market.KLineTx) error {
+					return settleDay(tx, day, touched, closed, false)
+				}); err != nil {
+					return fmt.Errorf("settle %s on %s: %w", symbol, day.Start, err)
+				}
+			}
+			return nil
+		}()
+		if run != nil {
+			run.add(began, market.MinuteResult{Symbol: symbol, Source: "local", Err: err, ErrorStage: "K 线结算失败"})
+		}
 		if err != nil {
 			return err
 		}
-		for len(keys) > 0 {
-			day := a.TradingDay(model.MinuteKLine{Symbol: symbol, OpenTime: keys[0]})
-			touched := make(map[time.Time]bool)
-			closed := !sessionClose(day).After(now.Add(-settlementDelay))
-			for len(keys) > 0 && keys[0].Before(day.End) {
-				if closed || !keys[0].Add(time.Hour+settlementDelay).After(now) {
-					touched[keys[0]] = true
-				}
-				keys = keys[1:]
-			}
-			if len(touched) == 0 {
-				continue
-			}
-			if err := s.minutes.WithKLines(ctx, true, func(tx market.KLineTx) error {
-				return settleDay(tx, day, touched, closed, false)
-			}); err != nil {
-				return fmt.Errorf("settle %s on %s: %w", symbol, day.Start, err)
-			}
-		}
 	}
+	*last = settlement{cutoff: cutoff, closed: closed}
 	return nil
 }
 
@@ -90,14 +139,26 @@ func (s *Service) watchedDay(ctx context.Context, userID int64, input, date stri
 	if !slices.Contains(symbols, symbol) {
 		return market.TradingDay{}, market.ErrSymbol
 	}
+	stock, err := s.stocks.FindOne(ctx, &model.StockFilter{Symbol: db.Eq(symbol)})
+	if err != nil {
+		return market.TradingDay{}, fmt.Errorf("find watched stock: %w", err)
+	}
+	e, err := s.exchanges.FindOne(ctx, &model.ExchangeFilter{ID: db.Eq(stock.ExchangeID)})
+	if err != nil {
+		return market.TradingDay{}, fmt.Errorf("find stock exchange: %w", err)
+	}
+	zone, err := time.LoadLocation(e.TimeZone)
+	if err != nil {
+		return market.TradingDay{}, fmt.Errorf("load exchange time zone: %w", err)
+	}
 	at := now
 	if date != "" {
-		at, err = time.ParseInLocation(time.DateOnly, date, exchangeZone(symbol))
+		at, err = time.ParseInLocation(time.DateOnly, date, zone)
 		if err != nil || at.After(now) || at.Year() < 1000 {
 			return market.TradingDay{}, market.ErrRange
 		}
 	}
-	return KLineAggregator{}.TradingDay(model.MinuteKLine{Symbol: symbol, OpenTime: at}), nil
+	return tradingDay(stock.ID, at, zone), nil
 }
 
 // GetMinutes reads stored minutes in chronological order for one exchange-local date.
@@ -109,11 +170,11 @@ func (s *Service) GetMinutes(ctx context.Context, userID int64, input, date stri
 	var rows []model.MinuteKLine
 	err = s.minutes.WithKLines(ctx, false, func(tx market.KLineTx) error {
 		var err error
-		rows, err = tx.Minutes(day.Symbol, day.Start, day.End)
+		rows, err = tx.Minutes(day.StockID, day.Start, day.End)
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read minutes for %s: %w", day.Symbol, err)
+		return nil, fmt.Errorf("read minutes for stock %d: %w", day.StockID, err)
 	}
 	return rows, nil
 }
@@ -156,7 +217,7 @@ func readKLines(tx market.KLineTx, day market.TradingDay, now time.Time) (market
 		end = day.End
 	}
 	if start.Before(end) {
-		minutes, err := tx.Minutes(day.Symbol, start, end)
+		minutes, err := tx.Minutes(day.StockID, start, end)
 		if err != nil {
 			return result, err
 		}

@@ -1,0 +1,74 @@
+package v1
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect/v2"
+
+	"github.com/51open-net/stocknest/internal/module/market"
+	"github.com/51open-net/stocknest/internal/module/market/model"
+	marketv1 "github.com/51open-net/stocknest/pkg/gen/market/v1"
+)
+
+func exchangeMessage(e *model.Exchange) *marketv1.Exchange {
+	out := &marketv1.Exchange{Code: e.Code, Name: e.Name, TimeZone: e.TimeZone}
+	for _, session := range e.Sessions {
+		out.Sessions = append(out.Sessions, &marketv1.TradingSession{Open: session.Open, Close: session.Close})
+	}
+	return out
+}
+
+func tradingSessions(rows []*marketv1.TradingSession) []model.TradingSession {
+	sessions := make([]model.TradingSession, len(rows))
+	for i, row := range rows {
+		sessions[i] = model.TradingSession{Open: row.GetOpen(), Close: row.GetClose()}
+	}
+	return sessions
+}
+
+func (s *MarketService) ListExchanges(ctx context.Context, _ *marketv1.ListExchangesRequest) (*marketv1.ListExchangesResponse, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
+		return nil, err
+	}
+	rows, err := s.market.ListExchanges(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "无法加载交易市场，请稍后重试")
+	}
+	out := &marketv1.ListExchangesResponse{}
+	for _, e := range rows {
+		out.Exchanges = append(out.Exchanges, exchangeMessage(e))
+	}
+	return out, nil
+}
+
+func (s *MarketService) AddExchange(ctx context.Context, req *marketv1.AddExchangeRequest) (*marketv1.Exchange, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
+		return nil, err
+	}
+	return exchangeResult(s.market.AddExchange(ctx, model.Exchange{
+		Code: req.GetCode(), Name: req.GetName(), TimeZone: req.GetTimeZone(), Sessions: tradingSessions(req.GetSessions()),
+	}))
+}
+
+func (s *MarketService) SetTradingHours(ctx context.Context, req *marketv1.SetTradingHoursRequest) (*marketv1.Exchange, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
+		return nil, err
+	}
+	return exchangeResult(s.market.SetTradingHours(ctx, req.GetCode(), tradingSessions(req.GetSessions())))
+}
+
+func exchangeResult(e *model.Exchange, err error) (*marketv1.Exchange, error) {
+	switch {
+	case err == nil:
+		return exchangeMessage(e), nil
+	case errors.Is(err, market.ErrExchangeExists):
+		return nil, connect.NewError(connect.CodeAlreadyExists, "市场代码已存在")
+	case errors.Is(err, market.ErrExchange):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请检查市场代码、名称和时区")
+	case errors.Is(err, market.ErrTradingHours):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请按时间顺序填写当天的开市和闭市时间，时段不能重叠")
+	default:
+		return nil, connect.NewError(connect.CodeInternal, "交易市场保存失败，请稍后重试")
+	}
+}

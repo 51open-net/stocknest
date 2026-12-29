@@ -13,17 +13,47 @@
   const result = document.querySelector('output')
   const tick = () => new Promise(resolve => requestAnimationFrame(resolve))
   const calls = []
-  window.fetch = async url => {
+  const quotes = [quote('US.AAPL', '苹果', 'USD')]
+  const stocks = []
+  const exchanges = [{ code: 'US', name: '美股', timeZone: 'America/New_York', sessions: [{ open: '09:30', close: '16:00' }] }]
+  function quote(symbol, name, currency) {
+    return { symbol, name, currency, price: '190', changePercent: '1', previousClose: '188',
+      open: '189', high: '192', low: '187', volume: '100', quotedAt: '2025-07-07T10:00:00-04:00' }
+  }
+  window.fetch = async (url, options) => {
     const method = url.split('/').pop()
     calls.push(method)
-    const payload = method === 'CurrentSession' ? { user: { username: 'demo' } }
-      : { quotes: [{ symbol: 'US.AAPL', name: '苹果', price: '190', currency: 'USD',
-        changePercent: '1', previousClose: '188', open: '189', high: '192', low: '187',
-        volume: '100', quotedAt: '2025-07-07T10:00:00-04:00' }] }
-    return { ok: true, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => payload }
+    let payload = method === 'CurrentSession' ? { user: { username: 'demo' } } : { quotes }
+    const run = { id: '5', status: 'success', task: 'minutes', instance: 'demo', triggerType: 'timer',
+      total: 1, succeeded: 1, scheduled: '1800000000000', started: '1800000000000', finished: '1800000000100' }
+    if (method === 'ListStockCollectionStatus') payload = { admin: true, stocks: [{ symbol: 'US.AAPL', status: 'normal', latest: run.started }] }
+    if (method === 'GetCollectionOverview') payload = { now: run.started, today: 60, attempts: 60, success: 60,
+      schedules: [{ ...run, status: 'normal', last: run, heartbeat: run.started, next: '1800000060000',
+        timeline: Array.from({ length: 60 }, (_, i) => ({ ...run, scheduled: String(Number(run.started) - (59-i)*60000) })) }] }
+    if (method === 'GetTaskRun') payload = { run, items: [{ symbol: 'US.AAPL', source: 'tencent', status: 'fallback_success' }] }
+    if (method === 'ListTaskRuns') payload = { runs: [run] }
+    if (method === 'ListStocks') payload = { stocks }
+    if (method === 'ListExchanges') payload = { exchanges }
+    if (method === 'AddExchange') {
+      payload = JSON.parse(options.body)
+      exchanges.push(payload)
+    }
+    if (method === 'SetTradingHours') {
+      const { code, sessions } = JSON.parse(options.body)
+      payload = exchanges.find(e => e.code === code)
+      payload.sessions = sessions
+    }
+    if (method === 'AddStock') {
+      if (options.body === '{"symbol":"00700"}' || options.body === '{"symbol":"HK.00700"}') payload = { symbol: 'HK.00700', name: '腾讯控股', currency: 'HKD' }
+      else if (options.body === '{"symbol":"AAPL"}') payload = { symbol: 'US.AAPL', name: '苹果', currency: 'USD' }
+      else payload = { message: '请检查股票代码' }
+      if (payload.symbol && !stocks.some(s => s.symbol === payload.symbol)) stocks.push(payload)
+    }
+    return { ok: !payload.message, headers: new Headers({ 'Content-Type': 'application/json' }),
+      json: async () => structuredClone(payload) }
   }
   createApp(App).mount(root)
-  await tick()
+  for (let i = 0; i < 60 && !root.querySelector('.watchlist[aria-busy="false"]'); i++) await tick()
   if (location.search === '?test') {
     root.hidden = result.hidden = true
     for (const width of [1280, 390]) {
@@ -54,12 +84,92 @@
       if (visible() === mobile) throw new Error('Incorrect initial layout')
       await choose('自选行情')
       if (mobile && visible()) throw new Error('Drawer still open')
+      await choose('添加股票')
+      const input = root.querySelector('.stocks input')
+      if (!input?.getClientRects().length || calls.at(-1) !== 'ListStocks' ||
+          root.querySelector('h1').textContent !== '添加股票' || root.querySelector('.watchlist').getClientRects().length) {
+        throw new Error('Stock page did not open')
+      }
+      if (mobile && visible()) throw new Error('Drawer still open after adding')
+      async function add(code) {
+        input.value = code
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        await nextTick()
+        input.form.querySelector('button').click()
+        await tick()
+        if (calls.at(-1) !== 'AddStock') throw new Error('Wrong stock action')
+      }
+      await add('123')
+      if (input.value !== '123' || !root.querySelector('[role="alert"]')) throw new Error('Failed add')
+      await add(' 00700 ')
+      if (input.value || !root.querySelector('tbody')?.textContent.includes('腾讯控股')) throw new Error('First stock')
+      await add('hk.00700')
+      if (!root.textContent.includes('已在股票库中')) throw new Error('Duplicate stock')
+      await add('aapl')
+      if (root.querySelectorAll('.stocks tbody tr').length !== 2 || !root.textContent.includes('已添加 苹果')) throw new Error('Second stock')
+      await choose('自选行情')
+      if (calls.includes('FollowStock') || root.querySelectorAll('.watchlist tbody tr').length !== 1) throw new Error('Changed watchlist')
+      await choose('添加股票')
+      if (root.querySelectorAll('.stocks tbody tr').length !== 2) throw new Error('Stock list reload')
+      await choose('交易市场')
+      const markets = root.querySelector('.exchanges')
+      if (!markets?.textContent.includes('09:30') || (mobile && visible())) throw new Error('Market list')
+      const editor = markets.querySelector('dialog')
+      const fill = (input, value) => {
+        input.value = value
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      markets.querySelector('article button').click()
+      await tick()
+      fill(editor.querySelectorAll('input')[1], '09:00')
+      editor.querySelector('form').requestSubmit()
+      await tick()
+      if (!editor.open || !editor.querySelector('[role="alert"]') || calls.includes('SetTradingHours')) throw new Error('Invalid hours')
+      fill(editor.querySelectorAll('input')[1], '15:45')
+      editor.querySelector('form').requestSubmit()
+      await tick()
+      if (editor.open || exchanges[0].sessions[0].close !== '15:45') throw new Error('Update hours')
+      markets.querySelector('.primary-button').click()
+      await tick()
+      const fields = editor.querySelectorAll('input')
+      fill(fields[0], 'JP')
+      fill(fields[1], '东京证券交易所')
+      fill(fields[2], 'Asia/Tokyo')
+      fill(fields[4], '11:30')
+      editor.querySelector('fieldset > button').click()
+      await tick()
+      const times = editor.querySelectorAll('[type="time"]')
+      fill(times[2], '12:30')
+      fill(times[3], '15:30')
+      editor.querySelector('form').requestSubmit()
+      await tick()
+      if (editor.open || exchanges[1]?.sessions.length !== 2 || calls.at(-1) !== 'AddExchange') throw new Error('Add market')
+      await choose('自选行情')
+      await choose('交易市场')
+      if (!root.querySelector('.exchanges').textContent.includes('15:45') || !root.querySelector('.exchanges').textContent.includes('12:30')) throw new Error('Reload hours')
       await choose('刷新行情')
       if (calls.at(-1) !== 'RefreshQuotes') throw new Error('Refresh')
       await choose('拉取分钟线')
       const dialog = root.querySelector('dialog')
       if (!dialog.open) throw new Error('Missing dialog')
       dialog.close()
+      await choose('采集监控')
+      const monitor = root.querySelector('.monitor')
+      if (monitor.querySelectorAll('.ticks button').length !== 60 || document.documentElement.scrollWidth > innerWidth) throw new Error('Monitor layout')
+      monitor.querySelector('.ticks button').click()
+      await tick()
+      const detail = monitor.querySelector('dialog')
+      if (!detail.open || !detail.textContent.includes('备用源成功')) throw new Error('Task detail')
+      detail.close()
+      monitor.querySelector('nav button:last-child').click()
+      await tick()
+      monitor.querySelector('td button:last-child').click()
+      await tick()
+      if (!dialog.open || dialog.querySelector('select').value !== 'US.AAPL') throw new Error('Monitor pull')
+      dialog.close()
+      monitor.querySelector('td button').click()
+      await tick()
+      if (calls.at(-1) !== 'ListTaskRuns' || monitor.querySelector('form input').value !== 'US.AAPL') throw new Error('Monitor history')
       await choose('退出登录')
       if (!root.querySelector('.login-shell') || calls.at(-1) !== 'Logout') throw new Error('Logout')
       result.value = 'PASS ' + (mobile ? 'mobile' : 'desktop')

@@ -19,9 +19,12 @@ func NewWatchDao(conn *gorm.DB) market.WatchDAO {
 	return &watchDAO{BaseDAO: db.NewBaseDAO[model.Watch, model.WatchFilter](conn)}
 }
 
-// Follow commits the watch and its first quote together.
-func (d *watchDAO) Follow(ctx context.Context, userID int64, q model.Quote) error {
+// Follow commits the stock, watch and first quote together.
+func (d *watchDAO) Follow(ctx context.Context, userID int64, stock *model.Stock, q model.Quote) error {
 	return d.Transaction(ctx, func(tx *gorm.DB) error {
+		if err := NewStockDao(tx).Create(ctx, stock, db.WithClauses(clause.OnConflict{DoNothing: true})); err != nil {
+			return err
+		}
 		watch := model.Watch{UserID: userID, Symbol: q.Symbol}
 		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&watch).Error; err != nil {
 			return err

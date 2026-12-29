@@ -37,6 +37,19 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 	}
 }
 
+func TestMonitorSettings(t *testing.T) {
+	path := writeConfig(t)
+	t.Setenv("STOCKNEST_MARKET_MONITOR_ADMINS", "alice,bob")
+	cfg, err := Load(path)
+	if err != nil || len(cfg.Market.MonitorAdmins) != 2 || cfg.Market.MonitorAdmins[1] != "bob" || cfg.Market.DelayMinutes != 3 || cfg.Market.StaleMinutes != 5 {
+		t.Fatal(cfg.Market, err)
+	}
+	t.Setenv("STOCKNEST_MARKET_DELAY_MINUTES", "5")
+	if _, err := Load(path); err == nil {
+		t.Fatal("accepted inconsistent monitor thresholds")
+	}
+}
+
 func TestLoadAppliesDefaults(t *testing.T) {
 	cfg, err := Load(writeConfig(t))
 	if err != nil {

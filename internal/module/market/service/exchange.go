@@ -1,0 +1,158 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"gorm.io/gorm"
+
+	"github.com/51open-net/stocknest/internal/module/market"
+	"github.com/51open-net/stocknest/internal/module/market/model"
+	"github.com/51open-net/stocknest/pkg/db"
+)
+
+var exchangeCode = regexp.MustCompile("^[A-Z][A-Z0-9]{1,11}$")
+
+func (s *Service) ListExchanges(ctx context.Context) ([]*model.Exchange, error) {
+	return s.exchanges.Find(ctx, nil, db.WithOrder("code", nil))
+}
+
+func (s *Service) AddExchange(ctx context.Context, e model.Exchange) (*model.Exchange, error) {
+	e.Code = strings.ToUpper(strings.TrimSpace(e.Code))
+	e.Name = strings.TrimSpace(e.Name)
+	e.TimeZone = strings.TrimSpace(e.TimeZone)
+	if !exchangeCode.MatchString(e.Code) || e.Name == "" || utf8.RuneCountInString(e.Name) > 64 || e.TimeZone == "" || e.TimeZone == "Local" || len(e.TimeZone) > 64 {
+		return nil, market.ErrExchange
+	}
+	if _, err := time.LoadLocation(e.TimeZone); err != nil {
+		return nil, market.ErrExchange
+	}
+	if _, err := parseSessions(e.Sessions); err != nil {
+		return nil, market.ErrTradingHours
+	}
+	existing, err := s.exchanges.Find(ctx, &model.ExchangeFilter{Code: db.Eq(e.Code)})
+	if err != nil {
+		return nil, fmt.Errorf("check exchange: %w", err)
+	}
+	if len(existing) > 0 {
+		return nil, market.ErrExchangeExists
+	}
+	if err := s.exchanges.Create(ctx, &e); err != nil {
+		return nil, fmt.Errorf("create exchange: %w", err)
+	}
+	return &e, nil
+}
+
+func (s *Service) SetTradingHours(ctx context.Context, code string, sessions []model.TradingSession) (*model.Exchange, error) {
+	if _, err := parseSessions(sessions); err != nil {
+		return nil, market.ErrTradingHours
+	}
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if !exchangeCode.MatchString(code) {
+		return nil, market.ErrExchange
+	}
+	e, err := s.exchanges.FindOne(ctx, &model.ExchangeFilter{Code: db.Eq(code)})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, market.ErrExchange
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find exchange: %w", err)
+	}
+	e.Sessions = sessions
+	if err := s.exchanges.Save(ctx, e); err != nil {
+		return nil, fmt.Errorf("save trading hours: %w", err)
+	}
+	return e, nil
+}
+
+func symbolExchange(symbol string) string {
+	code, _, _ := strings.Cut(symbol, ".")
+	return code
+}
+
+type session struct{ open, close int }
+type schedule struct {
+	zone     *time.Location
+	sessions []session
+}
+type schedules map[int64]schedule
+
+func tradingHours(e *model.Exchange) (schedule, error) {
+	zone, err := time.LoadLocation(e.TimeZone)
+	if err != nil {
+		return schedule{}, fmt.Errorf("load zone for %s: %w", e.Code, err)
+	}
+	sessions, err := parseSessions(e.Sessions)
+	if err != nil {
+		return schedule{}, fmt.Errorf("%s: %w", e.Code, err)
+	}
+	return schedule{zone, sessions}, nil
+}
+
+func parseSessions(rows []model.TradingSession) ([]session, error) {
+	if len(rows) == 0 {
+		return nil, market.ErrTradingHours
+	}
+	minute := func(clock string) int {
+		t, err := time.Parse("15:04", clock)
+		if len(clock) != 5 || err != nil {
+			return -1
+		}
+		return t.Hour()*60 + t.Minute()
+	}
+	result := make([]session, len(rows))
+	previous := 0
+	for i, row := range rows {
+		open, closeAt := minute(row.Open), minute(row.Close)
+		if open < previous || closeAt <= open {
+			return nil, market.ErrTradingHours
+		}
+		result[i] = session{open, closeAt}
+		previous = closeAt
+	}
+	return result, nil
+}
+
+func (s *Service) schedules(ctx context.Context) (schedules, error) {
+	rows, err := s.ListExchanges(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make(schedules)
+	for _, e := range rows {
+		hours, err := tradingHours(e)
+		if err != nil {
+			return nil, err
+		}
+		result[e.ID] = hours
+	}
+	return result, nil
+}
+
+func (hours schedule) sessionActive(now time.Time) bool {
+	local := now.In(hours.zone)
+	if local.Weekday() == time.Saturday || local.Weekday() == time.Sunday {
+		return false
+	}
+	minute := local.Hour()*60 + local.Minute()
+	for _, s := range hours.sessions {
+		if minute >= s.open && minute <= s.close+30 {
+			return true
+		}
+	}
+	return false
+}
+
+func (hours schedule) at(day time.Time, minute int) time.Time {
+	y, m, d := day.In(hours.zone).Date()
+	return time.Date(y, m, d, minute/60, minute%60, 0, 0, hours.zone).UTC()
+}
+
+func (hours schedule) sessionClose(day time.Time) time.Time {
+	return hours.at(day, hours.sessions[len(hours.sessions)-1].close)
+}

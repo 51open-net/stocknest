@@ -14,6 +14,189 @@ import (
 	gomock "github.com/golang/mock/gomock"
 )
 
+// MockExchangeDAO is a mock of ExchangeDAO interface.
+type MockExchangeDAO struct {
+	ctrl     *gomock.Controller
+	recorder *MockExchangeDAOMockRecorder
+}
+
+// MockExchangeDAOMockRecorder is the mock recorder for MockExchangeDAO.
+type MockExchangeDAOMockRecorder struct {
+	mock *MockExchangeDAO
+}
+
+// NewMockExchangeDAO creates a new mock instance.
+func NewMockExchangeDAO(ctrl *gomock.Controller) *MockExchangeDAO {
+	mock := &MockExchangeDAO{ctrl: ctrl}
+	mock.recorder = &MockExchangeDAOMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockExchangeDAO) EXPECT() *MockExchangeDAOMockRecorder {
+	return m.recorder
+}
+
+// Create mocks base method.
+func (m *MockExchangeDAO) Create(arg0 context.Context, arg1 *model.Exchange, arg2 ...db.Option) error {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Create", varargs...)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockExchangeDAOMockRecorder) Create(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockExchangeDAO)(nil).Create), varargs...)
+}
+
+// Find mocks base method.
+func (m *MockExchangeDAO) Find(arg0 context.Context, arg1 *model.ExchangeFilter, arg2 ...db.Option) ([]*model.Exchange, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Find", varargs...)
+	ret0, _ := ret[0].([]*model.Exchange)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Find indicates an expected call of Find.
+func (mr *MockExchangeDAOMockRecorder) Find(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Find", reflect.TypeOf((*MockExchangeDAO)(nil).Find), varargs...)
+}
+
+// FindOne mocks base method.
+func (m *MockExchangeDAO) FindOne(arg0 context.Context, arg1 *model.ExchangeFilter, arg2 ...db.Option) (*model.Exchange, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "FindOne", varargs...)
+	ret0, _ := ret[0].(*model.Exchange)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindOne indicates an expected call of FindOne.
+func (mr *MockExchangeDAOMockRecorder) FindOne(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindOne", reflect.TypeOf((*MockExchangeDAO)(nil).FindOne), varargs...)
+}
+
+// Save mocks base method.
+func (m *MockExchangeDAO) Save(arg0 context.Context, arg1 *model.Exchange, arg2 ...db.Option) error {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Save", varargs...)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Save indicates an expected call of Save.
+func (mr *MockExchangeDAOMockRecorder) Save(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockExchangeDAO)(nil).Save), varargs...)
+}
+
+// MockStockDAO is a mock of StockDAO interface.
+type MockStockDAO struct {
+	ctrl     *gomock.Controller
+	recorder *MockStockDAOMockRecorder
+}
+
+// MockStockDAOMockRecorder is the mock recorder for MockStockDAO.
+type MockStockDAOMockRecorder struct {
+	mock *MockStockDAO
+}
+
+// NewMockStockDAO creates a new mock instance.
+func NewMockStockDAO(ctrl *gomock.Controller) *MockStockDAO {
+	mock := &MockStockDAO{ctrl: ctrl}
+	mock.recorder = &MockStockDAOMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockStockDAO) EXPECT() *MockStockDAOMockRecorder {
+	return m.recorder
+}
+
+// Create mocks base method.
+func (m *MockStockDAO) Create(arg0 context.Context, arg1 *model.Stock, arg2 ...db.Option) error {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Create", varargs...)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockStockDAOMockRecorder) Create(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockStockDAO)(nil).Create), varargs...)
+}
+
+// Find mocks base method.
+func (m *MockStockDAO) Find(arg0 context.Context, arg1 *model.StockFilter, arg2 ...db.Option) ([]*model.Stock, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Find", varargs...)
+	ret0, _ := ret[0].([]*model.Stock)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Find indicates an expected call of Find.
+func (mr *MockStockDAOMockRecorder) Find(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Find", reflect.TypeOf((*MockStockDAO)(nil).Find), varargs...)
+}
+
+// FindOne mocks base method.
+func (m *MockStockDAO) FindOne(arg0 context.Context, arg1 *model.StockFilter, arg2 ...db.Option) (*model.Stock, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "FindOne", varargs...)
+	ret0, _ := ret[0].(*model.Stock)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindOne indicates an expected call of FindOne.
+func (mr *MockStockDAOMockRecorder) FindOne(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindOne", reflect.TypeOf((*MockStockDAO)(nil).FindOne), varargs...)
+}
+
 // MockWatchDAO is a mock of WatchDAO interface.
 type MockWatchDAO struct {
 	ctrl     *gomock.Controller
@@ -68,17 +251,17 @@ func (mr *MockWatchDAOMockRecorder) Delete(arg0, arg1 interface{}) *gomock.Call 
 }
 
 // Follow mocks base method.
-func (m *MockWatchDAO) Follow(ctx context.Context, userID int64, q model.Quote) error {
+func (m *MockWatchDAO) Follow(ctx context.Context, userID int64, stock *model.Stock, q model.Quote) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Follow", ctx, userID, q)
+	ret := m.ctrl.Call(m, "Follow", ctx, userID, stock, q)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Follow indicates an expected call of Follow.
-func (mr *MockWatchDAOMockRecorder) Follow(ctx, userID, q interface{}) *gomock.Call {
+func (mr *MockWatchDAOMockRecorder) Follow(ctx, userID, stock, q interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Follow", reflect.TypeOf((*MockWatchDAO)(nil).Follow), ctx, userID, q)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Follow", reflect.TypeOf((*MockWatchDAO)(nil).Follow), ctx, userID, stock, q)
 }
 
 // Symbols mocks base method.
@@ -172,48 +355,48 @@ func (m *MockMinuteKLineDAO) EXPECT() *MockMinuteKLineDAOMockRecorder {
 }
 
 // LastMinute mocks base method.
-func (m *MockMinuteKLineDAO) LastMinute(ctx context.Context, symbol string) (time.Time, error) {
+func (m *MockMinuteKLineDAO) LastMinute(ctx context.Context, stockID int64) (time.Time, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "LastMinute", ctx, symbol)
+	ret := m.ctrl.Call(m, "LastMinute", ctx, stockID)
 	ret0, _ := ret[0].(time.Time)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // LastMinute indicates an expected call of LastMinute.
-func (mr *MockMinuteKLineDAOMockRecorder) LastMinute(ctx, symbol interface{}) *gomock.Call {
+func (mr *MockMinuteKLineDAOMockRecorder) LastMinute(ctx, stockID interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LastMinute", reflect.TypeOf((*MockMinuteKLineDAO)(nil).LastMinute), ctx, symbol)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LastMinute", reflect.TypeOf((*MockMinuteKLineDAO)(nil).LastMinute), ctx, stockID)
 }
 
 // MinuteHours mocks base method.
-func (m *MockMinuteKLineDAO) MinuteHours(ctx context.Context, symbol string, since time.Time) ([]time.Time, error) {
+func (m *MockMinuteKLineDAO) MinuteHours(ctx context.Context, stockID int64, since time.Time) ([]time.Time, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "MinuteHours", ctx, symbol, since)
+	ret := m.ctrl.Call(m, "MinuteHours", ctx, stockID, since)
 	ret0, _ := ret[0].([]time.Time)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // MinuteHours indicates an expected call of MinuteHours.
-func (mr *MockMinuteKLineDAOMockRecorder) MinuteHours(ctx, symbol, since interface{}) *gomock.Call {
+func (mr *MockMinuteKLineDAOMockRecorder) MinuteHours(ctx, stockID, since interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MinuteHours", reflect.TypeOf((*MockMinuteKLineDAO)(nil).MinuteHours), ctx, symbol, since)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MinuteHours", reflect.TypeOf((*MockMinuteKLineDAO)(nil).MinuteHours), ctx, stockID, since)
 }
 
-// MinuteSymbols mocks base method.
-func (m *MockMinuteKLineDAO) MinuteSymbols(ctx context.Context) ([]string, error) {
+// MinuteStocks mocks base method.
+func (m *MockMinuteKLineDAO) MinuteStocks(ctx context.Context) ([]model.Stock, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "MinuteSymbols", ctx)
-	ret0, _ := ret[0].([]string)
+	ret := m.ctrl.Call(m, "MinuteStocks", ctx)
+	ret0, _ := ret[0].([]model.Stock)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// MinuteSymbols indicates an expected call of MinuteSymbols.
-func (mr *MockMinuteKLineDAOMockRecorder) MinuteSymbols(ctx interface{}) *gomock.Call {
+// MinuteStocks indicates an expected call of MinuteStocks.
+func (mr *MockMinuteKLineDAOMockRecorder) MinuteStocks(ctx interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MinuteSymbols", reflect.TypeOf((*MockMinuteKLineDAO)(nil).MinuteSymbols), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MinuteStocks", reflect.TypeOf((*MockMinuteKLineDAO)(nil).MinuteStocks), ctx)
 }
 
 // SaveMinutes mocks base method.
@@ -298,18 +481,18 @@ func (mr *MockKLineTxMockRecorder) Hours(day interface{}) *gomock.Call {
 }
 
 // Minutes mocks base method.
-func (m *MockKLineTx) Minutes(symbol string, start, end time.Time) ([]model.MinuteKLine, error) {
+func (m *MockKLineTx) Minutes(stockID int64, start, end time.Time) ([]model.MinuteKLine, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Minutes", symbol, start, end)
+	ret := m.ctrl.Call(m, "Minutes", stockID, start, end)
 	ret0, _ := ret[0].([]model.MinuteKLine)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Minutes indicates an expected call of Minutes.
-func (mr *MockKLineTxMockRecorder) Minutes(symbol, start, end interface{}) *gomock.Call {
+func (mr *MockKLineTxMockRecorder) Minutes(stockID, start, end interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Minutes", reflect.TypeOf((*MockKLineTx)(nil).Minutes), symbol, start, end)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Minutes", reflect.TypeOf((*MockKLineTx)(nil).Minutes), stockID, start, end)
 }
 
 // SaveDay mocks base method.
@@ -338,6 +521,21 @@ func (m *MockKLineTx) SaveHours(arg0 []model.HourKLine) error {
 func (mr *MockKLineTxMockRecorder) SaveHours(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveHours", reflect.TypeOf((*MockKLineTx)(nil).SaveHours), arg0)
+}
+
+// StockExchange mocks base method.
+func (m *MockKLineTx) StockExchange(stockID int64) (*model.Exchange, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StockExchange", stockID)
+	ret0, _ := ret[0].(*model.Exchange)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StockExchange indicates an expected call of StockExchange.
+func (mr *MockKLineTxMockRecorder) StockExchange(stockID interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StockExchange", reflect.TypeOf((*MockKLineTx)(nil).StockExchange), stockID)
 }
 
 // MockHourKLineDAO is a mock of HourKLineDAO interface.
@@ -380,6 +578,265 @@ func (mr *MockHourKLineDAOMockRecorder) CreateInBatches(arg0, arg1, arg2 interfa
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]interface{}{arg0, arg1, arg2}, arg3...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateInBatches", reflect.TypeOf((*MockHourKLineDAO)(nil).CreateInBatches), varargs...)
+}
+
+// MockTaskRunDAO is a mock of TaskRunDAO interface.
+type MockTaskRunDAO struct {
+	ctrl     *gomock.Controller
+	recorder *MockTaskRunDAOMockRecorder
+}
+
+// MockTaskRunDAOMockRecorder is the mock recorder for MockTaskRunDAO.
+type MockTaskRunDAOMockRecorder struct {
+	mock *MockTaskRunDAO
+}
+
+// NewMockTaskRunDAO creates a new mock instance.
+func NewMockTaskRunDAO(ctrl *gomock.Controller) *MockTaskRunDAO {
+	mock := &MockTaskRunDAO{ctrl: ctrl}
+	mock.recorder = &MockTaskRunDAOMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockTaskRunDAO) EXPECT() *MockTaskRunDAOMockRecorder {
+	return m.recorder
+}
+
+// Create mocks base method.
+func (m *MockTaskRunDAO) Create(arg0 context.Context, arg1 *model.TaskRun, arg2 ...db.Option) error {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Create", varargs...)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockTaskRunDAOMockRecorder) Create(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockTaskRunDAO)(nil).Create), varargs...)
+}
+
+// Find mocks base method.
+func (m *MockTaskRunDAO) Find(arg0 context.Context, arg1 *model.TaskRunFilter, arg2 ...db.Option) ([]*model.TaskRun, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Find", varargs...)
+	ret0, _ := ret[0].([]*model.TaskRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Find indicates an expected call of Find.
+func (mr *MockTaskRunDAOMockRecorder) Find(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Find", reflect.TypeOf((*MockTaskRunDAO)(nil).Find), varargs...)
+}
+
+// FindOneByID mocks base method.
+func (m *MockTaskRunDAO) FindOneByID(arg0 context.Context, arg1 int64) (*model.TaskRun, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindOneByID", arg0, arg1)
+	ret0, _ := ret[0].(*model.TaskRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindOneByID indicates an expected call of FindOneByID.
+func (mr *MockTaskRunDAOMockRecorder) FindOneByID(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindOneByID", reflect.TypeOf((*MockTaskRunDAO)(nil).FindOneByID), arg0, arg1)
+}
+
+// Finish mocks base method.
+func (m *MockTaskRunDAO) Finish(arg0 context.Context, arg1 *model.TaskRun, arg2 []model.TaskItem) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Finish", arg0, arg1, arg2)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Finish indicates an expected call of Finish.
+func (mr *MockTaskRunDAOMockRecorder) Finish(arg0, arg1, arg2 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Finish", reflect.TypeOf((*MockTaskRunDAO)(nil).Finish), arg0, arg1, arg2)
+}
+
+// List mocks base method.
+func (m *MockTaskRunDAO) List(arg0 context.Context, arg1 RunQuery) ([]*model.TaskRun, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "List", arg0, arg1)
+	ret0, _ := ret[0].([]*model.TaskRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// List indicates an expected call of List.
+func (mr *MockTaskRunDAOMockRecorder) List(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockTaskRunDAO)(nil).List), arg0, arg1)
+}
+
+// Maintain mocks base method.
+func (m *MockTaskRunDAO) Maintain(arg0 context.Context, arg1 int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Maintain", arg0, arg1)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Maintain indicates an expected call of Maintain.
+func (mr *MockTaskRunDAOMockRecorder) Maintain(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Maintain", reflect.TypeOf((*MockTaskRunDAO)(nil).Maintain), arg0, arg1)
+}
+
+// MockTaskItemDAO is a mock of TaskItemDAO interface.
+type MockTaskItemDAO struct {
+	ctrl     *gomock.Controller
+	recorder *MockTaskItemDAOMockRecorder
+}
+
+// MockTaskItemDAOMockRecorder is the mock recorder for MockTaskItemDAO.
+type MockTaskItemDAOMockRecorder struct {
+	mock *MockTaskItemDAO
+}
+
+// NewMockTaskItemDAO creates a new mock instance.
+func NewMockTaskItemDAO(ctrl *gomock.Controller) *MockTaskItemDAO {
+	mock := &MockTaskItemDAO{ctrl: ctrl}
+	mock.recorder = &MockTaskItemDAOMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockTaskItemDAO) EXPECT() *MockTaskItemDAOMockRecorder {
+	return m.recorder
+}
+
+// CreateInBatches mocks base method.
+func (m *MockTaskItemDAO) CreateInBatches(arg0 context.Context, arg1 []model.TaskItem, arg2 int, arg3 ...db.Option) error {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1, arg2}
+	for _, a := range arg3 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "CreateInBatches", varargs...)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateInBatches indicates an expected call of CreateInBatches.
+func (mr *MockTaskItemDAOMockRecorder) CreateInBatches(arg0, arg1, arg2 interface{}, arg3 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1, arg2}, arg3...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateInBatches", reflect.TypeOf((*MockTaskItemDAO)(nil).CreateInBatches), varargs...)
+}
+
+// Find mocks base method.
+func (m *MockTaskItemDAO) Find(arg0 context.Context, arg1 *model.TaskItemFilter, arg2 ...db.Option) ([]*model.TaskItem, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Find", varargs...)
+	ret0, _ := ret[0].([]*model.TaskItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Find indicates an expected call of Find.
+func (mr *MockTaskItemDAOMockRecorder) Find(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Find", reflect.TypeOf((*MockTaskItemDAO)(nil).Find), varargs...)
+}
+
+// StockStats mocks base method.
+func (m *MockTaskItemDAO) StockStats(arg0 context.Context, arg1 []string) ([]StockStatus, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StockStats", arg0, arg1)
+	ret0, _ := ret[0].([]StockStatus)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StockStats indicates an expected call of StockStats.
+func (mr *MockTaskItemDAOMockRecorder) StockStats(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StockStats", reflect.TypeOf((*MockTaskItemDAO)(nil).StockStats), arg0, arg1)
+}
+
+// MockTaskStateDAO is a mock of TaskStateDAO interface.
+type MockTaskStateDAO struct {
+	ctrl     *gomock.Controller
+	recorder *MockTaskStateDAOMockRecorder
+}
+
+// MockTaskStateDAOMockRecorder is the mock recorder for MockTaskStateDAO.
+type MockTaskStateDAOMockRecorder struct {
+	mock *MockTaskStateDAO
+}
+
+// NewMockTaskStateDAO creates a new mock instance.
+func NewMockTaskStateDAO(ctrl *gomock.Controller) *MockTaskStateDAO {
+	mock := &MockTaskStateDAO{ctrl: ctrl}
+	mock.recorder = &MockTaskStateDAOMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockTaskStateDAO) EXPECT() *MockTaskStateDAOMockRecorder {
+	return m.recorder
+}
+
+// Find mocks base method.
+func (m *MockTaskStateDAO) Find(arg0 context.Context, arg1 *model.TaskStateFilter, arg2 ...db.Option) ([]*model.TaskState, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Find", varargs...)
+	ret0, _ := ret[0].([]*model.TaskState)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Find indicates an expected call of Find.
+func (mr *MockTaskStateDAOMockRecorder) Find(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Find", reflect.TypeOf((*MockTaskStateDAO)(nil).Find), varargs...)
+}
+
+// Save mocks base method.
+func (m *MockTaskStateDAO) Save(arg0 context.Context, arg1 *model.TaskState, arg2 ...db.Option) error {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Save", varargs...)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Save indicates an expected call of Save.
+func (mr *MockTaskStateDAOMockRecorder) Save(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockTaskStateDAO)(nil).Save), varargs...)
 }
 
 // MockDayKLineDAO is a mock of DayKLineDAO interface.

@@ -13,13 +13,14 @@ import (
 func TestGetMinutes(t *testing.T) {
 	s, conn := testService(t)
 	const symbol = "US.AAPL"
+	stock := testStock(t, conn, symbol)
 	if err := conn.Create(&model.Watch{UserID: 7, Symbol: symbol}).Error; err != nil {
 		t.Fatal(err)
 	}
 	// During US daylight saving time, the exchange date starts at 04:00 UTC.
 	start := time.Date(2025, 7, 7, 4, 0, 0, 0, time.UTC)
 	for _, offset := range []int{1440, 1439, -1, 0} {
-		row := model.MinuteKLine{Symbol: symbol, OpenTime: start.Add(time.Duration(offset) * time.Minute), Source: "tencent", Close: "120"}
+		row := model.MinuteKLine{StockID: stock.ID, OpenTime: start.Add(time.Duration(offset) * time.Minute), Source: "tencent", Close: "120"}
 		if err := conn.Create(&row).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -49,6 +50,7 @@ func TestKLineSettlementAndRead(t *testing.T) {
 	ctx := t.Context()
 	s, conn := testService(t)
 	const symbol = "SH.600519"
+	stock := testStock(t, conn, symbol)
 	if err := conn.Create(&model.Watch{UserID: 7, Symbol: symbol}).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,7 @@ func TestKLineSettlementAndRead(t *testing.T) {
 	s.minutes = dao.NewMinuteKLineDao(conn, KLineAggregator{now: func() time.Time { return now }})
 	save := func(open time.Time, volume int64) {
 		t.Helper()
-		if err := s.minutes.SaveMinutes(ctx, []model.MinuteKLine{{Symbol: symbol, OpenTime: open, Volume: volume, Source: "tencent", Close: "10"}}); err != nil {
+		if err := s.minutes.SaveMinutes(ctx, []model.MinuteKLine{{StockID: stock.ID, OpenTime: open, Volume: volume, Source: "tencent", Close: "10"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -81,7 +83,7 @@ func TestKLineSettlementAndRead(t *testing.T) {
 	}
 	settle := func(last time.Time) {
 		t.Helper()
-		if err := s.settleKLines(ctx, last, now); err != nil {
+		if err := s.settleKLines(ctx, &settlement{cutoff: last}, now); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,18 +132,19 @@ func TestKLineRestartAndClose(t *testing.T) {
 	ctx := t.Context()
 	s, conn := testService(t)
 	const symbol = "US.AAPL"
+	stock := testStock(t, conn, symbol)
 	ny := model.ExchangeZone("USD")
 	var rows []model.MinuteKLine
 	for _, month := range []time.Month{time.January, time.July} {
 		for _, hour := range []int{9, 15} {
-			rows = append(rows, model.MinuteKLine{Symbol: symbol, OpenTime: time.Date(2025, month, 6, hour, 30, 0, 0, ny), Source: "tencent", Close: "120", Volume: 3})
+			rows = append(rows, model.MinuteKLine{StockID: stock.ID, OpenTime: time.Date(2025, month, 6, hour, 30, 0, 0, ny), Source: "tencent", Close: "120", Volume: 3})
 		}
 	}
 	if err := conn.Create(&rows).Error; err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2025, 7, 6, 16, 2, 0, 0, ny)
-	if err := s.settleKLines(ctx, time.Time{}, now); err != nil {
+	if err := s.settleKLines(ctx, &settlement{}, now); err != nil {
 		t.Fatal(err)
 	}
 	var days []model.DayKLine
@@ -151,7 +154,7 @@ func TestKLineRestartAndClose(t *testing.T) {
 	now = now.Add(time.Minute)
 	// The closing print reaches the database before the last hour's scheduled run.
 	s.minutes = dao.NewMinuteKLineDao(conn, KLineAggregator{now: func() time.Time { return now }})
-	if err := s.minutes.SaveMinutes(ctx, []model.MinuteKLine{{Symbol: symbol, OpenTime: now.Add(-3 * time.Minute), Source: "tencent", Close: "122", Volume: 2}}); err != nil {
+	if err := s.minutes.SaveMinutes(ctx, []model.MinuteKLine{{StockID: stock.ID, OpenTime: now.Add(-3 * time.Minute), Source: "tencent", Close: "122", Volume: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := conn.Order("open_time").Find(&days).Error; err != nil || len(days) != 2 || days[1].OpenTime.Hour() != 4 || days[1].Volume != 8 || days[1].Close != "122" {

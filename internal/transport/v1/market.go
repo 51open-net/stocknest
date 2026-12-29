@@ -14,12 +14,43 @@ import (
 )
 
 type MarketService struct {
-	users  user.Service
-	market market.Service
+	monitorAdmins []string
+	users         user.Service
+	market        market.Service
 }
 
-func NewMarketService(users user.Service, svc market.Service) *MarketService {
-	return &MarketService{users: users, market: svc}
+func NewMarketService(users user.Service, svc market.Service, admins ...string) *MarketService {
+	return &MarketService{users: users, market: svc, monitorAdmins: admins}
+}
+
+func stockMessage(stock *model.Stock) *marketv1.Stock {
+	return &marketv1.Stock{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency}
+}
+
+func (s *MarketService) AddStock(ctx context.Context, req *marketv1.AddStockRequest) (*marketv1.Stock, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
+		return nil, err
+	}
+	stock, err := s.market.AddStock(ctx, req.GetSymbol())
+	if err != nil {
+		return nil, stockError(err, "股票保存失败，请稍后重试")
+	}
+	return stockMessage(stock), nil
+}
+
+func (s *MarketService) ListStocks(ctx context.Context, _ *marketv1.ListStocksRequest) (*marketv1.ListStocksResponse, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
+		return nil, err
+	}
+	stocks, err := s.market.ListStocks(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "无法加载股票库，请稍后重试")
+	}
+	out := &marketv1.ListStocksResponse{}
+	for _, stock := range stocks {
+		out.Stocks = append(out.Stocks, stockMessage(stock))
+	}
+	return out, nil
 }
 
 func (s *MarketService) ListWatchlist(ctx context.Context, _ *marketv1.ListWatchlistRequest) (*marketv1.Watchlist, error) {
@@ -148,14 +179,20 @@ func (s *MarketService) PullMinutes(ctx context.Context, req *marketv1.PullMinut
 	return resp, nil
 }
 
-func (s *MarketService) watchlist(ctx context.Context, id int64, failed []string, err error) (*marketv1.Watchlist, error) {
+func stockError(err error, fallback string) error {
 	switch {
 	case errors.Is(err, market.ErrSymbol):
-		return nil, connect.NewError(connect.CodeInvalidArgument, "请输入沪深 A 股六位代码、港股五位代码或美股字母代码")
+		return connect.NewError(connect.CodeInvalidArgument, "请输入沪深 A 股六位代码、港股五位代码或美股字母代码")
 	case errors.Is(err, market.ErrUnavailable):
-		return nil, connect.NewError(connect.CodeUnavailable, "未获取到有效行情，请检查股票代码或稍后重试")
-	case err != nil:
-		return nil, connect.NewError(connect.CodeInternal, "自选行情保存失败，请稍后重试")
+		return connect.NewError(connect.CodeUnavailable, "未获取到有效行情，请检查股票代码或稍后重试")
+	default:
+		return connect.NewError(connect.CodeInternal, fallback)
+	}
+}
+
+func (s *MarketService) watchlist(ctx context.Context, id int64, failed []string, err error) (*marketv1.Watchlist, error) {
+	if err != nil {
+		return nil, stockError(err, "自选行情保存失败，请稍后重试")
 	}
 	rows, err := s.market.List(ctx, id)
 	if err != nil {

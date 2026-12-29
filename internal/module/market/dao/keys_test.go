@@ -15,6 +15,14 @@ func TestMarketKeysAndUpserts(t *testing.T) {
 	tables := []string{"market_quotes", "market_kline_minute", "market_kline_hour", "market_kline_day"}
 	ctx := t.Context()
 	at := time.Date(2025, 1, 6, 9, 30, 0, 0, model.ExchangeZone("CNY"))
+	var exchange model.Exchange
+	if err := db.First(&exchange, "code = ?", "HK").Error; err != nil {
+		t.Fatal(err)
+	}
+	stock := model.Stock{Symbol: "HK.00700", ExchangeID: exchange.ID}
+	if err := db.Create(&stock).Error; err != nil {
+		t.Fatal(err)
+	}
 	quotes := dao.NewQuoteDao(db)
 	minutes := dao.NewMinuteKLineDao(db, service.KLineAggregator{})
 	save := func(volume int64) {
@@ -24,7 +32,7 @@ func TestMarketKeysAndUpserts(t *testing.T) {
 		if err := quotes.SaveQuotes(ctx, []model.Quote{q}); err != nil {
 			t.Fatal(err)
 		}
-		minute := model.MinuteKLine{Symbol: q.Symbol, OpenTime: at, Source: "tencent", Close: "350", Volume: volume}
+		minute := model.MinuteKLine{StockID: stock.ID, OpenTime: at, Source: "tencent", Close: "350", Volume: volume}
 		if err := minutes.SaveMinutes(ctx, []model.MinuteKLine{minute}); err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +71,11 @@ func TestMarketKeysAndUpserts(t *testing.T) {
 		}
 		err := db.Raw(`SELECT col.name FROM pragma_index_list(?) idx JOIN pragma_index_info(idx.name) col
 			WHERE idx."unique" = 1 ORDER BY col.seqno`, table).Scan(&unique).Error
-		if err != nil || !slices.Equal(unique, []string{"symbol", "open_time"}) {
+		key := "stock_id"
+		if table == "market_quotes" {
+			key = "symbol"
+		}
+		if err != nil || !slices.Equal(unique, []string{key, "open_time"}) {
 			t.Fatalf("%s unique key = %v, %v", table, unique, err)
 		}
 	}

@@ -10,11 +10,11 @@ import (
 func TestAggregateUSMinutes(t *testing.T) {
 	aggregator := KLineAggregator{}
 	rows := []model.MinuteKLine{
-		{ID: 1, Symbol: "US.AAPL", OpenTime: time.Date(2025, 7, 7, 23, 59, 0, 0, beijing), Close: "120", Volume: 3},
-		{ID: 2, Symbol: "US.AAPL", OpenTime: time.Date(2025, 7, 8, 0, 0, 0, 0, beijing), Close: "121", Volume: 4},
+		{ID: 1, StockID: 7, OpenTime: time.Date(2025, 7, 7, 23, 59, 0, 0, beijing), Close: "120", Volume: 3},
+		{ID: 2, StockID: 7, OpenTime: time.Date(2025, 7, 8, 0, 0, 0, 0, beijing), Close: "121", Volume: 4},
 	}
-	day := aggregator.TradingDay(rows[0])
-	if day != aggregator.TradingDay(rows[1]) || day.Start != time.Date(2025, 7, 7, 4, 0, 0, 0, time.UTC) || day.End != day.Start.Add(24*time.Hour) {
+	day := tradingDay(rows[0].StockID, rows[0].OpenTime, model.ExchangeZone("USD"))
+	if day != tradingDay(rows[1].StockID, rows[1].OpenTime, model.ExchangeZone("USD")) || day.Start != time.Date(2025, 7, 7, 4, 0, 0, 0, time.UTC) || day.End != day.Start.Add(24*time.Hour) {
 		t.Fatalf("unexpected New York day: %+v", day)
 	}
 	hours, daily, err := aggregator.Aggregate(day, rows)
@@ -27,8 +27,9 @@ func TestAggregateUSMinutes(t *testing.T) {
 func TestKLineAggregation(t *testing.T) {
 	s, db := testService(t)
 	at := time.Date(2025, 1, 6, 9, 58, 0, 0, model.ExchangeZone("CNY"))
+	stock := testStock(t, db, "HK.00700")
 	point := func(offset int, open, high, low, close string, volume int64) model.MinuteKLine {
-		return model.MinuteKLine{Symbol: "HK.00700", Source: "eastmoney", OpenTime: at.Add(time.Duration(offset) * time.Minute),
+		return model.MinuteKLine{StockID: stock.ID, Source: "eastmoney", OpenTime: at.Add(time.Duration(offset) * time.Minute),
 			Open: &open, High: &high, Low: &low, Close: close, Volume: volume}
 	}
 	save := func(rows ...model.MinuteKLine) {
@@ -61,7 +62,7 @@ func TestKLineAggregation(t *testing.T) {
 	if d.OpenTime != time.Date(2025, 1, 5, 16, 0, 0, 0, time.UTC) || *d.Open != "9" || *d.High != "11" || *d.Low != "8" || d.Close != "11" || d.Volume != 12 {
 		t.Fatalf("incorrect daily K line: %+v", d)
 	}
-	save(model.MinuteKLine{Symbol: h.Symbol, Source: "tencent", OpenTime: at.Add(3 * time.Minute), Close: "12", Volume: 1})
+	save(model.MinuteKLine{StockID: h.StockID, Source: "tencent", OpenTime: at.Add(3 * time.Minute), Close: "12", Volume: 1})
 	var mixed model.DayKLine
 	if err := db.First(&mixed).Error; err != nil || mixed.Source != "mixed" || mixed.High != nil || mixed.Low != nil || mixed.Close != "12" || mixed.Volume != 13 {
 		t.Fatalf("mixed daily K line = %+v, %v", mixed, err)
@@ -73,7 +74,7 @@ func TestKLineAggregationRollback(t *testing.T) {
 	if err := db.Exec("CREATE TRIGGER reject_day BEFORE INSERT ON market_kline_day BEGIN SELECT RAISE(ABORT, 'rejected'); END").Error; err != nil {
 		t.Fatal(err)
 	}
-	row := model.MinuteKLine{Symbol: "SH.600519", Source: "tencent", OpenTime: time.Date(2025, 1, 6, 10, 0, 0, 0, beijing), Close: "100"}
+	row := model.MinuteKLine{StockID: testStock(t, db, "SH.600519").ID, Source: "tencent", OpenTime: time.Date(2025, 1, 6, 10, 0, 0, 0, beijing), Close: "100"}
 	if err := s.minutes.SaveMinutes(t.Context(), []model.MinuteKLine{row}); err == nil {
 		t.Fatal("expected rejected daily insert")
 	}

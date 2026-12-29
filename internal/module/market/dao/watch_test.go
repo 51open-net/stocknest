@@ -15,7 +15,11 @@ func TestFollowRollsBackOnQuoteFailure(t *testing.T) {
 	}
 	watches := dao.NewWatchDao(conn)
 	quote := model.Quote{Symbol: "US.AAPL", OpenTime: time.Unix(1800000000, 0).UTC()}
-	if err := watches.Follow(t.Context(), 7, quote); err == nil {
+	var e model.Exchange
+	if err := conn.First(&e, "code = ?", "US").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := watches.Follow(t.Context(), 7, &model.Stock{Symbol: quote.Symbol, ExchangeID: e.ID}, quote); err == nil {
 		t.Fatal("expected quote insert to fail")
 	}
 	if symbols, err := watches.Symbols(t.Context(), 7); err != nil || len(symbols) != 0 {

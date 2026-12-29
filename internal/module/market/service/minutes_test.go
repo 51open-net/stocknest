@@ -18,6 +18,8 @@ import (
 func TestMinutePull(t *testing.T) {
 	s, db := testService(t)
 	ctx := t.Context()
+	stock := testStock(t, db, "SH.600519")
+	testStock(t, db, "US.AAPL")
 	watches := []model.Watch{{UserID: 1, Symbol: "SH.600519"}, {UserID: 2, Symbol: "SH.600519"}, {UserID: 3, Symbol: "US.AAPL"}}
 	if err := db.Create(&watches).Error; err != nil {
 		t.Fatal(err)
@@ -76,8 +78,8 @@ func TestMinutePull(t *testing.T) {
 	reply = data
 	days = "1"
 	calls = 0
-	s.syncWatched(ctx, slog.Default(), at.Add(3*time.Minute))
-	last, err := s.minutes.LastMinute(ctx, "SH.600519")
+	s.syncWatched(ctx, slog.Default(), at.Add(3*time.Minute), at.Add(3*time.Minute))
+	last, err := s.minutes.LastMinute(ctx, stock.ID)
 	if err != nil || calls != 1 || !last.Equal(at.Add(2*time.Minute)) {
 		t.Fatalf("%v calls=%d err=%v", last, calls, err)
 	}
@@ -87,6 +89,11 @@ func TestMinutePull(t *testing.T) {
 }
 
 func TestSessionActive(t *testing.T) {
+	s, conn := testService(t)
+	hours, err := s.schedules(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		symbol, when string
 		want         bool
@@ -100,7 +107,7 @@ func TestSessionActive(t *testing.T) {
 		{"US.AAPL", "2025-07-12 22:00", false},
 	} {
 		at, err := time.ParseInLocation("2006-01-02 15:04", tc.when, beijing)
-		if err != nil || sessionActive(tc.symbol, at) != tc.want {
+		if err != nil || hours[testExchangeID(t, conn, symbolExchange(tc.symbol))].sessionActive(at) != tc.want {
 			t.Errorf("%+v %v", tc, err)
 		}
 	}
@@ -117,9 +124,10 @@ func TestMinuteFallback(t *testing.T) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})
 	at := time.Date(2025, 7, 7, 21, 31, 0, 0, beijing)
+	stock := testStock(t, db, "US.AAPL")
 	pull := func() {
 		t.Helper()
-		r := s.syncMinutes(ctx, "US.AAPL", at, at, 5)
+		r := s.syncMinutes(ctx, stock, at, at, 5)
 		if r.Err != nil || r.Count != 1 || r.Source != "tencent" {
 			t.Fatalf("%+v", r)
 		}
@@ -149,9 +157,9 @@ func TestMinuteLive(t *testing.T) {
 	if os.Getenv("TEST_MINUTE_LIVE") != "1" {
 		t.Skip("set TEST_MINUTE_LIVE=1 to test public minute data")
 	}
-	s, _ := testService(t)
+	s, conn := testService(t)
 	for _, symbol := range []string{"SH.600519", "HK.00700", "US.AAPL"} {
-		result := s.syncMinutes(t.Context(), symbol, time.Time{}, time.Now(), 5)
+		result := s.syncMinutes(t.Context(), testStock(t, conn, symbol), time.Time{}, time.Now(), 5)
 		if result.Err != nil || result.Count == 0 {
 			t.Errorf("%+v", result)
 			continue
