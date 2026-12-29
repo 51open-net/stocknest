@@ -6,8 +6,10 @@
 <output>Running</output>
 <script type="module">
   import { createApp, nextTick } from 'vue'
+  import { createMemoryHistory } from 'vue-router'
   import App from '../src/App.vue'
-  import '../src/styles.css'
+  import { createAppRouter } from '../src/router'
+  import '../src/styles/index.css'
 
   const root = document.querySelector('#app')
   const result = document.querySelector('output')
@@ -23,7 +25,7 @@
   window.fetch = async (url, options) => {
     const method = url.split('/').pop()
     calls.push(method)
-    let payload = method === 'CurrentSession' ? { user: { username: 'demo' } } : { quotes }
+    let payload = ['CurrentSession', 'Login'].includes(method) ? { user: { username: 'demo' } } : { quotes }
     const run = { id: '5', status: 'success', task: 'minutes', instance: 'demo', triggerType: 'timer',
       total: 1, succeeded: 1, scheduled: '1800000000000', started: '1800000000000', finished: '1800000000100' }
     if (method === 'ListStockCollectionStatus') payload = { admin: true, stocks: [{ symbol: 'US.AAPL', status: 'normal', latest: run.started }] }
@@ -52,7 +54,9 @@
     return { ok: !payload.message, headers: new Headers({ 'Content-Type': 'application/json' }),
       json: async () => structuredClone(payload) }
   }
-  createApp(App).mount(root)
+  const router = createAppRouter(createMemoryHistory())
+  await router.push('/')
+  createApp(App).use(router).mount(root)
   for (let i = 0; i < 60 && !root.querySelector('.watchlist[aria-busy="false"]'); i++) await tick()
   if (location.search === '?test') {
     root.hidden = result.hidden = true
@@ -70,21 +74,37 @@
       const mobile = matchMedia('(max-width: 820px)').matches
       const sidebar = root.querySelector('aside')
       const visible = () => getComputedStyle(sidebar).visibility === 'visible'
+      function checkPage(path, label) {
+        const active = root.querySelector('.main-nav a.active[aria-current="page"]')
+        if (router.currentRoute.value.path !== path || active?.getAttribute('href') !== path ||
+            active.textContent.trim() !== label || root.querySelector('h1').textContent !== label) {
+          throw new Error('Route mismatch for ' + path)
+        }
+      }
       async function choose(label) {
         if (mobile) {
           root.querySelector('.mobile-menu').click()
           await nextTick()
         }
         if (!visible()) throw new Error('Missing sidebar')
-        const button = [...sidebar.querySelectorAll('button')].find(b => b.textContent.trim() === label)
+        const button = [...sidebar.querySelectorAll('.nav-item')].find(b => b.textContent.trim() === label)
         if (!button || button.disabled) throw new Error(label)
         button.click()
         await tick()
       }
       if (visible() === mobile) throw new Error('Incorrect initial layout')
+      checkPage('/watchlist', '自选行情')
       await choose('自选行情')
       if (mobile && visible()) throw new Error('Drawer still open')
       await choose('添加股票')
+      checkPage('/stocks', '添加股票')
+      router.back()
+      await tick()
+      checkPage('/watchlist', '自选行情')
+      router.forward()
+      await tick()
+      checkPage('/stocks', '添加股票')
+      if (calls.includes('RefreshQuotes') || calls.filter(m => m === 'ListWatchlist').length !== 1) throw new Error('Navigation reloaded quotes')
       const input = root.querySelector('.stocks input')
       if (!input?.getClientRects().length || calls.at(-1) !== 'ListStocks' ||
           root.querySelector('h1').textContent !== '添加股票' || root.querySelector('.watchlist').getClientRects().length) {
@@ -112,6 +132,7 @@
       await choose('添加股票')
       if (root.querySelectorAll('.stocks tbody tr').length !== 2) throw new Error('Stock list reload')
       await choose('交易市场')
+      checkPage('/exchanges', '交易市场')
       const markets = root.querySelector('.exchanges')
       if (!markets?.textContent.includes('09:30') || (mobile && visible())) throw new Error('Market list')
       const editor = markets.querySelector('dialog')
@@ -148,12 +169,14 @@
       await choose('交易市场')
       if (!root.querySelector('.exchanges').textContent.includes('15:45') || !root.querySelector('.exchanges').textContent.includes('12:30')) throw new Error('Reload hours')
       await choose('刷新行情')
+      checkPage('/watchlist', '自选行情')
       if (calls.at(-1) !== 'RefreshQuotes') throw new Error('Refresh')
       await choose('拉取分钟线')
       const dialog = root.querySelector('dialog')
       if (!dialog.open) throw new Error('Missing dialog')
       dialog.close()
       await choose('采集监控')
+      checkPage('/monitor', '采集监控')
       const monitor = root.querySelector('.monitor')
       if (monitor.querySelectorAll('.ticks button').length !== 60 || document.documentElement.scrollWidth > innerWidth) throw new Error('Monitor layout')
       monitor.querySelector('.ticks button').click()
@@ -172,6 +195,17 @@
       if (calls.at(-1) !== 'ListTaskRuns' || monitor.querySelector('form input').value !== 'US.AAPL') throw new Error('Monitor history')
       await choose('退出登录')
       if (!root.querySelector('.login-shell') || calls.at(-1) !== 'Logout') throw new Error('Logout')
+      if (router.currentRoute.value.path !== '/watchlist') throw new Error('Logout route')
+      await router.push('/monitor')
+      if (root.querySelector('.monitor') || calls.at(-1) !== 'Logout') throw new Error('Unauthenticated navigation')
+      fill(root.querySelector('#username'), 'demo')
+      fill(root.querySelector('#password'), 'demo')
+      root.querySelector('form').requestSubmit()
+      await tick()
+      checkPage('/monitor', '采集监控')
+      if (!root.querySelector('.monitor')) throw new Error('Login lost destination')
+      await router.push('/unknown')
+      checkPage('/watchlist', '自选行情')
       result.value = 'PASS ' + (mobile ? 'mobile' : 'desktop')
       result.style = 'position:fixed;top:0;left:0'
     } catch (error) {

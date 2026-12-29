@@ -1,0 +1,11 @@
+version: v2
+plugins:
+  - local: protoc-gen-go
+    out: pkg/gen
+    opt: module=github.com/51open-net/stocknest/pkg/gen
+  - local: protoc-gen-connect-go
+    out: pkg/gen
+    opt: module=github.com/51open-net/stocknest/pkg/gen
+  - local: protoc-gen-es
+    out: web/src/gen
+    opt: target=ts

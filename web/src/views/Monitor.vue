@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ChevronLeft, ChevronRight, Download, History, RefreshCw, Search, X } from '@lucide/vue'
-import { duration, labels, query, stamp, tasks, type Stock, type Run, type Overview, type Detail } from './monitor'
+import { getCollectionOverview, getTaskRun, listStockCollectionStatus, listTaskRuns } from '../api/monitor'
+import { labels, tasks } from '../constants/monitor'
+import type { Stock, Run, Overview, Detail } from '../types/monitor'
+import { duration, stamp } from '../utils/monitor'
 
 defineProps<{ watched: string[] }>()
 defineEmits<{ pull: [symbol: string] }>()
@@ -58,21 +61,21 @@ async function load(target = tab.value) {
   try {
     if (target === tabs[1]) {
       runs.value = []
-      const result = await query<{ runs?: Run[] }>('ListTaskRuns', {
+      const result = await listTaskRuns({
         task: task.value, status: status.value, symbol: symbol.value.toUpperCase(), page: page.value,
         start: start.value ? Date.parse(start.value + 'T00:00:00+08:00') : 0,
         end: end.value ? Date.parse(end.value + 'T00:00:00+08:00') + 86400000 : 0,
       })
       if (current === generation) runs.value = result.runs ?? []
     } else {
-      const data = await query<{ admin?: boolean; stocks?: Stock[] }>('ListStockCollectionStatus')
+      const data = await listStockCollectionStatus()
       if (current !== generation) return
       admin.value = !!data.admin
       stocks.value = (data.stocks ?? []).sort((a,b) => Number(failures.includes(b.status)) - Number(failures.includes(a.status)) || a.symbol.localeCompare(b.symbol))
       if (!admin.value) { target = tabs[2]; overview.value = undefined; runs.value = [] }
       if (!target) target = tabs[0]
       if (target === tabs[0]) {
-        const summary = await query<Overview>('GetCollectionOverview')
+        const summary = await getCollectionOverview()
         if (current === generation) overview.value = summary
       }
     }
@@ -91,7 +94,7 @@ function history(code = '') {
 async function open(run: Run) {
   if (!run.id) return
   try {
-    detail.value = await query<Detail>('GetTaskRun', { id: run.id })
+    detail.value = await getTaskRun(run.id)
     drawer.value?.showModal()
   } catch (e) { error.value = e instanceof Error ? e.message : '详情加载失败' }
 }

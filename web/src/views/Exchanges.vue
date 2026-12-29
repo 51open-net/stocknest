@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { Clock3, Plus, RefreshCw, Save, Trash2, X } from '@lucide/vue'
+import { addExchange, listExchanges, setTradingHours } from '../api/market'
+import type { Exchange } from '../types/market'
 
-type Session = { open: string; close: string }
-type Exchange = { code: string; name: string; timeZone: string; sessions: Session[] }
 const exchanges = ref<Exchange[]>([])
 const editor = ref<HTMLDialogElement>()
 const draft = ref<Exchange>()
@@ -15,20 +15,11 @@ const status = ref('')
 const loadFailed = ref(false)
 const zones = ['Asia/Shanghai', 'Asia/Hong_Kong', 'America/New_York', 'Asia/Tokyo', 'Asia/Singapore', 'Europe/London', 'UTC']
 
-async function request<T>(method: string, body: object = {}): Promise<T> {
-  const response = await fetch('/stocknest.market.v1.MarketService/' + method, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  })
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.message || '请求失败，请重试')
-  return data
-}
-
 async function load() {
   loading.value = true
   loadFailed.value = false
   try {
-    const data = await request<{ exchanges?: Exchange[] }>('ListExchanges')
+    const data = await listExchanges()
     exchanges.value = data.exchanges ?? []
   } catch {
     loadFailed.value = true
@@ -48,7 +39,7 @@ async function edit(row?: Exchange) {
 
 async function save() {
   if (!draft.value || saving.value) return
-  const { code, sessions } = draft.value
+  const { sessions } = draft.value
   if (sessions.some((s, i) => s.open >= s.close || (i > 0 && s.open < sessions[i - 1].close))) {
     error.value = '开市时间须早于闭市时间，各时段须按顺序填写且不能重叠'
     return
@@ -57,8 +48,8 @@ async function save() {
   error.value = ''
   try {
     const saved = creating.value
-      ? await request<Exchange>('AddExchange', draft.value)
-      : await request<Exchange>('SetTradingHours', { code, sessions })
+      ? await addExchange(draft.value)
+      : await setTradingHours(draft.value)
     const index = exchanges.value.findIndex(e => e.code === saved.code)
     if (index < 0) exchanges.value.push(saved)
     else exchanges.value[index] = saved

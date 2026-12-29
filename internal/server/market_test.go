@@ -112,6 +112,55 @@ func TestStockCatalogHTTP(t *testing.T) {
 	}
 }
 
+func TestWatchlistResponses(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	users, markets := user.NewMockService(ctrl), market.NewMockService(ctrl)
+	i := do.New()
+	defer i.Shutdown()
+	do.ProvideValue(i, config.Config{})
+	do.ProvideValue[user.Service](i, users)
+	do.ProvideValue[market.Service](i, markets)
+	handler, err := Route(i, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := user.Session{}
+	session.User.ID = 7
+	const symbol = "US.AAPL"
+	for _, method := range []string{"ListWatchlist", "FollowStock", "UnfollowStock", "RefreshQuotes"} {
+		t.Run(method, func(t *testing.T) {
+			users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
+			body := "{}"
+			switch method {
+			case "FollowStock":
+				body = `{"symbol":"US.AAPL"}`
+				markets.EXPECT().Follow(gomock.Any(), int64(7), symbol).Return(nil)
+			case "UnfollowStock":
+				body = `{"symbol":"US.MSFT"}`
+				markets.EXPECT().Unfollow(gomock.Any(), int64(7), "US.MSFT").Return(nil)
+			case "RefreshQuotes":
+				markets.EXPECT().Refresh(gomock.Any(), int64(7)).Return([]string{symbol}, nil)
+			}
+			markets.EXPECT().List(gomock.Any(), int64(7)).Return([]model.Quote{{Symbol: symbol, Currency: "USD"}}, nil)
+			r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/"+method, strings.NewReader(body))
+			r.Header.Set("Content-Type", "application/json")
+			r.AddCookie(&http.Cookie{Name: "stocknest_session", Value: "session"})
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			var got struct {
+				Quotes        []struct{ Symbol string } `json:"quotes"`
+				FailedSymbols []string                  `json:"failedSymbols"`
+			}
+			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil || len(got.Quotes) != 1 || got.Quotes[0].Symbol != symbol {
+				t.Fatalf("unexpected response: %d %s", w.Code, w.Body)
+			}
+			if method == "RefreshQuotes" && (len(got.FailedSymbols) != 1 || got.FailedSymbols[0] != symbol) {
+				t.Fatalf("missing failed symbols: %s", w.Body)
+			}
+		})
+	}
+}
+
 func TestGetMinutesHTTP(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	users := user.NewMockService(ctrl)

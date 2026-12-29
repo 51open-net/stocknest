@@ -37,7 +37,7 @@ func taskMessage(r *model.TaskRun) *marketv1.TaskRun {
 		Succeeded: int32(r.Succeeded), Failed: int32(r.Failed), Empty: int32(r.Empty), Rows: int32(r.Rows), Message: r.Message}
 }
 
-func (s *MarketService) GetCollectionOverview(ctx context.Context, _ *marketv1.GetCollectionOverviewRequest) (*marketv1.CollectionOverview, error) {
+func (s *MarketService) GetCollectionOverview(ctx context.Context, _ *marketv1.GetCollectionOverviewRequest) (*marketv1.GetCollectionOverviewResponse, error) {
 	if _, _, err := s.monitorUser(ctx, true); err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func (s *MarketService) GetCollectionOverview(ctx context.Context, _ *marketv1.G
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载监控概览")
 	}
-	out := &marketv1.CollectionOverview{Today: int32(o.Today), Missed: int32(o.Missed), Success: int32(o.Success), Attempts: int32(o.Attempts), Incomplete: o.Incomplete, Now: o.Now}
+	out := &marketv1.GetCollectionOverviewResponse{Today: int32(o.Today), Missed: int32(o.Missed), Success: int32(o.Success), Attempts: int32(o.Attempts), Incomplete: o.Incomplete, Now: o.Now}
 	for _, line := range o.Schedules {
 		row := &marketv1.ScheduleStatus{Instance: line.Instance, Task: line.Task, Status: line.Status, Heartbeat: line.Heartbeat, Next: line.Next, LastSuccess: line.LastSuccess, Last: taskMessage(line.Last)}
 		for _, r := range line.Timeline {
@@ -74,7 +74,7 @@ func (s *MarketService) ListTaskRuns(ctx context.Context, req *marketv1.ListTask
 	return out, nil
 }
 
-func (s *MarketService) GetTaskRun(ctx context.Context, req *marketv1.GetTaskRunRequest) (*marketv1.TaskDetail, error) {
+func (s *MarketService) GetTaskRun(ctx context.Context, req *marketv1.GetTaskRunRequest) (*marketv1.GetTaskRunResponse, error) {
 	if _, _, err := s.monitorUser(ctx, true); err != nil {
 		return nil, err
 	}
@@ -88,14 +88,14 @@ func (s *MarketService) GetTaskRun(ctx context.Context, req *marketv1.GetTaskRun
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载执行详情")
 	}
-	out := &marketv1.TaskDetail{Run: taskMessage(row)}
+	out := &marketv1.GetTaskRunResponse{Run: taskMessage(row)}
 	for _, i := range items {
 		out.Items = append(out.Items, &marketv1.TaskItem{Symbol: i.Symbol, Source: i.Source, Status: i.Status, First: i.First, Last: i.Last, Duration: i.Duration, Rows: int32(i.Rows), Message: i.Message, Fallback: i.Fallback, Attempt: i.Attempt})
 	}
 	return out, nil
 }
 
-func (s *MarketService) ListStockCollectionStatus(ctx context.Context, _ *marketv1.ListStockCollectionStatusRequest) (*marketv1.StockCollectionResponse, error) {
+func (s *MarketService) ListStockCollectionStatus(ctx context.Context, _ *marketv1.ListStockCollectionStatusRequest) (*marketv1.ListStockCollectionStatusResponse, error) {
 	id, admin, err := s.monitorUser(ctx, false)
 	if err != nil {
 		return nil, err
@@ -104,7 +104,7 @@ func (s *MarketService) ListStockCollectionStatus(ctx context.Context, _ *market
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载股票采集状态")
 	}
-	out := &marketv1.StockCollectionResponse{Admin: admin}
+	out := &marketv1.ListStockCollectionStatusResponse{Admin: admin}
 	for _, r := range rows {
 		out.Stocks = append(out.Stocks, &marketv1.StockCollectionStatus{Symbol: r.Symbol, Name: r.Name, Status: r.Status, Attempt: r.Attempt, Success: r.Success, Latest: r.Latest, Failures: int32(r.Failures)})
 	}

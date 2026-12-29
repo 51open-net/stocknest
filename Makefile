@@ -1,4 +1,4 @@
-.PHONY: build test run dev fmt generate web-install web-build web-dev
+.PHONY: build test run dev fmt generate proto-lint web-install web-build web-dev
 
 build:
 	go build ./...
@@ -16,8 +16,10 @@ fmt:
 	gofmt -w cmd internal pkg/gen
 
 generate:
-	mkdir -p pkg/gen
-	protoc -I proto --go_out=pkg/gen --go_opt=paths=source_relative --connect-go_out=pkg/gen --connect-go_opt=paths=source_relative proto/auth/v1/auth.proto proto/market/v1/market.proto
+	buf generate
+
+proto-lint:
+	buf lint
 
 web-install:
 	npm --prefix web install

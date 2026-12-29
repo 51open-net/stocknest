@@ -6,7 +6,7 @@ StockNest 采集沪深 A 股、港股和美股的行情快照与分钟线，汇�
 
 先按下方开发步骤启动服务并创建账号。客户端通过 Connect 协议发送 JSON POST 请求，登录后携带 `stocknest_session` Cookie。每个账号只能查询自己关注的股票。跨机器部署请使用 HTTPS 保护登录凭证和会话。
 
-行情接口的路径前缀为 `/stocknest.market.v1.MarketService/`。完整字段见 [market.proto](proto/market/v1/market.proto)。
+行情接口的路径前缀为 `/stocknest.market.v1.MarketService/`。完整字段见 [market.proto](proto/stocknest/market/v1/market.proto)。
 
 | 方法 | 请求体示例 | 用途 |
 | --- | --- | --- |
@@ -68,6 +68,18 @@ internal/server/    HTTP 路由、静态文件与优雅关闭
 internal/transport/v1/    认证和行情 Connect RPC v1 接口
 pkg/db/             GORM 泛型 DAO、过滤器与查询选项
 web/                行情采集管理后台
+  src/api/          认证、行情和监控接口
+  src/components/   可复用的界面组件
+  src/composables/  Vue 组合式函数
+  src/constants/    常量和状态文案
+  src/gen/          Protobuf TypeScript 消息和服务定义
+  src/layouts/      后台布局与侧栏
+  src/router/       路由和页面导航配置
+  src/stores/       共享会话状态
+  src/styles/       全局样式
+  src/types/        TypeScript 类型
+  src/utils/        通用工具函数
+  src/views/        登录页和业务页面
 ```
 
 ## 开发
@@ -88,13 +100,24 @@ make run
 修改 Go 源码、TOML 配置或 `.env` 后，Gowatch 会自动重新编译并重启服务。
 监听规则见 `gowatch.yml`，默认跳过 `web/` 和 `data/`。前端开发可另开终端执行 `make web-dev`。
 
-协议代码生成：
+修改 `proto/` 下的协议后，在仓库根目录运行 Buf。项目使用 Buf v2 配置，已用 Buf CLI 1.70.0 验证。首次生成前安装 [Buf CLI](https://buf.build/docs/installation/) 和以下本地插件，确保插件在 `PATH` 中。
 
 ```bash
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+go install connectrpc.com/connect/v2/cmd/protoc-gen-connect-go@v2.0.0
+npm install -g @bufbuild/protoc-gen-es@2.11.0
+```
+
+`make proto-lint` 按 Buf STANDARD 检查协议。协议目录与包名一致，每个 RPC 使用独立的 `方法名Request` 和 `方法名Response`。`make generate` 按 `go_package` 将 Go 和 Connect Go 代码写入 `pkg/gen/`，将 TypeScript 定义写入 `web/src/gen/stocknest/`。
+
+```bash
+make proto-lint
 make generate
 ```
 
 服务默认监听 `http://127.0.0.1:8080`，健康检查地址是 `GET /healthz`。构建前端后，打开服务地址即可进入后台登录页。
+
+后台支持直接访问和收藏自选行情（`/watchlist`）、添加股票（`/stocks`）、交易市场（`/exchanges`）和采集监控（`/monitor`）。未登录时会先显示登录页，登录成功后进入原地址。根路径和未知页面默认跳转到自选行情。
 
 登录接口使用 Connect 协议，服务定义是 `stocknest.auth.v1.AuthService`，包括 `Login`、`Logout` 和 `CurrentSession` 三个 unary RPC。
 

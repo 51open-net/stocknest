@@ -42,20 +42,28 @@ func (s *MarketService) ListExchanges(ctx context.Context, _ *marketv1.ListExcha
 	return out, nil
 }
 
-func (s *MarketService) AddExchange(ctx context.Context, req *marketv1.AddExchangeRequest) (*marketv1.Exchange, error) {
+func (s *MarketService) AddExchange(ctx context.Context, req *marketv1.AddExchangeRequest) (*marketv1.AddExchangeResponse, error) {
 	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	return exchangeResult(s.market.AddExchange(ctx, model.Exchange{
+	e, err := exchangeResult(s.market.AddExchange(ctx, model.Exchange{
 		Code: req.GetCode(), Name: req.GetName(), TimeZone: req.GetTimeZone(), Sessions: tradingSessions(req.GetSessions()),
 	}))
+	if err != nil {
+		return nil, err
+	}
+	return &marketv1.AddExchangeResponse{Code: e.Code, Name: e.Name, TimeZone: e.TimeZone, Sessions: e.Sessions}, nil
 }
 
-func (s *MarketService) SetTradingHours(ctx context.Context, req *marketv1.SetTradingHoursRequest) (*marketv1.Exchange, error) {
+func (s *MarketService) SetTradingHours(ctx context.Context, req *marketv1.SetTradingHoursRequest) (*marketv1.SetTradingHoursResponse, error) {
 	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	return exchangeResult(s.market.SetTradingHours(ctx, req.GetCode(), tradingSessions(req.GetSessions())))
+	e, err := exchangeResult(s.market.SetTradingHours(ctx, req.GetCode(), tradingSessions(req.GetSessions())))
+	if err != nil {
+		return nil, err
+	}
+	return &marketv1.SetTradingHoursResponse{Code: e.Code, Name: e.Name, TimeZone: e.TimeZone, Sessions: e.Sessions}, nil
 }
 
 func exchangeResult(e *model.Exchange, err error) (*marketv1.Exchange, error) {

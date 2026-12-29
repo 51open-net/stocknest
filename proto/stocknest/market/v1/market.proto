@@ -5,31 +5,41 @@ package stocknest.market.v1;
 option go_package = "github.com/51open-net/stocknest/pkg/gen/market/v1;marketv1";
 
 service MarketService {
-  rpc GetCollectionOverview(GetCollectionOverviewRequest) returns (CollectionOverview);
+  rpc GetCollectionOverview(GetCollectionOverviewRequest) returns (GetCollectionOverviewResponse);
   rpc ListTaskRuns(ListTaskRunsRequest) returns (ListTaskRunsResponse);
-  rpc GetTaskRun(GetTaskRunRequest) returns (TaskDetail);
-  rpc ListStockCollectionStatus(ListStockCollectionStatusRequest) returns (StockCollectionResponse);
+  rpc GetTaskRun(GetTaskRunRequest) returns (GetTaskRunResponse);
+  rpc ListStockCollectionStatus(ListStockCollectionStatusRequest) returns (ListStockCollectionStatusResponse);
   // Shared stock catalog, independent of the caller's watchlist.
-  rpc AddStock(AddStockRequest) returns (Stock);
+  rpc AddStock(AddStockRequest) returns (AddStockResponse);
   rpc ListStocks(ListStocksRequest) returns (ListStocksResponse);
-  rpc ListWatchlist(ListWatchlistRequest) returns (Watchlist);
-  rpc FollowStock(FollowStockRequest) returns (Watchlist);
-  rpc UnfollowStock(UnfollowStockRequest) returns (Watchlist);
-  rpc RefreshQuotes(RefreshQuotesRequest) returns (Watchlist);
+  rpc ListWatchlist(ListWatchlistRequest) returns (ListWatchlistResponse);
+  rpc FollowStock(FollowStockRequest) returns (FollowStockResponse);
+  rpc UnfollowStock(UnfollowStockRequest) returns (UnfollowStockResponse);
+  rpc RefreshQuotes(RefreshQuotesRequest) returns (RefreshQuotesResponse);
   rpc PullMinutes(PullMinutesRequest) returns (PullMinutesResponse);
   // Read stored minutes for a watched symbol without contacting providers.
   rpc GetMinutes(GetMinutesRequest) returns (GetMinutesResponse);
   rpc GetKLines(GetKLinesRequest) returns (GetKLinesResponse);
   rpc ListExchanges(ListExchangesRequest) returns (ListExchangesResponse);
-  rpc AddExchange(AddExchangeRequest) returns (Exchange);
-  rpc SetTradingHours(SetTradingHoursRequest) returns (Exchange);
+  rpc AddExchange(AddExchangeRequest) returns (AddExchangeResponse);
+  rpc SetTradingHours(SetTradingHoursRequest) returns (SetTradingHoursResponse);
 }
 
-message AddStockRequest { string symbol = 1; }
+message AddStockRequest {
+  string symbol = 1;
+}
 message ListStocksRequest {}
-message ListStocksResponse { repeated Stock stocks = 1; }
+message ListStocksResponse {
+  repeated Stock stocks = 1;
+}
 
 message Stock {
+  string symbol = 1;
+  string name = 2;
+  string currency = 3;
+}
+
+message AddStockResponse {
   string symbol = 1;
   string name = 2;
   string currency = 3;
@@ -89,11 +99,30 @@ message MinuteResult {
 }
 
 message ListWatchlistRequest {}
-message FollowStockRequest { string symbol = 1; }
-message UnfollowStockRequest { string symbol = 1; }
+message FollowStockRequest {
+  string symbol = 1;
+}
+message UnfollowStockRequest {
+  string symbol = 1;
+}
 message RefreshQuotesRequest {}
 
-message Watchlist {
+message ListWatchlistResponse {
+  repeated Quote quotes = 1;
+  repeated string failed_symbols = 2;
+}
+
+message FollowStockResponse {
+  repeated Quote quotes = 1;
+  repeated string failed_symbols = 2;
+}
+
+message UnfollowStockResponse {
+  repeated Quote quotes = 1;
+  repeated string failed_symbols = 2;
+}
+
+message RefreshQuotesResponse {
   repeated Quote quotes = 1;
   repeated string failed_symbols = 2;
 }
@@ -126,8 +155,24 @@ message Exchange {
   repeated TradingSession sessions = 4;
 }
 
+message AddExchangeResponse {
+  string code = 1;
+  string name = 2;
+  string time_zone = 3;
+  repeated TradingSession sessions = 4;
+}
+
+message SetTradingHoursResponse {
+  string code = 1;
+  string name = 2;
+  string time_zone = 3;
+  repeated TradingSession sessions = 4;
+}
+
 message ListExchangesRequest {}
-message ListExchangesResponse { repeated Exchange exchanges = 1; }
+message ListExchangesResponse {
+  repeated Exchange exchanges = 1;
+}
 
 message AddExchangeRequest {
   string code = 1;
@@ -138,7 +183,7 @@ message AddExchangeRequest {
 
 // Monitor times and durations are Unix milliseconds and milliseconds respectively.
 message GetCollectionOverviewRequest {}
-message CollectionOverview {
+message GetCollectionOverviewResponse {
   repeated ScheduleStatus schedules = 1;
   int32 today = 2;
   int32 missed = 3;
@@ -165,9 +210,13 @@ message ListTaskRunsRequest {
   int64 end = 5;
   int32 page = 6;
 }
-message ListTaskRunsResponse { repeated TaskRun runs = 1; }
-message GetTaskRunRequest { int64 id = 1; }
-message TaskDetail {
+message ListTaskRunsResponse {
+  repeated TaskRun runs = 1;
+}
+message GetTaskRunRequest {
+  int64 id = 1;
+}
+message GetTaskRunResponse {
   TaskRun run = 1;
   repeated TaskItem items = 2;
 }
@@ -201,7 +250,7 @@ message TaskItem {
   int64 attempt = 10;
 }
 message ListStockCollectionStatusRequest {}
-message StockCollectionResponse {
+message ListStockCollectionStatusResponse {
   bool admin = 1;
   repeated StockCollectionStatus stocks = 2;
 }

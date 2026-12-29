@@ -1,25 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ChartCandlestick, Plus, RefreshCw, StarOff } from '@lucide/vue'
-import MinutePull from './MinutePull.vue'
+import { requestWatchlist } from '../api/market'
+import MinutePull from '../components/MinutePull.vue'
+import type { Quote, WatchlistMethod } from '../types/market'
 
-type Quote = {
-  symbol: string
-  name: string
-  currency: string
-  price: string
-  changePercent: string
-  previousClose: string
-  open: string
-  high: string
-  low: string
-  volume?: string
-  quotedAt: string
-}
-type Method = 'ListWatchlist' | 'FollowStock' | 'UnfollowStock' | 'RefreshQuotes'
 const quotes = ref<Quote[]>([])
 const symbol = ref('')
-const pending = ref<Method>()
+const pending = ref<WatchlistMethod>()
 const loaded = ref(false)
 const error = ref('')
 const status = ref('')
@@ -33,18 +21,12 @@ defineExpose({
   openMinutes: (symbol?: string) => minutePull.value?.open(symbol),
 })
 
-async function request(method: Method, code?: string) {
+async function request(method: WatchlistMethod, code?: string) {
   if (pending.value) return
   pending.value = method
   error.value = status.value = ''
   try {
-    const response = await fetch('/stocknest.market.v1.MarketService/' + method, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ symbol: code }),
-    })
-    if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('无法连接行情服务')
-    const data = await response.json()
-    if (!response.ok) throw new Error(data.message || '请求失败，请重试')
+    const data = await requestWatchlist(method, code)
     loaded.value = true
     quotes.value = data.quotes ?? []
     failed.value = data.failedSymbols ?? []

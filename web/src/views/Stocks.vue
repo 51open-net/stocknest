@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { Database, Plus, RefreshCw } from '@lucide/vue'
+import { addStock, listStocks } from '../api/market'
+import type { Stock } from '../types/market'
 
-type Stock = { symbol: string; name: string; currency: string }
 const stocks = ref<Stock[]>([])
 const input = ref<HTMLInputElement>()
 const symbol = ref('')
@@ -12,21 +13,11 @@ const saving = ref(false)
 const error = ref('')
 const status = ref('')
 
-async function request<T>(method: 'ListStocks' | 'AddStock', body: { symbol?: string } = {}): Promise<T> {
-  const response = await fetch('/stocknest.market.v1.MarketService/' + method, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  })
-  if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('无法连接股票库')
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.message || '请求失败，请重试')
-  return data
-}
-
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const data = await request<{ stocks?: Stock[] }>('ListStocks')
+    const data = await listStocks()
     stocks.value = data.stocks ?? []
     loaded.value = true
   } catch {
@@ -43,7 +34,7 @@ async function add() {
   saving.value = true
   error.value = status.value = ''
   try {
-    const stock = await request<Stock>('AddStock', { symbol: symbol.value.toUpperCase() })
+    const stock = await addStock(symbol.value.toUpperCase())
     const exists = stocks.value.some(row => row.symbol === stock.symbol)
     if (!exists) stocks.value.unshift(stock)
     const label = `${stock.name}（${stock.symbol}）`

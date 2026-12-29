@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { Download, X } from '@lucide/vue'
+import { pullMinutes } from '../api/market'
+import type { MinuteResult } from '../types/market'
 
 defineProps<{ quotes: { symbol: string; name: string }[]; disabled: boolean }>()
-type Result = { symbol: string; count?: number; first?: string; last?: string; error?: string; source: string }
+
 const dialog = ref<HTMLDialogElement>()
 const symbol = ref('')
 const start = ref('')
 const end = ref('')
 const busy = ref(false)
 const error = ref('')
-const results = ref<Result[]>([])
+const results = ref<MinuteResult[]>([])
 
 // A select emits input before v-model commits its selection on change.
 watch([symbol, start, end], clearResults)
@@ -47,16 +49,11 @@ async function pull() {
   }
   busy.value = true
   try {
-    const response = await fetch('/stocknest.market.v1.MarketService/PullMinutes', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ symbol: symbol.value, start: start.value + ':00+08:00', end: end.value + ':00+08:00' }),
-    })
-    const data = await response.json()
-    if (!response.ok) error.value = data.message || '拉取失败，请稍后重试'
-    else if (!data.results?.length) error.value = '自选列表为空'
+    const data = await pullMinutes(symbol.value, start.value, end.value)
+    if (!data.results?.length) error.value = '自选列表为空'
     else results.value = data.results
-  } catch {
-    error.value = '无法连接行情服务，请稍后重试'
+  } catch (e) {
+    error.value = e instanceof Error && !(e instanceof TypeError || e instanceof SyntaxError) ? e.message : '无法连接行情服务，请稍后重试'
   } finally {
     busy.value = false
   }

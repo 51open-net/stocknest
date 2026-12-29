@@ -27,7 +27,7 @@ func stockMessage(stock *model.Stock) *marketv1.Stock {
 	return &marketv1.Stock{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency}
 }
 
-func (s *MarketService) AddStock(ctx context.Context, req *marketv1.AddStockRequest) (*marketv1.Stock, error) {
+func (s *MarketService) AddStock(ctx context.Context, req *marketv1.AddStockRequest) (*marketv1.AddStockResponse, error) {
 	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
@@ -35,7 +35,7 @@ func (s *MarketService) AddStock(ctx context.Context, req *marketv1.AddStockRequ
 	if err != nil {
 		return nil, stockError(err, "股票保存失败，请稍后重试")
 	}
-	return stockMessage(stock), nil
+	return &marketv1.AddStockResponse{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency}, nil
 }
 
 func (s *MarketService) ListStocks(ctx context.Context, _ *marketv1.ListStocksRequest) (*marketv1.ListStocksResponse, error) {
@@ -53,37 +53,53 @@ func (s *MarketService) ListStocks(ctx context.Context, _ *marketv1.ListStocksRe
 	return out, nil
 }
 
-func (s *MarketService) ListWatchlist(ctx context.Context, _ *marketv1.ListWatchlistRequest) (*marketv1.Watchlist, error) {
+func (s *MarketService) ListWatchlist(ctx context.Context, _ *marketv1.ListWatchlistRequest) (*marketv1.ListWatchlistResponse, error) {
 	id, err := currentUserID(ctx, s.users)
 	if err != nil {
 		return nil, err
 	}
-	return s.watchlist(ctx, id, nil, nil)
+	quotes, err := s.watchlist(ctx, id, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &marketv1.ListWatchlistResponse{Quotes: quotes}, nil
 }
 
-func (s *MarketService) FollowStock(ctx context.Context, req *marketv1.FollowStockRequest) (*marketv1.Watchlist, error) {
+func (s *MarketService) FollowStock(ctx context.Context, req *marketv1.FollowStockRequest) (*marketv1.FollowStockResponse, error) {
 	id, err := currentUserID(ctx, s.users)
 	if err != nil {
 		return nil, err
 	}
-	return s.watchlist(ctx, id, nil, s.market.Follow(ctx, id, req.GetSymbol()))
+	quotes, err := s.watchlist(ctx, id, s.market.Follow(ctx, id, req.GetSymbol()))
+	if err != nil {
+		return nil, err
+	}
+	return &marketv1.FollowStockResponse{Quotes: quotes}, nil
 }
 
-func (s *MarketService) UnfollowStock(ctx context.Context, req *marketv1.UnfollowStockRequest) (*marketv1.Watchlist, error) {
+func (s *MarketService) UnfollowStock(ctx context.Context, req *marketv1.UnfollowStockRequest) (*marketv1.UnfollowStockResponse, error) {
 	id, err := currentUserID(ctx, s.users)
 	if err != nil {
 		return nil, err
 	}
-	return s.watchlist(ctx, id, nil, s.market.Unfollow(ctx, id, req.GetSymbol()))
+	quotes, err := s.watchlist(ctx, id, s.market.Unfollow(ctx, id, req.GetSymbol()))
+	if err != nil {
+		return nil, err
+	}
+	return &marketv1.UnfollowStockResponse{Quotes: quotes}, nil
 }
 
-func (s *MarketService) RefreshQuotes(ctx context.Context, _ *marketv1.RefreshQuotesRequest) (*marketv1.Watchlist, error) {
+func (s *MarketService) RefreshQuotes(ctx context.Context, _ *marketv1.RefreshQuotesRequest) (*marketv1.RefreshQuotesResponse, error) {
 	id, err := currentUserID(ctx, s.users)
 	if err != nil {
 		return nil, err
 	}
 	failed, err := s.market.Refresh(ctx, id)
-	return s.watchlist(ctx, id, failed, err)
+	quotes, err := s.watchlist(ctx, id, err)
+	if err != nil {
+		return nil, err
+	}
+	return &marketv1.RefreshQuotesResponse{Quotes: quotes, FailedSymbols: failed}, nil
 }
 
 func (s *MarketService) GetMinutes(ctx context.Context, req *marketv1.GetMinutesRequest) (*marketv1.GetMinutesResponse, error) {
@@ -190,7 +206,7 @@ func stockError(err error, fallback string) error {
 	}
 }
 
-func (s *MarketService) watchlist(ctx context.Context, id int64, failed []string, err error) (*marketv1.Watchlist, error) {
+func (s *MarketService) watchlist(ctx context.Context, id int64, err error) ([]*marketv1.Quote, error) {
 	if err != nil {
 		return nil, stockError(err, "自选行情保存失败，请稍后重试")
 	}
@@ -198,9 +214,9 @@ func (s *MarketService) watchlist(ctx context.Context, id int64, failed []string
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载自选行情，请稍后重试")
 	}
-	result := &marketv1.Watchlist{FailedSymbols: failed}
+	result := make([]*marketv1.Quote, 0, len(rows))
 	for _, q := range rows {
-		result.Quotes = append(result.Quotes, &marketv1.Quote{
+		result = append(result, &marketv1.Quote{
 			Symbol: q.Symbol, Name: q.Name, Currency: q.Currency,
 			Price: q.Price, PreviousClose: q.PreviousClose, Open: q.Open, High: q.High, Low: q.Low,
 			ChangePercent: q.ChangePercent, Volume: q.Volume,
