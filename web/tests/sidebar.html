@@ -15,6 +15,7 @@
   const result = document.querySelector('output')
   const tick = () => new Promise(resolve => requestAnimationFrame(resolve))
   const calls = []
+  let monitorAdmin = true
   const quotes = [quote('US.AAPL', '苹果', 'USD')]
   const stocks = []
   const exchanges = [{ code: 'US', name: '美股', timeZone: 'America/New_York', sessions: [{ open: '09:30', close: '16:00' }] }]
@@ -28,7 +29,7 @@
     let payload = ['CurrentSession', 'Login'].includes(method) ? { user: { username: 'demo' } } : { quotes }
     const run = { id: '5', status: 'success', task: 'minutes', instance: 'demo', triggerType: 'timer',
       total: 1, succeeded: 1, scheduled: '1800000000000', started: '1800000000000', finished: '1800000000100' }
-    if (method === 'ListStockCollectionStatus') payload = { admin: true, stocks: [{ symbol: 'US.AAPL', status: 'normal', latest: run.started }] }
+    if (method === 'ListStockCollectionStatus') payload = { admin: monitorAdmin, stocks: [{ symbol: 'US.AAPL', status: 'normal', latest: run.started }] }
     if (method === 'GetCollectionOverview') payload = { now: run.started, today: 60, attempts: 60, success: 60,
       schedules: [{ ...run, status: 'normal', last: run, heartbeat: run.started, next: '1800000060000',
         timeline: Array.from({ length: 60 }, (_, i) => ({ ...run, scheduled: String(Number(run.started) - (59-i)*60000) })) }] }
@@ -82,7 +83,7 @@
         }
       }
       async function choose(label) {
-        if (mobile) {
+        if (mobile && !visible()) {
           root.querySelector('.mobile-menu').click()
           await nextTick()
         }
@@ -176,23 +177,36 @@
       if (!dialog.open) throw new Error('Missing dialog')
       dialog.close()
       await choose('采集监控')
-      checkPage('/monitor', '采集监控')
-      const monitor = root.querySelector('.monitor')
+      if (!visible() || sidebar.querySelectorAll('#monitor-menu a').length !== 3) throw new Error('Monitor submenu')
+      await choose('采集监控')
+      if (sidebar.querySelector('#monitor-menu').getClientRects().length) throw new Error('Collapse monitor')
+      await choose('采集监控')
+      await choose('运行概览')
+      checkPage('/monitor/overview', '运行概览')
+      if (mobile && visible()) throw new Error('Monitor drawer still open')
+      let monitor = root.querySelector('.monitor')
       if (monitor.querySelectorAll('.ticks button').length !== 60 || document.documentElement.scrollWidth > innerWidth) throw new Error('Monitor layout')
       monitor.querySelector('.ticks button').click()
       await tick()
       const detail = monitor.querySelector('dialog')
       if (!detail.open || !detail.textContent.includes('备用源成功')) throw new Error('Task detail')
       detail.close()
-      monitor.querySelector('nav button:last-child').click()
-      await tick()
+      await choose('执行记录')
+      checkPage('/monitor/runs', '执行记录')
+      await choose('股票采集状态')
+      checkPage('/monitor/stocks', '股票采集状态')
+      monitor = root.querySelector('.monitor')
       monitor.querySelector('td button:last-child').click()
       await tick()
       if (!dialog.open || dialog.querySelector('select').value !== 'US.AAPL') throw new Error('Monitor pull')
       dialog.close()
       monitor.querySelector('td button').click()
       await tick()
-      if (calls.at(-1) !== 'ListTaskRuns' || monitor.querySelector('form input').value !== 'US.AAPL') throw new Error('Monitor history')
+      checkPage('/monitor/runs', '执行记录')
+      if (calls.at(-1) !== 'ListTaskRuns' || root.querySelector('.monitor form input').value !== 'US.AAPL') throw new Error('Monitor history')
+      router.back()
+      await tick()
+      checkPage('/monitor/stocks', '股票采集状态')
       await choose('退出登录')
       if (!root.querySelector('.login-shell') || calls.at(-1) !== 'Logout') throw new Error('Logout')
       if (router.currentRoute.value.path !== '/watchlist') throw new Error('Logout route')
@@ -202,8 +216,16 @@
       fill(root.querySelector('#password'), 'demo')
       root.querySelector('form').requestSubmit()
       await tick()
-      checkPage('/monitor', '采集监控')
+      checkPage('/monitor/overview', '运行概览')
       if (!root.querySelector('.monitor')) throw new Error('Login lost destination')
+      monitorAdmin = false
+      await router.push('/monitor/stocks')
+      await tick()
+      const count = calls.filter(m => m === 'ListTaskRuns').length
+      await router.push('/monitor/runs')
+      await tick()
+      checkPage('/monitor/stocks', '股票采集状态')
+      if (root.querySelectorAll('#monitor-menu a').length !== 1 || calls.filter(m => m === 'ListTaskRuns').length !== count) throw new Error('Monitor access')
       await router.push('/unknown')
       checkPage('/watchlist', '自选行情')
       result.value = 'PASS ' + (mobile ? 'mobile' : 'desktop')

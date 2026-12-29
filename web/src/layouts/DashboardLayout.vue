@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { Download, LogOut, Menu, RefreshCw, X } from '@lucide/vue'
+import { Activity, ChevronDown, Download, LogOut, Menu, RefreshCw, X } from '@lucide/vue'
+import { listStockCollectionStatus } from '../api/monitor'
 import HeaderWeek from '../components/HeaderWeek.vue'
-import { pages } from '../router'
+import { monitorPages, pages } from '../router'
 import { logout } from '../stores/session'
 import type { User } from '../types/auth'
 import Watchlist from '../views/Watchlist.vue'
@@ -15,7 +16,31 @@ const router = useRouter()
 const route = useRoute()
 const watchlist = ref<InstanceType<typeof Watchlist>>()
 
-watch(() => route.fullPath, () => { sidebarOpen.value = false })
+const expanded = ref(false)
+const monitorAdmin = ref<boolean>()
+const accessError = ref(false)
+
+async function checkAccess() {
+  accessError.value = false
+  try {
+    monitorAdmin.value = !!(await listStockCollectionStatus()).admin
+  } catch {
+    accessError.value = true
+  }
+}
+
+watch(() => route.fullPath, () => {
+  sidebarOpen.value = false
+  if (route.meta.monitor) expanded.value = true
+}, { immediate: true })
+
+watch(expanded, open => {
+  if (open && monitorAdmin.value === undefined) checkAccess()
+}, { immediate: true })
+
+watch([() => route.meta.admin, monitorAdmin], ([required, admin]) => {
+  if (required && admin === false) router.replace('/monitor/stocks')
+})
 
 async function selectAction(action: 'refresh' | 'openMinutes') {
   sidebarOpen.value = false
@@ -46,6 +71,20 @@ async function signOut() {
           exact-active-class="active" @click="sidebarOpen = false">
           <component :is="item.meta.icon" :size="18" /><span>{{ item.meta.title }}</span>
         </RouterLink>
+        <button class="nav-item monitor-toggle" :class="{ current: route.meta.monitor }"
+          aria-controls="monitor-menu" :aria-expanded="expanded" @click="expanded = !expanded">
+          <Activity :size="18" /><span>采集监控</span><ChevronDown class="chevron" :size="16" />
+        </button>
+        <div v-show="expanded" id="monitor-menu" class="submenu">
+          <button v-if="accessError" class="nav-item" @click="checkAccess"><RefreshCw :size="14" />重新加载</button>
+          <span v-else-if="monitorAdmin === undefined" role="status">加载中…</span>
+          <template v-else>
+            <RouterLink v-for="item in monitorPages.filter(p => !p.admin || monitorAdmin)" :key="item.path"
+              :to="item.path" class="nav-item" exact-active-class="active" @click="sidebarOpen = false">
+              <span>{{ item.title }}</span>
+            </RouterLink>
+          </template>
+        </div>
         <div class="nav-label">数据采集</div>
         <button class="nav-item" :disabled="!watchlist || watchlist.actionsDisabled" @click="selectAction('refresh')">
           <RefreshCw :size="18" /><span>刷新行情</span>
@@ -77,7 +116,12 @@ async function signOut() {
           </div>
         </div>
         <RouterView />
-        <RouterView name="monitor" :watched="watchlist?.symbols ?? []" @pull="watchlist?.openMinutes($event)" />
+        <button v-if="route.meta.monitor && accessError" class="secondary-button" @click="checkAccess">
+          <RefreshCw :size="14" />重新加载采集监控
+        </button>
+        <RouterView v-else-if="route.meta.monitor && monitorAdmin !== undefined && (!route.meta.admin || monitorAdmin)"
+          :key="route.fullPath" name="monitor" :admin="monitorAdmin" :watched="watchlist?.symbols ?? []"
+          @access="monitorAdmin = $event" @pull="watchlist?.openMinutes($event)" />
         <Watchlist v-show="route.name === 'watchlist'" ref="watchlist" />
       </main>
     </div>
@@ -92,6 +136,12 @@ async function signOut() {
 .sidebar { height: 100dvh; min-height: 0; overflow-y: auto; }
 .nav-item { text-decoration: none; }
 .nav-item:disabled { opacity: .55; cursor: default; background: transparent; }
+.monitor-toggle.current { color: #f4faf6; }
+.chevron { margin-left: auto; transform: rotate(-90deg); }
+[aria-expanded=true] .chevron { transform: none; }
+.submenu { display: grid; gap: 2px; margin-left: 20px; padding-left: 9px; border-left: 1px solid #42635b; }
+.submenu .nav-item { min-height: 36px; }
+.submenu [role=status] { padding: 8px 11px; font-size: 12px; color: var(--nav-muted); }
 .logout { margin-top: auto; }
 h1, .brand-name, .brand-mark, .nav-label { letter-spacing: 0; }
 @media (min-width: 821px) {

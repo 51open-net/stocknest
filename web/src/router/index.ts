@@ -1,4 +1,4 @@
-import { Activity, ChartCandlestick, Landmark, Plus } from '@lucide/vue'
+import { ChartCandlestick, Landmark, Plus } from '@lucide/vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import Exchanges from '../views/Exchanges.vue'
 import Monitor from '../views/Monitor.vue'
@@ -22,11 +22,12 @@ export const pages = [
     components: { default: Exchanges },
     meta: { title: '交易市场', subtitle: '交易所当地时间 · 周一至周五 · 所有账号共享', icon: Landmark },
   },
-  {
-    path: '/monitor',
-    components: { monitor: Monitor },
-    meta: { title: '采集监控', subtitle: '分钟线同步与 K 线结算 · 北京时间', icon: Activity },
-  },
+] as const
+
+export const monitorPages = [
+  { path: '/monitor/overview', title: '运行概览', admin: true },
+  { path: '/monitor/runs', title: '执行记录', admin: true },
+  { path: '/monitor/stocks', title: '股票采集状态', admin: false },
 ] as const
 
 export function createAppRouter(history = createWebHistory()) {
@@ -34,6 +35,12 @@ export function createAppRouter(history = createWebHistory()) {
     history,
     routes: [
       ...pages,
+      { path: '/monitor', redirect: '/monitor/overview' },
+      ...monitorPages.map(item => ({
+        path: item.path,
+        components: { monitor: Monitor },
+        meta: { title: item.title, subtitle: '采集监控 · 北京时间', monitor: true, admin: item.admin },
+      })),
       { path: '/', redirect: '/watchlist' },
       { path: '/:pathMatch(.*)*', redirect: '/watchlist' },
     ],

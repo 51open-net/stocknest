@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ChevronLeft, ChevronRight, Download, History, RefreshCw, Search, X } from '@lucide/vue'
 import { getCollectionOverview, getTaskRun, listStockCollectionStatus, listTaskRuns } from '../api/monitor'
@@ -6,10 +7,11 @@ import { labels, tasks } from '../constants/monitor'
 import type { Stock, Run, Overview, Detail } from '../types/monitor'
 import { duration, stamp } from '../utils/monitor'
 
-defineProps<{ watched: string[] }>()
-defineEmits<{ pull: [symbol: string] }>()
-const admin = ref(false)
-const tab = ref('')
+defineProps<{ watched: string[]; admin: boolean }>()
+const emit = defineEmits<{ pull: [symbol: string]; access: [admin: boolean] }>()
+const route = useRoute()
+const router = useRouter()
+const section = route.path
 const error = ref('')
 const busy = ref(false)
 const overview = ref<Overview>()
@@ -18,14 +20,13 @@ const runs = ref<Run[]>([])
 const detail = ref<Detail>()
 const drawer = ref<HTMLDialogElement>()
 const keyword = ref('')
-const filter = ref('')
+const filter = ref(route.query.filter === 'issues' ? 'issues' : '')
 const task = ref('')
 const status = ref('')
-const symbol = ref('')
+const symbol = ref(typeof route.query.symbol === 'string' ? route.query.symbol : '')
 const start = ref('')
 const end = ref('')
 const page = ref(1)
-const tabs = ['运行概览', '执行记录', '股票采集状态']
 const failures = ['failed','stale','delayed']
 const abnormal = computed(() => stocks.value.filter(s => failures.includes(s.status)))
 const visible = computed(() => stocks.value.filter(s =>
@@ -54,12 +55,12 @@ const markets = computed(() => {
 })
 let timer: number
 let generation = 0
-async function load(target = tab.value) {
+async function load() {
   const current = ++generation
   busy.value = true
   error.value = ''
   try {
-    if (target === tabs[1]) {
+    if (section === '/monitor/runs') {
       runs.value = []
       const result = await listTaskRuns({
         task: task.value, status: status.value, symbol: symbol.value.toUpperCase(), page: page.value,
@@ -70,11 +71,9 @@ async function load(target = tab.value) {
     } else {
       const data = await listStockCollectionStatus()
       if (current !== generation) return
-      admin.value = !!data.admin
+      emit('access', !!data.admin)
       stocks.value = (data.stocks ?? []).sort((a,b) => Number(failures.includes(b.status)) - Number(failures.includes(a.status)) || a.symbol.localeCompare(b.symbol))
-      if (!admin.value) { target = tabs[2]; overview.value = undefined; runs.value = [] }
-      if (!target) target = tabs[0]
-      if (target === tabs[0]) {
+      if (section === '/monitor/overview' && data.admin) {
         const summary = await getCollectionOverview()
         if (current === generation) overview.value = summary
       }
@@ -82,14 +81,8 @@ async function load(target = tab.value) {
   } catch (e) {
     if (current === generation) error.value = e instanceof Error ? e.message : '监控数据加载失败'
   } finally {
-    if (current === generation) { tab.value = target; busy.value = false }
+    if (current === generation) busy.value = false
   }
-}
-function history(code = '') {
-  symbol.value = code
-  task.value = status.value = start.value = end.value = ''
-  page.value = 1
-  load(tabs[1])
 }
 async function open(run: Run) {
   if (!run.id) return
@@ -104,7 +97,7 @@ function tooltip(r: Run) {
 onMounted(() => {
   load()
   timer = window.setInterval(() => {
-    if (!document.hidden && !busy.value && !drawer.value?.open && tab.value !== tabs[1]) load()
+    if (!document.hidden && !busy.value && !drawer.value?.open && section !== '/monitor/runs') load()
   }, 15000)
 })
 onUnmounted(() => { generation++; clearInterval(timer) })
@@ -113,24 +106,21 @@ onUnmounted(() => { generation++; clearInterval(timer) })
 <template>
   <section class="monitor" :aria-busy="busy">
     <header>
-      <nav v-if="admin">
-        <button v-for="name in tabs" :key="name" :aria-pressed="name === tab" @click="name === tabs[1] ? history() : load(name)">{{ name }}</button>
-      </nav>
-      <strong v-else-if="tab">我的自选股</strong>
+      <strong v-if="!admin">我的自选股</strong>
       <div class="actions">
-        <small v-if="tab !== tabs[1]">每 15 秒更新</small>
+        <small v-if="section !== '/monitor/runs'">每 15 秒更新</small>
         <button class="secondary-button" :disabled="busy" @click="load()"><RefreshCw :size="14" />刷新</button>
       </div>
     </header>
     <p v-if="error" role="alert" class="negative-text">{{ error }}</p>
-    <p v-if="!tab && busy">正在加载采集状态…</p>
-    <template v-if="tab === tabs[0] && overview">
+    <p v-if="busy && !overview && !stocks.length && !runs.length">正在加载采集状态…</p>
+    <template v-if="section === '/monitor/overview' && overview">
       <p v-if="overview.incomplete" class="negative-text" role="alert">近期监控写入异常，记录可能不完整。</p>
       <div class="metrics">
         <div>分钟线调度<strong :class="scheduler">{{ labels[scheduler] }}</strong><small>{{ stamp(overview.now, true) }} 更新</small></div>
         <div>今日检查<strong>{{ overview.today ?? 0 }}</strong><small :class="{ failed: overview.missed }">漏执行 {{ overview.missed ?? 0 }} 次</small></div>
         <div>近 24 小时成功率<strong>{{ overview.attempts ? ((overview.success ?? 0) * 100 / overview.attempts).toFixed(1) + '%' : '–' }}</strong><small>分钟线 · {{ overview.attempts ?? 0 }} 次尝试</small></div>
-        <button @click="filter = 'issues'; keyword = ''; load(tabs[2])">异常股票<strong :class="{ failed: abnormal.length }">{{ abnormal.length }}</strong><small>连续失败或延迟 ›</small></button>
+        <button @click="router.push({ path: '/monitor/stocks', query: { filter: 'issues' } })">异常股票<strong :class="{ failed: abnormal.length }">{{ abnormal.length }}</strong><small>连续失败或延迟 ›</small></button>
       </div>
       <h2>定时任务 <small>每分钟检查</small></h2>
       <div class="scroll"><table>
@@ -162,7 +152,7 @@ onUnmounted(() => { generation++; clearInterval(timer) })
       </table></div>
       <p v-if="!markets.length">暂无参与采集的自选股</p>
     </template>
-    <template v-if="tab === tabs[1]">
+    <template v-if="section === '/monitor/runs'">
       <form @submit.prevent="page = 1; load()">
         <select v-model="task" aria-label="任务类型"><option value="">全部任务</option><option v-for="(name,key) in tasks" :key="key" :value="key">{{ name }}</option></select>
         <select v-model="status" aria-label="执行状态"><option value="">全部状态</option><option v-for="s in ['running','success','partial','failed','no_data','skipped','interrupted','cancelled']" :key="s" :value="s">{{ labels[s] }}</option></select>
@@ -181,7 +171,7 @@ onUnmounted(() => { generation++; clearInterval(timer) })
       <footer><button class="icon-button" :disabled="busy || page <= 1" aria-label="上一页" @click="page--; load()"><ChevronLeft :size="16"/></button>
         第 {{ page }} 页<button class="icon-button" :disabled="busy || runs.length < 25" aria-label="下一页" @click="page++; load()"><ChevronRight :size="16"/></button></footer>
     </template>
-    <template v-if="tab === tabs[2]">
+    <template v-if="section === '/monitor/stocks'">
       <form @submit.prevent>
         <input v-model.trim="keyword" placeholder="股票代码或名称" aria-label="股票代码或名称" />
         <select v-model="filter" aria-label="采集状态">
@@ -195,7 +185,7 @@ onUnmounted(() => { generation++; clearInterval(timer) })
         <tbody><tr v-for="s in visible" :key="s.symbol">
           <td>{{ s.symbol }}<small>{{ s.name }}</small></td><td :class="s.status">{{ labels[s.status] }}</td>
           <td>{{ stamp(s.attempt) }}</td><td>{{ stamp(s.success) }}</td><td>{{ stamp(s.latest) }}</td><td>{{ s.failures ?? 0 }}</td>
-          <td><button v-if="admin" @click="history(s.symbol)"><History :size="14"/>历史</button>
+          <td><button v-if="admin" @click="router.push({ path: '/monitor/runs', query: { symbol: s.symbol } })"><History :size="14"/>历史</button>
             <button v-if="watched.includes(s.symbol)" @click="$emit('pull',s.symbol)"><Download :size="14"/>补拉</button></td>
         </tr></tbody>
       </table></div>
@@ -224,12 +214,10 @@ onUnmounted(() => { generation++; clearInterval(timer) })
 
 <style scoped>
 .monitor { font-size: 13px; font-variant-numeric: tabular-nums; }
-header, nav, .actions, form, footer, .legend, .strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+header, .actions, form, footer, .legend, .strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 header { justify-content: space-between; margin-bottom: 18px; }
-nav { gap: 16px; }
-nav button, td button, .metrics button { border: none; background: none; color: var(--positive); padding: 0; }
-nav button { color: var(--muted); padding: 9px 0; border-bottom: 2px solid transparent; }
-nav [aria-pressed=true] { font-weight: 650; color: var(--ink); border-color: var(--positive); }
+.actions { margin-left: auto; }
+td button, .metrics button { border: none; background: none; color: var(--positive); padding: 0; }
 button:disabled { opacity: .4; cursor: default; }
 td button { display: inline-flex; align-items: center; gap: 4px; margin-right: 9px; }
 td button:hover { text-decoration: underline; }

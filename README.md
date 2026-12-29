@@ -117,7 +117,7 @@ make generate
 
 服务默认监听 `http://127.0.0.1:8080`，健康检查地址是 `GET /healthz`。构建前端后，打开服务地址即可进入后台登录页。
 
-后台支持直接访问和收藏自选行情（`/watchlist`）、添加股票（`/stocks`）、交易市场（`/exchanges`）和采集监控（`/monitor`）。未登录时会先显示登录页，登录成功后进入原地址。根路径和未知页面默认跳转到自选行情。
+后台支持直接访问和收藏自选行情（`/watchlist`）、添加股票（`/stocks`）和交易市场（`/exchanges`）。展开侧栏「采集监控」可进入运行概览（`/monitor/overview`）、执行记录（`/monitor/runs`）和股票采集状态（`/monitor/stocks`）。旧地址 `/monitor` 仍可用。监控管理员默认进入运行概览，普通账号仅显示股票采集状态。未登录时会先显示登录页，登录成功后进入原地址。根路径和未知页面默认跳转到自选行情。
 
 登录接口使用 Connect 协议，服务定义是 `stocknest.auth.v1.AuthService`，包括 `Login`、`Logout` 和 `CurrentSession` 三个 unary RPC。
 

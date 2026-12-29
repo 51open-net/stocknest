@@ -10,7 +10,7 @@ static_dir = "web/dist"
 
 [market]
 minute_sync = true
-monitor_admins = []
+monitor_admins = ["yearnfar"]
 delay_minutes = 3
 stale_minutes = 5
 
