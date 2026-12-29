@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { Clock3, Plus, RefreshCw, Save, Trash2, X } from '@lucide/vue'
 import { addExchange, listExchanges, setTradingHours } from '../api/market'
+import DataTable from '../components/DataTable.vue'
 import type { Exchange } from '../types/market'
 
 const exchanges = ref<Exchange[]>([])
@@ -76,17 +77,18 @@ onMounted(load)
       <button class="secondary-button" @click="load"><RefreshCw :size="14" />重试</button>
     </div>
     <p v-else-if="!exchanges.length" class="empty-table">{{ loading ? '正在加载交易市场…' : '暂无交易市场' }}</p>
-    <template v-else>
-      <div class="row headings"><span>市场</span><span>时区</span><span>开市 / 闭市</span><span>行情源</span></div>
-      <article v-for="row in exchanges" :key="row.code" class="row">
-        <strong>{{ row.name }} <small>{{ row.code }}</small></strong>
-        <span class="zone">{{ row.timeZone }}</span>
-        <div class="hours"><span v-for="s in row.sessions" :key="s.open">{{ s.open }} – {{ s.close }}</span></div>
-        <span v-if="['SH', 'SZ', 'HK', 'US'].includes(row.code)" class="positive-text">已接入</span>
-        <span v-else class="muted">未接入行情</span>
-        <button class="secondary-button" :aria-label="row.name + '设置时段'" @click="edit(row)"><Clock3 :size="14" />设置时段</button>
-      </article>
-    </template>
+    <DataTable v-else :columns="['市场', '时区', '开市 / 闭市', '行情源', '操作']">
+      <tr v-for="row in exchanges" :key="row.code">
+        <th scope="row">{{ row.name }}<small>{{ row.code }}</small></th>
+        <td>{{ row.timeZone }}</td>
+        <td><div v-for="s in row.sessions" :key="s.open">{{ s.open }} – {{ s.close }}</div></td>
+        <td v-if="['SH', 'SZ', 'HK', 'US'].includes(row.code)" class="positive-text">已接入</td>
+        <td v-else class="muted">未接入行情</td>
+        <td>
+          <button class="secondary-button" :aria-label="row.name + '设置时段'" @click="edit(row)"><Clock3 :size="14" />设置时段</button>
+        </td>
+      </tr>
+    </DataTable>
 
     <dialog ref="editor" class="panel" aria-labelledby="editor-title" @cancel="saving && $event.preventDefault()">
       <form v-if="draft" @submit.prevent="save">
@@ -125,11 +127,10 @@ onMounted(load)
 .exchanges { font-size: 13px; overflow-wrap: anywhere; }
 .toolbar, footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
 h2 { font-size: 16px; }
-small, .muted, .zone, .headings { font-weight: 500; color: #60736c; font-size: 12px; }
-small { margin-left: 5px; }
-.row { display: grid; grid-template-columns: minmax(0, 1.2fr) 1fr 1fr 80px 102px; align-items: center; gap: 12px; padding: 14px 16px; }
-article { background: var(--panel); border-bottom: 1px solid var(--line); }
-.hours { font-variant-numeric: tabular-nums; display: grid; gap: 5px; white-space: nowrap; }
+h2 small, .muted { font-weight: 500; color: #60736c; font-size: 12px; }
+h2 small { margin-left: 5px; }
+td div + div { margin-top: 5px; }
+.positive-text[role="status"] { margin-bottom: 12px; }
 dialog { width: min(440px, calc(100% - 24px)); color: var(--ink); }
 dialog::backdrop { background: rgba(20,39,35,.42); }
 fieldset { display: grid; gap: 16px; border: none; padding: 0; margin: 0; min-width: 0; }
@@ -140,12 +141,4 @@ input:focus { outline: 2px solid var(--positive); }
 .session { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: end; gap: 9px; }
 .negative-text { margin-top: 14px; }
 footer { justify-content: flex-end; margin: 22px 0 0; }
-@media (max-width: 970px) {
-  .headings { display: none; }
-  article.row { grid-template-columns: 1fr auto; gap: 8px; }
-  .zone, .hours { grid-column: 1; }
-  article > span:last-of-type { grid-area: 1 / 2; justify-self: end; }
-  article button { grid-area: 3 / 2; }
-  .positive-text[role="status"] { margin-bottom: 12px; }
-}
 </style>

@@ -63,11 +63,19 @@ func (s *MarketService) ListTaskRuns(ctx context.Context, req *marketv1.ListTask
 	if req.Start < 0 || req.End < 0 || req.End != 0 && req.End <= req.Start || req.Page < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "无效的时间或页码")
 	}
-	runs, err := s.market.ListTaskRuns(ctx, market.RunQuery{Task: req.Task, Status: req.Status, Symbol: req.Symbol, Page: int64(req.Page), Start: req.Start, End: req.End})
+	switch req.PageSize {
+	case 0, 10, 20, 50:
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "每页条数应为 10、20 或 50")
+	}
+	runs, total, err := s.market.ListTaskRuns(ctx, market.RunQuery{
+		Task: req.Task, Status: req.Status, Symbol: req.Symbol, Start: req.Start, End: req.End,
+		Page: int64(req.Page), PageSize: int64(req.PageSize),
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法查询执行记录")
 	}
-	out := &marketv1.ListTaskRunsResponse{}
+	out := &marketv1.ListTaskRunsResponse{Total: total}
 	for _, r := range runs {
 		out.Runs = append(out.Runs, taskMessage(r))
 	}
@@ -96,11 +104,11 @@ func (s *MarketService) GetTaskRun(ctx context.Context, req *marketv1.GetTaskRun
 }
 
 func (s *MarketService) ListStockCollectionStatus(ctx context.Context, _ *marketv1.ListStockCollectionStatusRequest) (*marketv1.ListStockCollectionStatusResponse, error) {
-	id, admin, err := s.monitorUser(ctx, false)
+	_, admin, err := s.monitorUser(ctx, false)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.market.StockStatus(ctx, id, admin)
+	rows, err := s.market.StockStatus(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载股票采集状态")
 	}

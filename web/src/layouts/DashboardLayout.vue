@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { Activity, ChevronDown, Download, LogOut, Menu, RefreshCw, X } from '@lucide/vue'
+import { Download, LogOut, Menu, RefreshCw, X } from '@lucide/vue'
 import { listStockCollectionStatus } from '../api/monitor'
-import HeaderWeek from '../components/HeaderWeek.vue'
-import { monitorPages, pages } from '../router'
+import { pages } from '../router'
 import { logout } from '../stores/session'
 import type { User } from '../types/auth'
-import Watchlist from '../views/Watchlist.vue'
+import Quotes from '../views/Quotes.vue'
 
 defineProps<{ user: User }>()
 
 const sidebarOpen = ref(false)
 const router = useRouter()
 const route = useRoute()
-const watchlist = ref<InstanceType<typeof Watchlist>>()
+const page = ref<HTMLElement>()
+const quotes = ref<InstanceType<typeof Quotes>>()
 
-const expanded = ref(false)
 const monitorAdmin = ref<boolean>()
 const accessError = ref(false)
+const visiblePages = computed(() => pages.filter(({ meta }) =>
+  !('admin' in meta && meta.admin) || monitorAdmin.value
+))
 
 async function checkAccess() {
   accessError.value = false
@@ -29,14 +31,12 @@ async function checkAccess() {
   }
 }
 
+onMounted(checkAccess)
+
 watch(() => route.fullPath, () => {
   sidebarOpen.value = false
-  if (route.meta.monitor) expanded.value = true
-}, { immediate: true })
-
-watch(expanded, open => {
-  if (open && monitorAdmin.value === undefined) checkAccess()
-}, { immediate: true })
+  page.value?.scrollTo(0, 0)
+})
 
 watch([() => route.meta.admin, monitorAdmin], ([required, admin]) => {
   if (required && admin === false) router.replace('/monitor/stocks')
@@ -44,13 +44,13 @@ watch([() => route.meta.admin, monitorAdmin], ([required, admin]) => {
 
 async function selectAction(action: 'refresh' | 'openMinutes') {
   sidebarOpen.value = false
-  await router.push('/watchlist')
-  watchlist.value?.[action]()
+  await router.push('/quotes')
+  quotes.value?.[action]()
 }
 
 async function signOut() {
   await logout()
-  await router.replace('/watchlist')
+  await router.replace('/quotes')
 }
 </script>
 
@@ -66,30 +66,19 @@ async function signOut() {
         </div>
         <button class="icon-button sidebar-close" aria-label="关闭导航" @click="sidebarOpen = false"><X :size="18" /></button>
       </div>
-      <nav class="main-nav" aria-label="主导航">
-        <RouterLink v-for="item in pages" :key="item.path" :to="item.path" class="nav-item"
+      <nav v-if="monitorAdmin !== undefined || accessError" class="main-nav" aria-label="主导航">
+        <RouterLink v-for="item in visiblePages" :key="item.path" :to="item.path" class="nav-item"
           exact-active-class="active" @click="sidebarOpen = false">
           <component :is="item.meta.icon" :size="18" /><span>{{ item.meta.title }}</span>
         </RouterLink>
-        <button class="nav-item monitor-toggle" :class="{ current: route.meta.monitor }"
-          aria-controls="monitor-menu" :aria-expanded="expanded" @click="expanded = !expanded">
-          <Activity :size="18" /><span>采集监控</span><ChevronDown class="chevron" :size="16" />
+        <button v-if="accessError" class="nav-item" @click="checkAccess">
+          <RefreshCw :size="18" /><span>重新加载采集监控</span>
         </button>
-        <div v-show="expanded" id="monitor-menu" class="submenu">
-          <button v-if="accessError" class="nav-item" @click="checkAccess"><RefreshCw :size="14" />重新加载</button>
-          <span v-else-if="monitorAdmin === undefined" role="status">加载中…</span>
-          <template v-else>
-            <RouterLink v-for="item in monitorPages.filter(p => !p.admin || monitorAdmin)" :key="item.path"
-              :to="item.path" class="nav-item" exact-active-class="active" @click="sidebarOpen = false">
-              <span>{{ item.title }}</span>
-            </RouterLink>
-          </template>
-        </div>
         <div class="nav-label">数据采集</div>
-        <button class="nav-item" :disabled="!watchlist || watchlist.actionsDisabled" @click="selectAction('refresh')">
+        <button class="nav-item" :disabled="!quotes || quotes.actionsDisabled" @click="selectAction('refresh')">
           <RefreshCw :size="18" /><span>刷新行情</span>
         </button>
-        <button class="nav-item" :disabled="!watchlist || watchlist.actionsDisabled" aria-haspopup="dialog" @click="selectAction('openMinutes')">
+        <button class="nav-item" :disabled="!quotes || quotes.actionsDisabled" aria-haspopup="dialog" @click="selectAction('openMinutes')">
           <Download :size="18" /><span>拉取分钟线</span>
         </button>
       </nav>
@@ -97,51 +86,40 @@ async function signOut() {
     </aside>
     <div class="main-content">
       <header class="topbar">
-        <div class="topbar-left">
+        <div class="topbar-inner">
           <button class="icon-button mobile-menu" aria-label="打开导航" aria-controls="sidebar"
             :aria-expanded="sidebarOpen" @click="sidebarOpen = true"><Menu :size="20" /></button>
-          <strong>StockNest</strong>
-        </div>
-        <div class="topbar-actions">
-          <span class="username">{{ user.username }}</span>
-          <div class="topbar-avatar">{{ user.username.slice(0, 1).toUpperCase() }}</div>
-        </div>
-      </header>
-      <main class="page-wrap">
-        <div class="page-heading">
-          <div>
-            <HeaderWeek />
+          <div class="page-heading">
             <h1>{{ route.meta.title }}</h1>
             <p>{{ route.meta.subtitle }}</p>
           </div>
+          <div id="monitor-actions"></div>
+          <div class="topbar-account" :title="user.username">
+            <span class="username">{{ user.username }}</span>
+            <div class="topbar-avatar">{{ user.username.slice(0, 1).toUpperCase() }}</div>
+          </div>
         </div>
+      </header>
+      <main ref="page" class="page-wrap">
         <RouterView />
         <button v-if="route.meta.monitor && accessError" class="secondary-button" @click="checkAccess">
           <RefreshCw :size="14" />重新加载采集监控
         </button>
         <RouterView v-else-if="route.meta.monitor && monitorAdmin !== undefined && (!route.meta.admin || monitorAdmin)"
-          :key="route.fullPath" name="monitor" :admin="monitorAdmin" :watched="watchlist?.symbols ?? []"
-          @access="monitorAdmin = $event" @pull="watchlist?.openMinutes($event)" />
-        <Watchlist v-show="route.name === 'watchlist'" ref="watchlist" />
+          :key="route.fullPath" name="monitor" :admin="monitorAdmin"
+          @access="monitorAdmin = $event" @pull="quotes?.openMinutes($event)" />
+        <Quotes v-show="route.name === 'quotes'" ref="quotes" />
       </main>
     </div>
   </div>
 </template>
 
 <style scoped>
-.topbar-left { gap: 10px; }
-.topbar-actions { min-width: 0; margin-left: 12px; }
 .username { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
 .icon-button, .topbar-avatar { flex-shrink: 0; }
 .sidebar { height: 100dvh; min-height: 0; overflow-y: auto; }
 .nav-item { text-decoration: none; }
 .nav-item:disabled { opacity: .55; cursor: default; background: transparent; }
-.monitor-toggle.current { color: #f4faf6; }
-.chevron { margin-left: auto; transform: rotate(-90deg); }
-[aria-expanded=true] .chevron { transform: none; }
-.submenu { display: grid; gap: 2px; margin-left: 20px; padding-left: 9px; border-left: 1px solid #42635b; }
-.submenu .nav-item { min-height: 36px; }
-.submenu [role=status] { padding: 8px 11px; font-size: 12px; color: var(--nav-muted); }
 .logout { margin-top: auto; }
 h1, .brand-name, .brand-mark, .nav-label { letter-spacing: 0; }
 @media (min-width: 821px) {
@@ -150,5 +128,8 @@ h1, .brand-name, .brand-mark, .nav-label { letter-spacing: 0; }
 }
 @media (max-width: 820px) {
   .sidebar:not(.sidebar-open) { visibility: hidden; }
+}
+@media (max-width: 560px) {
+  .username { display: none; }
 }
 </style>

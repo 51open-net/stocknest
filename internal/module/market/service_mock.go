@@ -119,48 +119,34 @@ func (mr *MockServiceMockRecorder) CollectionOverview(arg0 interface{}) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CollectionOverview", reflect.TypeOf((*MockService)(nil).CollectionOverview), arg0)
 }
 
-// Follow mocks base method.
-func (m *MockService) Follow(ctx context.Context, userID int64, input string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Follow", ctx, userID, input)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Follow indicates an expected call of Follow.
-func (mr *MockServiceMockRecorder) Follow(ctx, userID, input interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Follow", reflect.TypeOf((*MockService)(nil).Follow), ctx, userID, input)
-}
-
 // GetKLines mocks base method.
-func (m *MockService) GetKLines(ctx context.Context, userID int64, symbol, date string) (KLines, error) {
+func (m *MockService) GetKLines(ctx context.Context, symbol, date string) (KLines, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetKLines", ctx, userID, symbol, date)
+	ret := m.ctrl.Call(m, "GetKLines", ctx, symbol, date)
 	ret0, _ := ret[0].(KLines)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetKLines indicates an expected call of GetKLines.
-func (mr *MockServiceMockRecorder) GetKLines(ctx, userID, symbol, date interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) GetKLines(ctx, symbol, date interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetKLines", reflect.TypeOf((*MockService)(nil).GetKLines), ctx, userID, symbol, date)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetKLines", reflect.TypeOf((*MockService)(nil).GetKLines), ctx, symbol, date)
 }
 
 // GetMinutes mocks base method.
-func (m *MockService) GetMinutes(ctx context.Context, userID int64, symbol, date string) ([]model.MinuteKLine, error) {
+func (m *MockService) GetMinutes(ctx context.Context, symbol, date string) ([]model.MinuteKLine, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetMinutes", ctx, userID, symbol, date)
+	ret := m.ctrl.Call(m, "GetMinutes", ctx, symbol, date)
 	ret0, _ := ret[0].([]model.MinuteKLine)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetMinutes indicates an expected call of GetMinutes.
-func (mr *MockServiceMockRecorder) GetMinutes(ctx, userID, symbol, date interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) GetMinutes(ctx, symbol, date interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMinutes", reflect.TypeOf((*MockService)(nil).GetMinutes), ctx, userID, symbol, date)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMinutes", reflect.TypeOf((*MockService)(nil).GetMinutes), ctx, symbol, date)
 }
 
 // GetTaskRun mocks base method.
@@ -179,21 +165,6 @@ func (mr *MockServiceMockRecorder) GetTaskRun(arg0, arg1 interface{}) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTaskRun", reflect.TypeOf((*MockService)(nil).GetTaskRun), arg0, arg1)
 }
 
-// List mocks base method.
-func (m *MockService) List(ctx context.Context, userID int64) ([]model.Quote, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "List", ctx, userID)
-	ret0, _ := ret[0].([]model.Quote)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// List indicates an expected call of List.
-func (mr *MockServiceMockRecorder) List(ctx, userID interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockService)(nil).List), ctx, userID)
-}
-
 // ListExchanges mocks base method.
 func (m *MockService) ListExchanges(ctx context.Context) ([]*model.Exchange, error) {
 	m.ctrl.T.Helper()
@@ -207,6 +178,21 @@ func (m *MockService) ListExchanges(ctx context.Context) ([]*model.Exchange, err
 func (mr *MockServiceMockRecorder) ListExchanges(ctx interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListExchanges", reflect.TypeOf((*MockService)(nil).ListExchanges), ctx)
+}
+
+// ListQuotes mocks base method.
+func (m *MockService) ListQuotes(ctx context.Context) ([]model.Quote, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListQuotes", ctx)
+	ret0, _ := ret[0].([]model.Quote)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListQuotes indicates an expected call of ListQuotes.
+func (mr *MockServiceMockRecorder) ListQuotes(ctx interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListQuotes", reflect.TypeOf((*MockService)(nil).ListQuotes), ctx)
 }
 
 // ListStocks mocks base method.
@@ -225,12 +211,13 @@ func (mr *MockServiceMockRecorder) ListStocks(ctx interface{}) *gomock.Call {
 }
 
 // ListTaskRuns mocks base method.
-func (m *MockService) ListTaskRuns(arg0 context.Context, arg1 RunQuery) ([]*model.TaskRun, error) {
+func (m *MockService) ListTaskRuns(arg0 context.Context, arg1 RunQuery) ([]*model.TaskRun, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListTaskRuns", arg0, arg1)
 	ret0, _ := ret[0].([]*model.TaskRun)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(int64)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // ListTaskRuns indicates an expected call of ListTaskRuns.
@@ -305,6 +292,21 @@ func (mr *MockServiceMockRecorder) RunMonitor(arg0, arg1, arg2 interface{}) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunMonitor", reflect.TypeOf((*MockService)(nil).RunMonitor), arg0, arg1, arg2)
 }
 
+// SetStockCollection mocks base method.
+func (m *MockService) SetStockCollection(ctx context.Context, symbol string, enabled bool) (*model.Stock, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetStockCollection", ctx, symbol, enabled)
+	ret0, _ := ret[0].(*model.Stock)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetStockCollection indicates an expected call of SetStockCollection.
+func (mr *MockServiceMockRecorder) SetStockCollection(ctx, symbol, enabled interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetStockCollection", reflect.TypeOf((*MockService)(nil).SetStockCollection), ctx, symbol, enabled)
+}
+
 // SetTradingHours mocks base method.
 func (m *MockService) SetTradingHours(ctx context.Context, code string, sessions []model.TradingSession) (*model.Exchange, error) {
 	m.ctrl.T.Helper()
@@ -321,30 +323,16 @@ func (mr *MockServiceMockRecorder) SetTradingHours(ctx, code, sessions interface
 }
 
 // StockStatus mocks base method.
-func (m *MockService) StockStatus(arg0 context.Context, arg1 int64, arg2 bool) ([]StockStatus, error) {
+func (m *MockService) StockStatus(arg0 context.Context) ([]StockStatus, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StockStatus", arg0, arg1, arg2)
+	ret := m.ctrl.Call(m, "StockStatus", arg0)
 	ret0, _ := ret[0].([]StockStatus)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // StockStatus indicates an expected call of StockStatus.
-func (mr *MockServiceMockRecorder) StockStatus(arg0, arg1, arg2 interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) StockStatus(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StockStatus", reflect.TypeOf((*MockService)(nil).StockStatus), arg0, arg1, arg2)
-}
-
-// Unfollow mocks base method.
-func (m *MockService) Unfollow(ctx context.Context, userID int64, input string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Unfollow", ctx, userID, input)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Unfollow indicates an expected call of Unfollow.
-func (mr *MockServiceMockRecorder) Unfollow(ctx, userID, input interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Unfollow", reflect.TypeOf((*MockService)(nil).Unfollow), ctx, userID, input)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StockStatus", reflect.TypeOf((*MockService)(nil).StockStatus), arg0)
 }

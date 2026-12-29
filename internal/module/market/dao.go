@@ -22,18 +22,11 @@ type StockDAO interface {
 	FindOne(context.Context, *model.StockFilter, ...db.Option) (*model.Stock, error)
 	Find(context.Context, *model.StockFilter, ...db.Option) ([]*model.Stock, error)
 	Create(context.Context, *model.Stock, ...db.Option) error
-}
-
-type WatchDAO interface {
-	Follow(ctx context.Context, userID int64, stock *model.Stock, q model.Quote) error
-	Create(context.Context, *model.Watch, ...db.Option) error
-	Find(context.Context, *model.WatchFilter, ...db.Option) ([]*model.Watch, error)
-	Count(context.Context, *model.WatchFilter, ...db.Option) (int64, error)
-	Delete(context.Context, *model.WatchFilter) (int64, error)
+	Update(context.Context, *model.StockFilter, map[string]any) (int64, error)
 }
 
 type QuoteDAO interface {
-	Latest(ctx context.Context, userID int64) ([]model.Quote, error)
+	Latest(ctx context.Context) ([]model.Quote, error)
 	SaveQuotes(ctx context.Context, quotes []model.Quote) error
 }
 
@@ -65,14 +58,14 @@ type TaskRunDAO interface {
 	Finish(context.Context, *model.TaskRun, []model.TaskItem) error
 	Find(context.Context, *model.TaskRunFilter, ...db.Option) ([]*model.TaskRun, error)
 	FindOneByID(context.Context, int64) (*model.TaskRun, error)
-	List(context.Context, RunQuery) ([]*model.TaskRun, error)
+	List(context.Context, RunQuery) ([]*model.TaskRun, int64, error)
 	Maintain(context.Context, int64) error
 }
 
 type TaskItemDAO interface {
 	CreateInBatches(context.Context, []model.TaskItem, int, ...db.Option) error
 	Find(context.Context, *model.TaskItemFilter, ...db.Option) ([]*model.TaskItem, error)
-	StockStats(context.Context, []string) ([]StockStatus, error)
+	StockStats(context.Context) ([]StockStatus, error)
 }
 
 type TaskStateDAO interface {

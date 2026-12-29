@@ -127,7 +127,7 @@ func copyStocks(db *gorm.DB, source, target map[string]string, old map[string]bo
 			return err
 		}
 	}
-	queries := []string{"SELECT symbol FROM market_watches"}
+	queries := []string{"SELECT symbol FROM market_quotes"}
 	for _, t := range tables[2:] {
 		if old[t.name] {
 			queries = append(queries, "SELECT symbol FROM "+source[t.name])

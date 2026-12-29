@@ -76,7 +76,7 @@ func fixture(key, code, at, price string) string {
 	return "v_" + key + `="` + strings.Join(f, "~") + `";` + "\n"
 }
 
-func TestStockCatalogIndependentOfWatches(t *testing.T) {
+func TestStockCatalog(t *testing.T) {
 	ctx := t.Context()
 	s, conn := testService(t)
 	var pulls int
@@ -96,7 +96,7 @@ func TestStockCatalogIndependentOfWatches(t *testing.T) {
 	}
 	for _, code := range []string{" 00700 ", "hk.00700"} {
 		stock, err := s.AddStock(ctx, code)
-		if err != nil || stock.ID <= 0 || stock.ExchangeID != testExchangeID(t, conn, "HK") || stock.Symbol != "HK.00700" || stock.Name != "测试股票" || stock.Currency != "HKD" {
+		if err != nil || !stock.CollectionEnabled || stock.ID <= 0 || stock.ExchangeID != testExchangeID(t, conn, "HK") || stock.Symbol != "HK.00700" || stock.Name != "测试股票" || stock.Currency != "HKD" {
 			t.Fatalf("add: %+v, %v", stock, err)
 		}
 	}
@@ -104,7 +104,7 @@ func TestStockCatalogIndependentOfWatches(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].Symbol != "HK.00700" || pulls != 1 {
 		t.Fatalf("list: %+v, %v, pulls=%d", rows, err, pulls)
 	}
-	for table, want := range map[string]int64{"market_stocks": 1, "market_watches": 0, "market_quotes": 0} {
+	for table, want := range map[string]int64{"market_stocks": 1, "market_quotes": 0} {
 		var count int64
 		if err := conn.Table(table).Count(&count).Error; err != nil || count != want {
 			t.Fatalf("%s: count=%d, %v", table, count, err)
@@ -112,29 +112,33 @@ func TestStockCatalogIndependentOfWatches(t *testing.T) {
 	}
 }
 
-func TestWatchSymbolScope(t *testing.T) {
+func TestStockCollectionSwitch(t *testing.T) {
 	ctx := t.Context()
-	s, _ := testService(t)
-	for _, watch := range []model.Watch{
-		{UserID: 1, Symbol: "US.AAPL"}, {UserID: 1, Symbol: "HK.00700"},
-		{UserID: 2, Symbol: "US.AAPL"}, {UserID: 2, Symbol: "SH.600519"},
-	} {
-		if err := s.watches.Create(ctx, &watch); err != nil {
+	s, conn := testService(t)
+	testStock(t, conn, "US.AAPL")
+	if _, err := s.SetStockCollection(ctx, "MSFT", true); !errors.Is(err, market.ErrSymbol) {
+		t.Fatalf("missing symbol: %v", err)
+	}
+	for _, enabled := range []bool{false, false, true} {
+		got, err := s.SetStockCollection(ctx, "aapl", enabled)
+		if err != nil || got.CollectionEnabled != enabled {
+			t.Fatalf("set: %+v %v", got, err)
+		}
+		if err := dao.Migrate(conn); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if got, err := s.userWatchSymbols(ctx, 1); err != nil || !slices.Equal(got, []string{"HK.00700", "US.AAPL"}) {
-		t.Fatalf("user symbols = %v, %v", got, err)
-	}
-	if got, err := s.watchSymbols(ctx, nil); err != nil || !slices.Equal(got, []string{"HK.00700", "SH.600519", "US.AAPL"}) {
-		t.Fatalf("all symbols = %v, %v", got, err)
-	}
-	if _, err := s.GetMinutes(ctx, 1, "SH.600519", ""); !errors.Is(err, market.ErrSymbol) {
-		t.Fatalf("another user's stock: %v", err)
+		stock, err := s.AddStock(ctx, "AAPL")
+		if err != nil || stock.CollectionEnabled != enabled {
+			t.Fatalf("duplicate add: %+v %v", stock, err)
+		}
+		rows, err := s.collectionStocks(ctx, "")
+		if err != nil || (len(rows) == 1) != enabled {
+			t.Fatalf("collection: %v %v", rows, err)
+		}
 	}
 }
 
-func TestWatchlist(t *testing.T) {
+func TestSharedQuotes(t *testing.T) {
 	ctx := t.Context()
 	s, db := testService(t)
 	sh := fixture("sh600519", "600519", "20261228150000", "12.40")
@@ -149,20 +153,14 @@ func TestWatchlist(t *testing.T) {
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
 	})
-	for _, entry := range []struct {
-		user   int64
-		symbol string
-	}{{1, "600519"}, {1, " sh.600519 "}, {2, "600519"}, {1, "00700"}} {
-		if err := s.Follow(ctx, entry.user, entry.symbol); err != nil {
-			t.Fatal(err)
-		}
+	testStock(t, db, "SH.600519")
+	testStock(t, db, "HK.00700")
+	if _, err := s.Refresh(ctx, 1); err != nil {
+		t.Fatal(err)
 	}
-	if path != "/q=hk00700" {
-		t.Fatal(path)
-	}
-	check := func(id int64, count int, price string) {
+	check := func(count int, price string) {
 		t.Helper()
-		rows, err := s.List(ctx, id)
+		rows, err := s.ListQuotes(ctx)
 		if err != nil || len(rows) != count {
 			t.Fatalf("list: %v %v", rows, err)
 		}
@@ -172,28 +170,21 @@ func TestWatchlist(t *testing.T) {
 			t.Fatalf("unexpected quotes: %+v", rows)
 		}
 	}
-	check(1, 2, "12.4")
-	check(2, 1, "12.4")
-	check(3, 0, "")
+	check(2, "12.4")
 	body = fixture("sh600519", "600519", "20261228150100", "12.55") + fixture("hk00700", "00999", "2026/12/28 16:08:10", "12.45")
 	failed, err := s.Refresh(ctx, 1)
 	if err != nil || path != "/q=hk00700,sh600519" || !slices.Equal(failed, []string{"HK.00700"}) {
 		t.Fatalf("%s %v %v", path, failed, err)
 	}
-	check(1, 2, "12.55")
+	check(2, "12.55")
+	if _, err := s.SetStockCollection(ctx, "00700", false); err != nil {
+		t.Fatal(err)
+	}
 	body = sh
-	if _, err := s.Refresh(ctx, 2); err != nil {
-		t.Fatal(err)
+	if _, err := s.Refresh(ctx, 2); err != nil || path != "/q=sh600519" {
+		t.Fatalf("refresh: %s %v", path, err)
 	}
-	check(2, 1, "12.55")
-	if err := s.Unfollow(ctx, 1, "SH.600519"); err != nil {
-		t.Fatal(err)
-	}
-	rows, err := s.List(ctx, 1)
-	if err != nil || len(rows) != 1 || rows[0].Symbol != "HK.00700" {
-		t.Fatalf("%+v %v", rows, err)
-	}
-	check(2, 1, "12.55")
+	check(2, "12.55")
 	var count int64
 	if err := db.Model(&model.Quote{}).Count(&count).Error; err != nil || count != 3 {
 		t.Fatalf("snapshots: %d %v", count, err)
@@ -209,26 +200,29 @@ func TestBadQuotes(t *testing.T) {
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})
 	for _, code := range []string{"", "123", "SZ.600519", "600519,sh600000", "AAPL?", "/"} {
-		if !errors.Is(s.Follow(ctx, 1, code), market.ErrSymbol) {
+		if _, err := s.AddStock(ctx, code); !errors.Is(err, market.ErrSymbol) {
 			t.Errorf("accepted %q", code)
 		}
 	}
 	for _, invalid := range []string{"", `v_usAAPL="short";`, fixture("usAAPL", "AAPL.OQ", "bad", "5"), fixture("usAAPL", "AAPL.OQ", "2026-12-24 13:00:01", "NaN"), fixture("usAAPL", "AAPL.OQ", "2026-12-24 13:00:01", "0")} {
 		body = invalid
-		if !errors.Is(s.Follow(ctx, 1, "AAPL"), market.ErrUnavailable) {
+		if _, err := s.AddStock(ctx, "AAPL"); !errors.Is(err, market.ErrUnavailable) {
 			t.Errorf("accepted %q", invalid)
 		}
 	}
-	symbols, err := s.userWatchSymbols(ctx, 1)
+	symbols, err := s.ListStocks(ctx)
 	if err != nil || len(symbols) != 0 {
-		t.Fatalf("bad watch %v %v", symbols, err)
+		t.Fatalf("bad stock %v %v", symbols, err)
 	}
 	body = fixture("usAAPL", "AAPL.OQ", "2026-07-07 13:00:01", "12.4")
 	body, err = simplifiedchinese.GBK.NewEncoder().String(body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Follow(ctx, 1, "aapl"); err != nil {
+	if _, err := s.AddStock(ctx, "aapl"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Refresh(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
 	status = 503
@@ -236,7 +230,7 @@ func TestBadQuotes(t *testing.T) {
 	if err != nil || !slices.Equal(failed, []string{"US.AAPL"}) {
 		t.Fatalf("failed %v %v", failed, err)
 	}
-	rows, err := s.List(ctx, 1)
+	rows, err := s.ListQuotes(ctx)
 	if err != nil || len(rows) != 1 || rows[0].OpenTime != time.Date(2026, 7, 7, 17, 0, 1, 0, time.UTC) {
 		t.Fatalf("US quote %+v %v", rows, err)
 	}
@@ -267,11 +261,14 @@ func TestTencentLive(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.watches.Follow(ctx, 1, stock, q); err != nil {
+		if err := s.stocks.Create(ctx, stock); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.quotes.SaveQuotes(ctx, []model.Quote{q}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	rows, err := s.List(ctx, 1)
+	rows, err := s.ListQuotes(ctx)
 	if err != nil || len(rows) != len(symbols) {
 		t.Fatalf("quotes %v %v", rows, err)
 	}

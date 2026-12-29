@@ -24,7 +24,7 @@ func NewMarketService(users user.Service, svc market.Service, admins ...string) 
 }
 
 func stockMessage(stock *model.Stock) *marketv1.Stock {
-	return &marketv1.Stock{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency}
+	return &marketv1.Stock{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency, CollectionEnabled: stock.CollectionEnabled}
 }
 
 func (s *MarketService) AddStock(ctx context.Context, req *marketv1.AddStockRequest) (*marketv1.AddStockResponse, error) {
@@ -35,7 +35,7 @@ func (s *MarketService) AddStock(ctx context.Context, req *marketv1.AddStockRequ
 	if err != nil {
 		return nil, stockError(err, "股票保存失败，请稍后重试")
 	}
-	return &marketv1.AddStockResponse{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency}, nil
+	return &marketv1.AddStockResponse{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency, CollectionEnabled: stock.CollectionEnabled}, nil
 }
 
 func (s *MarketService) ListStocks(ctx context.Context, _ *marketv1.ListStocksRequest) (*marketv1.ListStocksResponse, error) {
@@ -53,40 +53,32 @@ func (s *MarketService) ListStocks(ctx context.Context, _ *marketv1.ListStocksRe
 	return out, nil
 }
 
-func (s *MarketService) ListWatchlist(ctx context.Context, _ *marketv1.ListWatchlistRequest) (*marketv1.ListWatchlistResponse, error) {
-	id, err := currentUserID(ctx, s.users)
-	if err != nil {
+func (s *MarketService) SetStockCollection(ctx context.Context, req *marketv1.SetStockCollectionRequest) (*marketv1.Stock, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	quotes, err := s.watchlist(ctx, id, nil)
-	if err != nil {
-		return nil, err
+	if req.Enabled == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请指定是否开启采集")
 	}
-	return &marketv1.ListWatchlistResponse{Quotes: quotes}, nil
+	stock, err := s.market.SetStockCollection(ctx, req.GetSymbol(), req.GetEnabled())
+	if errors.Is(err, market.ErrSymbol) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请选择股票库中的股票")
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "无法更新采集设置")
+	}
+	return stockMessage(stock), nil
 }
 
-func (s *MarketService) FollowStock(ctx context.Context, req *marketv1.FollowStockRequest) (*marketv1.FollowStockResponse, error) {
-	id, err := currentUserID(ctx, s.users)
+func (s *MarketService) ListQuotes(ctx context.Context, _ *marketv1.ListQuotesRequest) (*marketv1.ListQuotesResponse, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
+		return nil, err
+	}
+	quotes, err := s.latestQuotes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	quotes, err := s.watchlist(ctx, id, s.market.Follow(ctx, id, req.GetSymbol()))
-	if err != nil {
-		return nil, err
-	}
-	return &marketv1.FollowStockResponse{Quotes: quotes}, nil
-}
-
-func (s *MarketService) UnfollowStock(ctx context.Context, req *marketv1.UnfollowStockRequest) (*marketv1.UnfollowStockResponse, error) {
-	id, err := currentUserID(ctx, s.users)
-	if err != nil {
-		return nil, err
-	}
-	quotes, err := s.watchlist(ctx, id, s.market.Unfollow(ctx, id, req.GetSymbol()))
-	if err != nil {
-		return nil, err
-	}
-	return &marketv1.UnfollowStockResponse{Quotes: quotes}, nil
+	return &marketv1.ListQuotesResponse{Quotes: quotes}, nil
 }
 
 func (s *MarketService) RefreshQuotes(ctx context.Context, _ *marketv1.RefreshQuotesRequest) (*marketv1.RefreshQuotesResponse, error) {
@@ -95,7 +87,10 @@ func (s *MarketService) RefreshQuotes(ctx context.Context, _ *marketv1.RefreshQu
 		return nil, err
 	}
 	failed, err := s.market.Refresh(ctx, id)
-	quotes, err := s.watchlist(ctx, id, err)
+	if err != nil {
+		return nil, stockError(err, "行情刷新失败，请稍后重试")
+	}
+	quotes, err := s.latestQuotes(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -103,11 +98,10 @@ func (s *MarketService) RefreshQuotes(ctx context.Context, _ *marketv1.RefreshQu
 }
 
 func (s *MarketService) GetMinutes(ctx context.Context, req *marketv1.GetMinutesRequest) (*marketv1.GetMinutesResponse, error) {
-	id, err := currentUserID(ctx, s.users)
-	if err != nil {
+	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	rows, err := s.market.GetMinutes(ctx, id, req.GetSymbol(), req.GetDate())
+	rows, err := s.market.GetMinutes(ctx, req.GetSymbol(), req.GetDate())
 	if err != nil {
 		return nil, klineError(err)
 	}
@@ -119,11 +113,10 @@ func (s *MarketService) GetMinutes(ctx context.Context, req *marketv1.GetMinutes
 }
 
 func (s *MarketService) GetKLines(ctx context.Context, req *marketv1.GetKLinesRequest) (*marketv1.GetKLinesResponse, error) {
-	id, err := currentUserID(ctx, s.users)
-	if err != nil {
+	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	lines, err := s.market.GetKLines(ctx, id, req.GetSymbol(), req.GetDate())
+	lines, err := s.market.GetKLines(ctx, req.GetSymbol(), req.GetDate())
 	if err != nil {
 		return nil, klineError(err)
 	}
@@ -140,7 +133,7 @@ func (s *MarketService) GetKLines(ctx context.Context, req *marketv1.GetKLinesRe
 func klineError(err error) error {
 	switch {
 	case errors.Is(err, market.ErrSymbol):
-		return connect.NewError(connect.CodeInvalidArgument, "请选择已关注的股票")
+		return connect.NewError(connect.CodeInvalidArgument, "请选择股票库中的股票")
 	case errors.Is(err, market.ErrRange):
 		return connect.NewError(connect.CodeInvalidArgument, "请按 YYYY-MM-DD 填写交易所当地日期，不能选择未来日期")
 	default:
@@ -177,9 +170,9 @@ func (s *MarketService) PullMinutes(ctx context.Context, req *marketv1.PullMinut
 	case errors.Is(err, market.ErrRange):
 		return nil, connect.NewError(connect.CodeInvalidArgument, "请按分钟选择有效区间，结束时间不能晚于当前时间")
 	case errors.Is(err, market.ErrSymbol):
-		return nil, connect.NewError(connect.CodeInvalidArgument, "请选择已关注的股票")
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请选择已开启采集的股票")
 	case err != nil:
-		return nil, connect.NewError(connect.CodeInternal, "无法加载自选股票")
+		return nil, connect.NewError(connect.CodeInternal, "无法加载股票库")
 	}
 	resp := &marketv1.PullMinutesResponse{}
 	for _, r := range rows {
@@ -206,13 +199,10 @@ func stockError(err error, fallback string) error {
 	}
 }
 
-func (s *MarketService) watchlist(ctx context.Context, id int64, err error) ([]*marketv1.Quote, error) {
+func (s *MarketService) latestQuotes(ctx context.Context) ([]*marketv1.Quote, error) {
+	rows, err := s.market.ListQuotes(ctx)
 	if err != nil {
-		return nil, stockError(err, "自选行情保存失败，请稍后重试")
-	}
-	rows, err := s.market.List(ctx, id)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "无法加载自选行情，请稍后重试")
+		return nil, connect.NewError(connect.CodeInternal, "无法加载行情，请稍后重试")
 	}
 	result := make([]*marketv1.Quote, 0, len(rows))
 	for _, q := range rows {

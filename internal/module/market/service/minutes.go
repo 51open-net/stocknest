@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/51open-net/stocknest/internal/module/market"
@@ -12,29 +11,18 @@ import (
 	"github.com/51open-net/stocknest/pkg/db"
 )
 
-// PullMinutes only accepts stocks on the caller's watchlist.
+// PullMinutes only accepts stocks with collection enabled.
 func (s *Service) PullMinutes(ctx context.Context, userID int64, input string, start, end time.Time) ([]market.MinuteResult, error) {
 	if start.IsZero() || start.After(end) || end.After(time.Now()) || !start.Equal(start.Truncate(time.Minute)) || !end.Equal(end.Truncate(time.Minute)) {
 		return nil, market.ErrRange
 	}
-	symbols, err := s.userWatchSymbols(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list watched symbols: %w", err)
-	}
-	if input != "" {
-		symbol, err := normalize(input)
-		if err != nil || !slices.Contains(symbols, symbol) {
-			return nil, market.ErrSymbol
-		}
-		symbols = []string{symbol}
-	}
-	stocks, err := s.stocksForSymbols(ctx, symbols)
+	stocks, err := s.collectionStocks(ctx, input)
 	if err != nil {
 		return nil, err
 	}
 	run := s.begin(ctx, "pull", "manual", userID, time.Now())
 	defer run.end(ctx)
-	run.Total = len(symbols)
+	run.Total = len(stocks)
 	var results []market.MinuteResult
 	for _, stock := range stocks {
 		began := time.Now()
@@ -46,20 +34,6 @@ func (s *Service) PullMinutes(ctx context.Context, userID int64, input string, s
 		results = append(results, result)
 	}
 	return results, nil
-}
-
-func (s *Service) stocksForSymbols(ctx context.Context, symbols []string) ([]*model.Stock, error) {
-	if len(symbols) == 0 {
-		return nil, nil
-	}
-	stocks, err := s.stocks.Find(ctx, nil, db.WithWhere("symbol IN ?", symbols), db.WithOrder("symbol", nil))
-	if err != nil {
-		return nil, fmt.Errorf("load watched stocks: %w", err)
-	}
-	if len(stocks) != len(symbols) {
-		return nil, fmt.Errorf("missing stock for watched symbol")
-	}
-	return stocks, nil
 }
 
 func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, end time.Time, days int) market.MinuteResult {
@@ -108,17 +82,17 @@ func (s *Service) RunMinuteSync(ctx context.Context, logger *slog.Logger) {
 		case <-ctx.Done():
 			return
 		case planned := <-ticker.C:
-			s.syncWatched(ctx, logger, time.Now(), planned)
+			s.syncEnabledStocks(ctx, logger, time.Now(), planned)
 		}
 	}
 }
 
-func (s *Service) syncWatched(ctx context.Context, logger *slog.Logger, now, planned time.Time) {
+func (s *Service) syncEnabledStocks(ctx context.Context, logger *slog.Logger, now, planned time.Time) {
 	run := s.begin(ctx, "minutes", "timer", 0, planned)
 	defer run.end(ctx)
-	symbols, err := s.watchSymbols(ctx, nil)
+	stocks, err := s.collectionStocks(ctx, "")
 	if err != nil {
-		run.Message = "读取自选股失败"
+		run.Message = "读取股票库失败"
 		logger.Error("list stocks for minute sync", "error", err)
 		return
 	}
@@ -126,12 +100,6 @@ func (s *Service) syncWatched(ctx context.Context, logger *slog.Logger, now, pla
 	if err != nil {
 		run.Message = "读取交易时段失败"
 		logger.Error("load trading hours for minute sync", "error", err)
-		return
-	}
-	stocks, err := s.stocksForSymbols(ctx, symbols)
-	if err != nil {
-		run.Message = "读取股票失败"
-		logger.Error("load watched stocks", "error", err)
 		return
 	}
 	for _, stock := range stocks {

@@ -82,10 +82,12 @@ func TestStockCatalogHTTP(t *testing.T) {
 	session := user.Session{}
 	session.User.ID = 7
 	stock := &model.Stock{Symbol: "US.AAPL", Name: "Apple", Currency: "USD"}
-	for _, method := range []string{"AddStock", "ListStocks"} {
+	for _, method := range []string{"AddStock", "ListStocks", "SetStockCollection"} {
 		body := "{}"
 		if method == "AddStock" {
 			body = `{"symbol":"AAPL"}`
+		} else if method == "SetStockCollection" {
+			body = `{"symbol":"US.AAPL","enabled":false}`
 		}
 		request := func(auth bool) *httptest.ResponseRecorder {
 			r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/"+method, strings.NewReader(body))
@@ -103,6 +105,8 @@ func TestStockCatalogHTTP(t *testing.T) {
 		users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
 		if method == "AddStock" {
 			markets.EXPECT().AddStock(gomock.Any(), "AAPL").Return(stock, nil)
+		} else if method == "SetStockCollection" {
+			markets.EXPECT().SetStockCollection(gomock.Any(), stock.Symbol, false).Return(stock, nil)
 		} else {
 			markets.EXPECT().ListStocks(gomock.Any()).Return([]*model.Stock{stock}, nil)
 		}
@@ -112,7 +116,7 @@ func TestStockCatalogHTTP(t *testing.T) {
 	}
 }
 
-func TestWatchlistResponses(t *testing.T) {
+func TestQuoteResponses(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	users, markets := user.NewMockService(ctrl), market.NewMockService(ctrl)
 	i := do.New()
@@ -127,21 +131,14 @@ func TestWatchlistResponses(t *testing.T) {
 	session := user.Session{}
 	session.User.ID = 7
 	const symbol = "US.AAPL"
-	for _, method := range []string{"ListWatchlist", "FollowStock", "UnfollowStock", "RefreshQuotes"} {
+	for _, method := range []string{"ListQuotes", "RefreshQuotes"} {
 		t.Run(method, func(t *testing.T) {
 			users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
 			body := "{}"
-			switch method {
-			case "FollowStock":
-				body = `{"symbol":"US.AAPL"}`
-				markets.EXPECT().Follow(gomock.Any(), int64(7), symbol).Return(nil)
-			case "UnfollowStock":
-				body = `{"symbol":"US.MSFT"}`
-				markets.EXPECT().Unfollow(gomock.Any(), int64(7), "US.MSFT").Return(nil)
-			case "RefreshQuotes":
+			if method == "RefreshQuotes" {
 				markets.EXPECT().Refresh(gomock.Any(), int64(7)).Return([]string{symbol}, nil)
 			}
-			markets.EXPECT().List(gomock.Any(), int64(7)).Return([]model.Quote{{Symbol: symbol, Currency: "USD"}}, nil)
+			markets.EXPECT().ListQuotes(gomock.Any()).Return([]model.Quote{{Symbol: symbol, Currency: "USD"}}, nil)
 			r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/"+method, strings.NewReader(body))
 			r.Header.Set("Content-Type", "application/json")
 			r.AddCookie(&http.Cookie{Name: "stocknest_session", Value: "session"})
@@ -191,12 +188,12 @@ func TestGetMinutesHTTP(t *testing.T) {
 	session := user.Session{}
 	session.User.ID = 7
 	users.EXPECT().Current(gomock.Any(), "session").Return(session, nil).Times(2)
-	markets.EXPECT().GetMinutes(gomock.Any(), int64(7), "US.AAPL", "2025-07-07").Return(nil, market.ErrSymbol)
+	markets.EXPECT().GetMinutes(gomock.Any(), "US.AAPL", "2025-07-07").Return(nil, market.ErrSymbol)
 	if w := request("session"); w.Code != http.StatusBadRequest {
-		t.Fatalf("unwatched symbol: %d %s", w.Code, w.Body)
+		t.Fatalf("unknown symbol: %d %s", w.Code, w.Body)
 	}
 	rows := []model.MinuteKLine{{ID: 1, OpenTime: time.Date(2025, 7, 7, 13, 30, 0, 0, time.UTC), Close: "120.01", Volume: 25, Source: "tencent"}}
-	markets.EXPECT().GetMinutes(gomock.Any(), int64(7), "US.AAPL", "2025-07-07").Return(rows, nil)
+	markets.EXPECT().GetMinutes(gomock.Any(), "US.AAPL", "2025-07-07").Return(rows, nil)
 	w := request("session")
 	var out struct {
 		Minutes []struct{ OpenTime, Close, Volume, Source string }

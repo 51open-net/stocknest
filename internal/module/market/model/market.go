@@ -19,19 +19,6 @@ func ExchangeZone(currency string) *time.Location {
 	return china
 }
 
-type Watch struct {
-	UserID    int64  `gorm:"primaryKey;autoIncrement:false"`
-	Symbol    string `gorm:"primaryKey;size:16"`
-	CreatedAt time.Time
-}
-
-func (Watch) TableName() string { return "market_watches" }
-
-type WatchFilter struct {
-	UserID db.F[int64]
-	Symbol db.F[string]
-}
-
 // Quote is a shared snapshot unique by symbol and UTC quote time.
 type Quote struct {
 	ID            int64     `gorm:"primaryKey;autoIncrement"`

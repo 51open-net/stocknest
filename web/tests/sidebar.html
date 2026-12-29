@@ -16,6 +16,7 @@
   const tick = () => new Promise(resolve => requestAnimationFrame(resolve))
   const calls = []
   let monitorAdmin = true
+  let menuShownBeforeAccess
   let liveInstances = ['demo']
   const run = { id: '5', status: 'success', task: 'minutes', instance: 'demo', triggerType: 'timer',
     total: 1, succeeded: 1, scheduled: '1800000000000', started: '1800000000000', finished: '1800000000100' }
@@ -39,7 +40,11 @@
   }
   const quotes = [quote('US.AAPL', '苹果', 'USD')]
   const stocks = []
-  const exchanges = [{ code: 'US', name: '美股', timeZone: 'America/New_York', sessions: [{ open: '09:30', close: '16:00' }] }]
+  let failExchanges = false
+  const exchanges = [
+    { code: 'US', name: '美股', timeZone: 'America/New_York', sessions: [{ open: '09:30', close: '16:00' }] },
+    { code: 'HK', name: '港股', timeZone: 'Asia/Hong_Kong', sessions: [{ open: '09:30', close: '12:00' }, { open: '13:00', close: '16:00' }] },
+  ]
   function quote(symbol, name, currency) {
     return { symbol, name, currency, price: '190', changePercent: '1', previousClose: '188',
       open: '189', high: '192', low: '187', volume: '100', quotedAt: '2025-07-07T10:00:00-04:00' }
@@ -48,15 +53,25 @@
     const method = url.split('/').pop()
     calls.push(method)
     let payload = ['CurrentSession', 'Login'].includes(method) ? { user: { username: 'demo' } } : { quotes }
-    if (method === 'ListStockCollectionStatus') payload = { admin: monitorAdmin, stocks: [{ symbol: 'US.AAPL', status: 'normal', latest: run.started }] }
+    if (method === 'ListStockCollectionStatus') {
+      if (menuShownBeforeAccess === undefined) {
+        await nextTick()
+        menuShownBeforeAccess = !!root.querySelector('.main-nav .nav-item')
+      }
+      payload = { admin: monitorAdmin, stocks: [{ symbol: 'US.AAPL', status: 'normal', latest: run.started }] }
+    }
     if (method === 'GetCollectionOverview') payload = { now: run.started, today: 60, attempts: 60, success: 60,
       schedules: [...liveInstances.flatMap(id => schedules(id, 'normal')),
         ...schedules('previous', 'stopped'), ...schedules('offline', 'offline')] }
     if (method === 'GetTaskRun') payload = { run: JSON.parse(options.body).id === previous.id ? previous : run,
       items: [{ symbol: 'US.AAPL', source: 'tencent', status: 'fallback_success' }] }
-    if (method === 'ListTaskRuns') payload = { runs: [run, previous] }
+    if (method === 'ListTaskRuns') {
+      const { page, pageSize, symbol } = JSON.parse(options.body)
+      const history = [run, previous, ...Array.from({ length: 58 }, (_, i) => ({ ...run, id: String(i + 6) }))]
+      payload = symbol ? {} : { runs: history.slice((page - 1) * pageSize, page * pageSize), total: String(history.length) }
+    }
     if (method === 'ListStocks') payload = { stocks }
-    if (method === 'ListExchanges') payload = { exchanges }
+    if (method === 'ListExchanges') payload = failExchanges ? { message: 'Unavailable' } : { exchanges }
     if (method === 'AddExchange') {
       payload = JSON.parse(options.body)
       exchanges.push(payload)
@@ -66,10 +81,16 @@
       payload = exchanges.find(e => e.code === code)
       payload.sessions = sessions
     }
+    if (method === 'SetStockCollection') {
+      const { symbol, enabled } = JSON.parse(options.body)
+      payload = stocks.find(stock => stock.symbol === symbol)
+      payload.collectionEnabled = enabled
+    }
     if (method === 'AddStock') {
       if (options.body === '{"symbol":"00700"}' || options.body === '{"symbol":"HK.00700"}') payload = { symbol: 'HK.00700', name: '腾讯控股', currency: 'HKD' }
       else if (options.body === '{"symbol":"AAPL"}') payload = { symbol: 'US.AAPL', name: '苹果', currency: 'USD' }
       else payload = { message: '请检查股票代码' }
+      if (payload.symbol) payload.collectionEnabled = true
       if (payload.symbol && !stocks.some(s => s.symbol === payload.symbol)) stocks.push(payload)
     }
     return { ok: !payload.message, headers: new Headers({ 'Content-Type': 'application/json' }),
@@ -78,10 +99,11 @@
   const router = createAppRouter(createMemoryHistory())
   await router.push('/')
   createApp(App).use(router).mount(root)
-  for (let i = 0; i < 60 && !root.querySelector('.watchlist[aria-busy="false"]'); i++) await tick()
+  const loginShownBeforeSession = !!root.querySelector('.login-shell')
+  for (let i = 0; i < 60 && !root.querySelector('.quotes[aria-busy="false"]'); i++) await tick()
   if (location.search === '?test') {
     root.hidden = result.hidden = true
-    for (const width of [1280, 390]) {
+    for (const width of [1280, 390, 1920]) {
       const frame = document.createElement('iframe')
       frame.width = width
       frame.height = 400
@@ -92,14 +114,23 @@
     result.hidden = true
   } else {
     try {
+      if (loginShownBeforeSession) throw new Error('Login appeared before session restoration')
+      if (menuShownBeforeAccess) throw new Error('Partial menu appeared before access check')
       const mobile = matchMedia('(max-width: 820px)').matches
       const sidebar = root.querySelector('aside')
+      const refresh = () => root.querySelector('.topbar #monitor-actions button')
       const visible = () => getComputedStyle(sidebar).visibility === 'visible'
       function checkPage(path, label) {
+        const topbar = root.querySelector('.topbar')
         const active = root.querySelector('.main-nav a.active[aria-current="page"]')
         if (router.currentRoute.value.path !== path || active?.getAttribute('href') !== path ||
-            active.textContent.trim() !== label || root.querySelector('h1').textContent !== label) {
+            active.textContent.trim() !== label || topbar.querySelector('h1')?.textContent !== label) {
           throw new Error('Route mismatch for ' + path)
+        }
+        const monitor = path.startsWith('/monitor/')
+        if (topbar.scrollWidth > topbar.clientWidth || /年第\s*\d+\s*周/.test(root.textContent) ||
+            !!refresh() !== monitor || topbar.textContent.includes('每 15 秒更新') !== (monitor && path !== '/monitor/runs')) {
+          throw new Error('Incorrect topbar for ' + path)
         }
       }
       async function choose(label) {
@@ -114,21 +145,53 @@
         await tick()
       }
       if (visible() === mobile) throw new Error('Incorrect initial layout')
-      checkPage('/watchlist', '自选行情')
-      await choose('自选行情')
+      const menu = () => [...root.querySelectorAll('.main-nav > .nav-item')].map(item => item.textContent.trim()).join(',')
+      if (menu() !== '运行概览,执行记录,股票采集状态,行情快照,添加股票,交易市场,刷新行情,拉取分钟线') throw new Error('Admin menu order')
+      checkPage('/quotes', '行情快照')
+      const toolbar = root.querySelector('.quotes > .tools')
+      const table = root.querySelector('.quotes > .data-table')
+      if (!table || toolbar?.querySelectorAll('button').length !== 2 ||
+          toolbar.getBoundingClientRect().bottom >= table.getBoundingClientRect().top ||
+          table.querySelectorAll('th[scope="col"]').length !== 9) throw new Error('Quote toolbar or columns')
+      if (mobile) {
+        const first = table.querySelector('th[scope="row"]')
+        const left = first.getBoundingClientRect().left
+        const toolsLeft = toolbar.getBoundingClientRect().left
+        table.scrollLeft = table.scrollWidth
+        if (!table.scrollLeft || first.getBoundingClientRect().left !== left ||
+            toolbar.getBoundingClientRect().left !== toolsLeft || document.documentElement.scrollWidth > innerWidth) {
+          throw new Error('Quote table horizontal scrolling')
+        }
+        table.scrollLeft = 0
+      }
+      await choose('行情快照')
       if (mobile && visible()) throw new Error('Drawer still open')
       await choose('添加股票')
       checkPage('/stocks', '添加股票')
       router.back()
       await tick()
-      checkPage('/watchlist', '自选行情')
+      checkPage('/quotes', '行情快照')
       router.forward()
       await tick()
       checkPage('/stocks', '添加股票')
-      if (calls.includes('RefreshQuotes') || calls.filter(m => m === 'ListWatchlist').length !== 1) throw new Error('Navigation reloaded quotes')
+      if (calls.includes('RefreshQuotes') || calls.filter(m => m === 'ListQuotes').length !== 1) throw new Error('Navigation reloaded quotes')
+      await choose('行情快照')
+      const [pullButton, refreshButton] = toolbar.querySelectorAll('button')
+      refreshButton.click()
+      await tick()
+      if (calls.at(-1) !== 'RefreshQuotes') throw new Error('Quote toolbar refresh')
+      pullButton.click()
+      await tick()
+      const pullDialog = root.querySelector('dialog[open]')
+      if (!pullDialog || calls.at(-1) !== 'ListStocks') throw new Error('Quote toolbar minute pull')
+      pullDialog.close()
+      await choose('添加股票')
       const input = root.querySelector('.stocks input')
-      if (!input?.getClientRects().length || calls.at(-1) !== 'ListStocks' ||
-          root.querySelector('h1').textContent !== '添加股票' || root.querySelector('.watchlist').getClientRects().length) {
+      if (!mobile && Math.abs(root.querySelector('h1').getBoundingClientRect().left - input.getBoundingClientRect().left) > 1) {
+        throw new Error('Stock heading and input are misaligned')
+      }
+      if (!input?.getClientRects().length || !calls.includes('ListStocks') ||
+          root.querySelector('h1').textContent !== '添加股票' || root.querySelector('.quotes').getClientRects().length) {
         throw new Error('Stock page did not open')
       }
       if (mobile && visible()) throw new Error('Drawer still open after adding')
@@ -148,10 +211,37 @@
       if (!root.textContent.includes('已在股票库中')) throw new Error('Duplicate stock')
       await add('aapl')
       if (root.querySelectorAll('.stocks tbody tr').length !== 2 || !root.textContent.includes('已添加 苹果')) throw new Error('Second stock')
-      await choose('自选行情')
-      if (calls.includes('FollowStock') || root.querySelectorAll('.watchlist tbody tr').length !== 1) throw new Error('Changed watchlist')
+      const links = () => root.querySelectorAll('.stocks tbody .market-link')
+      const hkSwitch = () => root.querySelector('[role="switch"][aria-label^="HK.00700"]')
+      if (hkSwitch().getAttribute('aria-checked') !== 'true') throw new Error('Default collection')
+      hkSwitch().click()
+      await tick()
+      if (calls.at(-1) !== 'SetStockCollection' || hkSwitch().getAttribute('aria-checked') !== 'false') throw new Error('Disable collection')
+      if (links()[0].textContent.trim() !== '美股' || links()[1].textContent.trim() !== '港股' ||
+          document.documentElement.scrollWidth > innerWidth) throw new Error('Stock markets')
+      links()[1].click()
+      await tick()
+      const details = root.querySelector('.stocks dialog')
+      if (!details.open || !['港股', 'HK', 'Asia/Hong_Kong', '09:30 – 12:00', '13:00 – 16:00'].every(s => details.textContent.includes(s)) ||
+          calls.at(-1) !== 'SetStockCollection') throw new Error('Stock market detail')
+      details.querySelector('[aria-label="关闭"]').click()
+      if (details.open) throw new Error('Close market detail')
+      await choose('行情快照')
+      if (root.querySelectorAll('.quotes tbody tr').length !== 1) throw new Error('Changed quotes')
+      failExchanges = true
       await choose('添加股票')
-      if (root.querySelectorAll('.stocks tbody tr').length !== 2) throw new Error('Stock list reload')
+      if (hkSwitch().getAttribute('aria-checked') !== 'false') throw new Error('Collection setting lost')
+      const appleMarket = [...links()].find(link => link.closest('tr').querySelector('th').textContent === 'US.AAPL')
+      if (links().length !== 2 || appleMarket?.textContent.trim() !== 'US') throw new Error('Stock list reload')
+      appleMarket.click()
+      await tick()
+      const retryDialog = root.querySelector('.stocks dialog')
+      if (!retryDialog.open || !retryDialog.querySelector('[role="alert"]')) throw new Error('Exchange error')
+      failExchanges = false
+      retryDialog.querySelector('.secondary-button').click()
+      await tick()
+      if (!retryDialog.textContent.includes('America/New_York') || appleMarket.textContent.trim() !== '美股') throw new Error('Retry market detail')
+      retryDialog.close()
       await choose('交易市场')
       checkPage('/exchanges', '交易市场')
       const markets = root.querySelector('.exchanges')
@@ -161,7 +251,9 @@
         input.value = value
         input.dispatchEvent(new Event('input', { bubbles: true }))
       }
-      markets.querySelector('article button').click()
+      if (markets.querySelectorAll('.data-table tbody tr').length !== 2 ||
+          markets.querySelectorAll('tbody tr:last-child td:nth-child(3) div').length !== 2) throw new Error('Market table sessions')
+      markets.querySelector('tbody button[aria-label="美股设置时段"]').click()
       await tick()
       fill(editor.querySelectorAll('input')[1], '09:00')
       editor.querySelector('form').requestSubmit()
@@ -185,26 +277,22 @@
       fill(times[3], '15:30')
       editor.querySelector('form').requestSubmit()
       await tick()
-      if (editor.open || exchanges[1]?.sessions.length !== 2 || calls.at(-1) !== 'AddExchange') throw new Error('Add market')
-      await choose('自选行情')
+      if (editor.open || exchanges.find(e => e.code === 'JP')?.sessions.length !== 2 || calls.at(-1) !== 'AddExchange') throw new Error('Add market')
+      await choose('行情快照')
       await choose('交易市场')
       if (!root.querySelector('.exchanges').textContent.includes('15:45') || !root.querySelector('.exchanges').textContent.includes('12:30')) throw new Error('Reload hours')
       await choose('刷新行情')
-      checkPage('/watchlist', '自选行情')
+      checkPage('/quotes', '行情快照')
       if (calls.at(-1) !== 'RefreshQuotes') throw new Error('Refresh')
       await choose('拉取分钟线')
       const dialog = root.querySelector('dialog')
-      if (!dialog.open) throw new Error('Missing dialog')
+      if (!dialog.open || dialog.querySelector('option[value="HK.00700"]') || !dialog.querySelector('option[value="US.AAPL"]')) throw new Error('Minute pull scope')
       dialog.close()
-      await choose('采集监控')
-      if (!visible() || sidebar.querySelectorAll('#monitor-menu a').length !== 3) throw new Error('Monitor submenu')
-      await choose('采集监控')
-      if (sidebar.querySelector('#monitor-menu').getClientRects().length) throw new Error('Collapse monitor')
-      await choose('采集监控')
       await choose('运行概览')
       checkPage('/monitor/overview', '运行概览')
       if (mobile && visible()) throw new Error('Monitor drawer still open')
       let monitor = root.querySelector('.monitor')
+      if (!mobile && monitor.querySelector('.metrics').getBoundingClientRect().top > 80) throw new Error('Excess overview spacing')
       const strips = monitor.querySelectorAll('.ticks')
       if (strips.length !== 2 || [...strips].some(s => s.children.length !== 60) || document.documentElement.scrollWidth > innerWidth) throw new Error('Monitor layout')
       const activeRows = () => monitor.querySelectorAll('table')[0].querySelectorAll('tbody tr')
@@ -217,16 +305,64 @@
       if (!detail.open || !detail.textContent.includes('备用源成功') || !detail.textContent.includes('previous')) throw new Error('Task detail')
       detail.close()
       liveInstances.push('second')
-      monitor.querySelector('header button').click()
+      refresh().click()
       await tick()
       if (!monitor.querySelector('.duplicate') || activeRows().length !== 4 || monitor.querySelectorAll('.ticks').length !== 2) throw new Error('Duplicate scheduler')
       liveInstances = []
-      monitor.querySelector('header button').click()
+      refresh().click()
       await tick()
       if (!monitor.textContent.includes('暂无活跃实例') || !monitor.querySelector('.ticks .failed')) throw new Error('Stopped scheduler history')
       await choose('执行记录')
       checkPage('/monitor/runs', '执行记录')
       if (!root.querySelector('.monitor tbody').textContent.includes('previous')) throw new Error('Missing historical instance')
+      const footer = root.querySelector('.monitor footer')
+      const page = root.querySelector('.page-wrap')
+      const bar = root.querySelector('.topbar')
+      const filters = page.querySelector('.monitor form')
+      const bounds = bar.getBoundingClientRect()
+      const heading = bar.querySelector(mobile ? '.mobile-menu' : '.page-heading')
+      const gutter = mobile ? 4.25 : innerWidth <= 1120 ? 6.5 : 10.5 + Math.max(0, bounds.width - 1480) / 8
+      if (Math.abs(heading.getBoundingClientRect().left - bounds.left - gutter) > 1 ||
+          bounds.height < 64 || Math.abs(filters.getBoundingClientRect().left - bounds.left - gutter) > 1 ||
+          filters.getBoundingClientRect().top !== bounds.bottom + 4) {
+        throw new Error('Incorrect dashboard spacing')
+      }
+      page.scrollTop = page.scrollHeight
+      await tick()
+      if (page.scrollTop === 0 || bar.getBoundingClientRect().top !== 0 ||
+          footer.getBoundingClientRect().bottom > innerHeight || root.scrollHeight > innerHeight) {
+        throw new Error('Only the page below the topbar should scroll')
+      }
+      page.scrollTop = 0
+      const size = footer.querySelector('select')
+      const jump = footer.querySelector('input')
+      const next = footer.querySelector('[aria-label="下一页"]')
+      const prev = footer.querySelector('[aria-label="上一页"]')
+      const runCount = () => root.querySelectorAll('.monitor tbody tr').length
+      if (!prev.disabled || runCount() !== 20 || !footer.textContent.includes('共 3 页')) throw new Error('Initial pagination')
+      fill(jump, '4')
+      await nextTick()
+      if (!jump.form.querySelector('button').disabled) throw new Error('Out of range jump')
+      fill(jump, '3')
+      await nextTick()
+      jump.form.requestSubmit()
+      await tick()
+      if (!next.disabled || runCount() !== 20 || !footer.textContent.includes('第 3 页')) throw new Error('Full last page')
+      for (const value of ['10', '50']) {
+        size.value = value
+        size.dispatchEvent(new Event('change'))
+        await tick()
+        if (!prev.disabled || runCount() !== Number(value)) throw new Error('Page size ' + value)
+        next.click()
+        await tick()
+        if (prev.disabled || runCount() !== 10) throw new Error('Second page ' + value)
+      }
+      if (document.documentElement.scrollWidth > innerWidth) throw new Error('Pagination overflow')
+      const query = root.querySelector('.monitor form')
+      fill(query.querySelector('input'), 'US.NONE')
+      query.requestSubmit()
+      await tick()
+      if (runCount() || !prev.disabled || !next.disabled || !jump.disabled || !footer.textContent.includes('共 0 页')) throw new Error('Empty pagination')
       await choose('股票采集状态')
       checkPage('/monitor/stocks', '股票采集状态')
       monitor = root.querySelector('.monitor')
@@ -243,7 +379,7 @@
       checkPage('/monitor/stocks', '股票采集状态')
       await choose('退出登录')
       if (!root.querySelector('.login-shell') || calls.at(-1) !== 'Logout') throw new Error('Logout')
-      if (router.currentRoute.value.path !== '/watchlist') throw new Error('Logout route')
+      if (router.currentRoute.value.path !== '/quotes') throw new Error('Logout route')
       await router.push('/monitor')
       if (root.querySelector('.monitor') || calls.at(-1) !== 'Logout') throw new Error('Unauthenticated navigation')
       fill(root.querySelector('#username'), 'demo')
@@ -259,9 +395,10 @@
       await router.push('/monitor/runs')
       await tick()
       checkPage('/monitor/stocks', '股票采集状态')
-      if (root.querySelectorAll('#monitor-menu a').length !== 1 || calls.filter(m => m === 'ListTaskRuns').length !== count) throw new Error('Monitor access')
+      if (menu() !== '股票采集状态,行情快照,添加股票,交易市场,刷新行情,拉取分钟线') throw new Error('User menu order')
+      if (calls.filter(m => m === 'ListTaskRuns').length !== count) throw new Error('Monitor access')
       await router.push('/unknown')
-      checkPage('/watchlist', '自选行情')
+      checkPage('/quotes', '行情快照')
       result.value = 'PASS ' + (mobile ? 'mobile' : 'desktop')
       result.style = 'position:fixed;top:0;left:0'
     } catch (error) {

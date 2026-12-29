@@ -3,11 +3,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ChevronLeft, ChevronRight, Download, History, RefreshCw, Search, X } from '@lucide/vue'
 import { getCollectionOverview, getTaskRun, listStockCollectionStatus, listTaskRuns } from '../api/monitor'
+import DataTable from '../components/DataTable.vue'
 import { labels, tasks } from '../constants/monitor'
 import type { Stock, Run, Overview, Detail } from '../types/monitor'
 import { activeSchedules, duration, stamp, taskTimelines } from '../utils/monitor'
 
-defineProps<{ watched: string[]; admin: boolean }>()
+defineProps<{ admin: boolean }>()
 const emit = defineEmits<{ pull: [symbol: string]; access: [admin: boolean] }>()
 const route = useRoute()
 const router = useRouter()
@@ -27,6 +28,12 @@ const symbol = ref(typeof route.query.symbol === 'string' ? route.query.symbol :
 const start = ref('')
 const end = ref('')
 const page = ref(1)
+const pageSize = ref(20)
+const total = ref(0)
+const totalPages = computed(() => Math.ceil(total.value / pageSize.value))
+const jumpPage = ref<number | ''>('')
+const canJump = computed(() => typeof jumpPage.value === 'number' && Number.isInteger(jumpPage.value)
+  && jumpPage.value >= 1 && jumpPage.value <= totalPages.value && jumpPage.value !== page.value)
 const failures = ['failed','stale','delayed']
 const abnormal = computed(() => stocks.value.filter(s => failures.includes(s.status)))
 const visible = computed(() => stocks.value.filter(s =>
@@ -43,7 +50,7 @@ const scheduler = computed(() => {
 const markets = computed(() => {
   const groups = new Map<string, Stock[]>()
   for (const stock of stocks.value) {
-    if (stock.status === 'unwatched') continue
+    if (stock.status === 'disabled') continue
     const code = stock.symbol.split('.')[0]
     if (!groups.has(code)) groups.set(code, [])
     groups.get(code)!.push(stock)
@@ -57,19 +64,32 @@ const markets = computed(() => {
 })
 let timer: number
 let generation = 0
-async function load() {
+function jump() {
+  if (canJump.value && !busy.value) load(Number(jumpPage.value))
+}
+async function load(target = page.value, size = pageSize.value) {
   const current = ++generation
   busy.value = true
   error.value = ''
   try {
     if (section === '/monitor/runs') {
-      runs.value = []
       const result = await listTaskRuns({
-        task: task.value, status: status.value, symbol: symbol.value.toUpperCase(), page: page.value,
+        task: task.value, status: status.value, symbol: symbol.value.toUpperCase(), page: target, pageSize: size,
         start: start.value ? Date.parse(start.value + 'T00:00:00+08:00') : 0,
         end: end.value ? Date.parse(end.value + 'T00:00:00+08:00') + 86400000 : 0,
       })
-      if (current === generation) runs.value = result.runs ?? []
+      if (current !== generation) return
+      const count = Number(result.total ?? 0)
+      const last = Math.ceil(count / size)
+      if (last > 0 && target > last) {
+        await load(last, size)
+        return
+      }
+      runs.value = result.runs ?? []
+      total.value = count
+      page.value = count ? target : 1
+      pageSize.value = size
+      jumpPage.value = ''
     } else {
       const data = await listStockCollectionStatus()
       if (current !== generation) return
@@ -113,13 +133,12 @@ onUnmounted(() => { generation++; clearInterval(timer) })
 
 <template>
   <section class="monitor" :aria-busy="busy">
-    <header>
-      <strong v-if="!admin">我的自选股</strong>
+    <Teleport to="#monitor-actions">
       <div class="actions">
         <small v-if="section !== '/monitor/runs'">每 15 秒更新</small>
         <button class="secondary-button" :disabled="busy" @click="load()"><RefreshCw :size="14" />刷新</button>
       </div>
-    </header>
+    </Teleport>
     <p v-if="error" role="alert" class="negative-text">{{ error }}</p>
     <p v-if="busy && !overview && !stocks.length && !runs.length">正在加载采集状态…</p>
     <template v-if="section === '/monitor/overview' && overview">
@@ -131,15 +150,14 @@ onUnmounted(() => { generation++; clearInterval(timer) })
         <button @click="router.push({ path: '/monitor/stocks', query: { filter: 'issues' } })">异常股票<strong :class="{ failed: abnormal.length }">{{ abnormal.length }}</strong><small>连续失败或延迟 ›</small></button>
       </div>
       <h2>定时任务 <small>每分钟检查</small></h2>
-      <div v-if="active.length" class="scroll"><table>
-        <thead><tr><th>任务 / 实例</th><th>调度</th><th>心跳</th><th>上次检查</th><th>结果</th><th>最近成功</th><th>下次检查</th></tr></thead>
-        <tbody><tr v-for="line in active" :key="line.instance + line.task">
-          <td>{{ tasks[line.task] }}<small>{{ line.instance }}</small></td><td :class="line.status">{{ labels[line.status] }}</td>
+      <DataTable v-if="active.length" :columns="['任务 / 实例', '调度', '心跳', '上次检查', '结果', '最近成功', '下次检查']">
+        <tr v-for="line in active" :key="line.instance + line.task">
+          <th scope="row">{{ tasks[line.task] }}<small>{{ line.instance }}</small></th><td :class="line.status">{{ labels[line.status] }}</td>
           <td>{{ stamp(line.heartbeat, true) }}</td><td>{{ stamp(line.last?.started, true) }}</td>
           <td><button v-if="line.last" :class="line.last.status" @click="open(line.last)">{{ labels[line.last.status] }}</button><span v-else>–</span></td>
           <td>{{ stamp(line.lastSuccess) }}</td><td>{{ stamp(line.next, true) }}</td>
-        </tr></tbody>
-      </table></div>
+        </tr>
+      </DataTable>
       <p v-else-if="schedules.length">暂无活跃实例</p>
       <p v-else>尚未收到调度心跳，请检查服务和数据库迁移。</p>
       <template v-if="timelines.length">
@@ -154,51 +172,65 @@ onUnmounted(() => { generation++; clearInterval(timer) })
         </div>
       </template>
       <h2>市场采集情况</h2>
-      <div class="scroll"><table>
-        <thead><tr><th>市场</th><th>交易状态</th><th>关注股票</th><th>待更新</th><th>异常</th><th>最新分钟</th></tr></thead>
-        <tbody><tr v-for="m in markets" :key="m.code">
-          <td>{{ m.code }}</td><td>{{ m.closed ? '休市' : '交易时段' }}</td><td>{{ m.count }}</td><td>{{ m.pending }}</td><td :class="{ failed: m.problems }">{{ m.problems }}</td><td>{{ m.latest === '0' ? '–' : stamp(m.latest) }}</td>
-        </tr></tbody>
-      </table></div>
-      <p v-if="!markets.length">暂无参与采集的自选股</p>
+      <DataTable :columns="['市场', '交易状态', '采集股票', '待更新', '异常', '最新分钟']">
+        <tr v-for="m in markets" :key="m.code">
+          <th scope="row">{{ m.code }}</th><td>{{ m.closed ? '休市' : '交易时段' }}</td><td>{{ m.count }}</td><td>{{ m.pending }}</td><td :class="{ failed: m.problems }">{{ m.problems }}</td><td>{{ m.latest === '0' ? '–' : stamp(m.latest) }}</td>
+        </tr>
+      </DataTable>
+      <p v-if="!markets.length">暂无开启采集的股票</p>
     </template>
     <template v-if="section === '/monitor/runs'">
-      <form @submit.prevent="page = 1; load()">
+      <form @submit.prevent="load(1)">
         <select v-model="task" aria-label="任务类型"><option value="">全部任务</option><option v-for="(name,key) in tasks" :key="key" :value="key">{{ name }}</option></select>
         <select v-model="status" aria-label="执行状态"><option value="">全部状态</option><option v-for="s in ['running','success','partial','failed','no_data','skipped','interrupted','cancelled']" :key="s" :value="s">{{ labels[s] }}</option></select>
         <input v-model.trim="symbol" placeholder="股票代码" aria-label="股票代码" maxlength="16" />
         <input v-model="start" type="date" aria-label="开始日期" />至<input v-model="end" type="date" aria-label="结束日期" />
         <button class="secondary-button"><Search :size="14"/>查询</button>
       </form>
-      <div class="scroll"><table>
-        <thead><tr><th>执行时间</th><th>任务 / 实例</th><th>触发方式</th><th>状态</th><th>应处理</th><th>成功</th><th>失败</th><th>无数据</th><th>耗时</th><th>操作</th></tr></thead>
-        <tbody><tr v-for="r in runs" :key="r.id">
-          <td>{{ stamp(r.started) }}</td><td>{{ tasks[r.task] }}<small>{{ r.instance }}</small></td><td>{{ labels[r.triggerType] }}</td><td :class="r.status">{{ labels[r.status] }}</td>
+      <DataTable :columns="['执行时间', '任务 / 实例', '触发方式', '状态', '应处理', '成功', '失败', '无数据', '耗时', '操作']">
+        <tr v-for="r in runs" :key="r.id">
+          <th scope="row">{{ stamp(r.started) }}</th><td>{{ tasks[r.task] }}<small>{{ r.instance }}</small></td><td>{{ labels[r.triggerType] }}</td><td :class="r.status">{{ labels[r.status] }}</td>
           <td>{{ r.total ?? 0 }}</td><td>{{ r.succeeded ?? 0 }}</td><td>{{ r.failed ?? 0 }}</td><td>{{ r.empty ?? 0 }}</td><td>{{ duration(r) }}</td><td><button @click="open(r)">详情</button></td>
-        </tr></tbody>
-      </table></div>
+        </tr>
+      </DataTable>
       <p v-if="!busy && !runs.length">未找到执行记录</p>
-      <footer><button class="icon-button" :disabled="busy || page <= 1" aria-label="上一页" @click="page--; load()"><ChevronLeft :size="16"/></button>
-        第 {{ page }} 页<button class="icon-button" :disabled="busy || runs.length < 25" aria-label="下一页" @click="page++; load()"><ChevronRight :size="16"/></button></footer>
+      <footer>
+        <div class="page-summary">
+          <span>共 {{ total }} 条</span>
+          <select :value="pageSize" aria-label="每页条数" :disabled="busy" @change="load(1, Number(($event.target as HTMLSelectElement).value))">
+            <option v-for="size in [10, 20, 50]" :key="size" :value="size">{{ size }} 条 / 页</option>
+          </select>
+        </div>
+        <nav aria-label="执行记录分页">
+          <button class="icon-button" :disabled="busy || page <= 1" aria-label="上一页" @click="load(page - 1)"><ChevronLeft :size="16"/></button>
+          <span aria-live="polite"><template v-if="totalPages">第 <strong>{{ page }}</strong> 页 / </template>共 {{ totalPages }} 页</span>
+          <button class="icon-button" :disabled="busy || page >= totalPages" aria-label="下一页" @click="load(page + 1)"><ChevronRight :size="16"/></button>
+        </nav>
+        <form @submit.prevent="jump">
+          <label>到 <input v-model="jumpPage" type="number" inputmode="numeric" min="1" :max="totalPages" required
+            aria-label="跳转页码" :disabled="busy || totalPages <= 1" /> 页</label>
+          <button class="secondary-button" :disabled="busy || !canJump">跳转</button>
+        </form>
+      </footer>
     </template>
     <template v-if="section === '/monitor/stocks'">
       <form @submit.prevent>
+        <strong v-if="!admin">股票库</strong>
         <input v-model.trim="keyword" placeholder="股票代码或名称" aria-label="股票代码或名称" />
         <select v-model="filter" aria-label="采集状态">
           <option value="">全部状态</option><option value="issues">仅看异常</option>
-          <option v-for="s in ['normal','pending','failed','delayed','stale','closed','unwatched']" :key="s" :value="s">{{ labels[s] }}</option>
+          <option v-for="s in ['normal','pending','failed','delayed','stale','closed','disabled']" :key="s" :value="s">{{ labels[s] }}</option>
         </select>
         <small>共 {{ visible.length }} 只 · 最近 14 天定时采集</small>
       </form>
-      <div class="scroll"><table>
-        <thead><tr><th>股票</th><th>采集状态</th><th>最近尝试</th><th>最近成功</th><th>最新分钟</th><th>连续失败</th><th>操作</th></tr></thead>
-        <tbody><tr v-for="s in visible" :key="s.symbol">
-          <td>{{ s.symbol }}<small>{{ s.name }}</small></td><td :class="s.status">{{ labels[s.status] }}</td>
+      <DataTable :columns="['股票', '采集状态', '最近尝试', '最近成功', '最新分钟', '连续失败', '操作']">
+        <tr v-for="s in visible" :key="s.symbol">
+          <th scope="row">{{ s.symbol }}<small>{{ s.name }}</small></th><td :class="s.status">{{ labels[s.status] }}</td>
           <td>{{ stamp(s.attempt) }}</td><td>{{ stamp(s.success) }}</td><td>{{ stamp(s.latest) }}</td><td>{{ s.failures ?? 0 }}</td>
           <td><button v-if="admin" @click="router.push({ path: '/monitor/runs', query: { symbol: s.symbol } })"><History :size="14"/>历史</button>
-            <button v-if="watched.includes(s.symbol)" @click="$emit('pull',s.symbol)"><Download :size="14"/>补拉</button></td>
-        </tr></tbody>
-      </table></div>
+            <button v-if="s.status !== 'disabled'" @click="$emit('pull',s.symbol)"><Download :size="14"/>补拉</button></td>
+        </tr>
+      </DataTable>
       <p v-if="!visible.length">暂无符合条件的股票</p>
     </template>
     <dialog ref="drawer" aria-label="批次详情" @close="detail = undefined">
@@ -207,15 +239,14 @@ onUnmounted(() => { generation++; clearInterval(timer) })
         <p>批次 #{{ detail.run.id }} · 实例 {{ detail.run.instance }} · {{ labels[detail.run.triggerType] }} {{ detail.run.userId ? '用户 #' + detail.run.userId : '' }}</p>
         <p>计划 {{ stamp(detail.run.scheduled) }}　开始 {{ stamp(detail.run.started) }}　结束 {{ stamp(detail.run.finished) }}</p>
         <p v-if="detail.run.message" class="negative-text">{{ detail.run.message }}</p>
-        <div v-if="detail.items?.length" class="scroll"><table>
-          <thead><tr><th>股票</th><th>来源</th><th>结果</th><th>写入</th><th>数据时间</th><th>耗时</th><th>原因</th></tr></thead>
-          <tbody><tr v-for="i in detail.items" :key="i.symbol">
-            <td>{{ i.symbol }}<small>{{ stamp(i.attempt, true) }}</small></td><td>{{ labels[i.source] ?? '–' }}</td>
+        <DataTable v-if="detail.items?.length" :columns="['股票', '来源', '结果', '写入', '数据时间', '耗时', '原因']">
+          <tr v-for="i in detail.items" :key="i.symbol">
+            <th scope="row">{{ i.symbol }}<small>{{ stamp(i.attempt, true) }}</small></th><td>{{ labels[i.source] ?? '–' }}</td>
             <td :class="i.status">{{ labels[i.status] }}</td><td>{{ detail.run.task === 'settlement' ? '–' : i.rows ?? 0 }}</td>
             <td>{{ stamp(i.last) }}<small v-if="i.first && i.first !== i.last">起 {{ stamp(i.first) }}</small></td>
             <td>{{ i.duration ?? 0 }} ms</td><td>{{ i.message }}<small v-if="i.fallback">东方财富 · {{ i.fallback }}</small></td>
-          </tr></tbody>
-        </table></div>
+          </tr>
+        </DataTable>
         <p v-else>{{ detail.run.status === 'running' ? '任务进行中，结束后生成明细' : '暂无明细，股票明细保留 14 天' }}</p>
       </template>
     </dialog>
@@ -226,7 +257,11 @@ onUnmounted(() => { generation++; clearInterval(timer) })
 .monitor { font-size: 13px; font-variant-numeric: tabular-nums; }
 header, .actions, form, footer, .legend, .strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 header { justify-content: space-between; margin-bottom: 18px; }
-.actions { margin-left: auto; }
+.actions { flex-wrap: nowrap; white-space: nowrap; }
+.monitor > form:first-of-type { margin-top: 0; }
+@media (max-width: 380px) {
+  .actions small { display: none; }
+}
 td button, .metrics button { border: none; background: none; color: var(--positive); padding: 0; }
 button:disabled { opacity: .4; cursor: default; }
 td button { display: inline-flex; align-items: center; gap: 4px; margin-right: 9px; }
@@ -235,16 +270,22 @@ td button:hover { text-decoration: underline; }
 .metrics > * { padding: 16px; color: #536962; text-align: left; }
 .metrics button:hover { background: #e6ede7; }
 .metrics strong { display: block; font-size: 21px; margin: 6px 0; color: var(--ink); }
-small, p, th, footer, .legend { color: #62746f; font-size: 12px; font-weight: 400; }
-td small { display: block; margin-top: 4px; }
+.actions small, .metrics small, h2 small, form small, p, footer, .legend { color: #62746f; font-size: 12px; font-weight: 400; }
 h2 { font-size: 15px; margin: 24px 0 12px; }
 h2 small { margin-left: 8px; }
 form, p { margin: 16px 0; }
 select, input { height: 34px; min-width: 0; max-width: 100%; color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 0 8px; border-radius: 5px; }
-.scroll { overflow-x: auto; }
-table { width: 100%; text-align: left; background: var(--panel); border-collapse: collapse; white-space: nowrap; }
-th, td { border-bottom: 1px solid var(--line); padding: 12px 14px; }
-footer { justify-content: flex-end; margin-top: 10px; }
+footer { justify-content: flex-end; margin-top: 16px; gap: 12px 20px; }
+footer nav, footer label, .page-summary { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.page-summary { margin-right: auto; gap: 12px; }
+footer strong { color: var(--ink); }
+footer .icon-button { background: var(--panel); border-color: var(--line); }
+footer form { margin: 0; gap: 8px; }
+footer input { width: 7em; text-align: center; }
+@media (max-width: 600px) {
+  footer { justify-content: space-between; gap: 10px; }
+  .page-summary { width: 100%; justify-content: space-between; }
+}
 .legend i, .ticks button { border: 1px solid transparent; background: var(--tone,#a7b4b0); border-radius: 2px; }
 .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; }
 .strip { margin-top: 12px; }

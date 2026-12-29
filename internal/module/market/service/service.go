@@ -29,7 +29,6 @@ type Service struct {
 	delay, stale int
 	exchanges    market.ExchangeDAO
 	stocks       market.StockDAO
-	watches      market.WatchDAO
 	quotes       market.QuoteDAO
 	minutes      market.MinuteKLineDAO
 	client       *http.Client
@@ -48,7 +47,6 @@ func New(i do.Injector) (market.Service, error) {
 		instance: rand.Text()[:12], delay: cfg.Market.DelayMinutes, stale: cfg.Market.StaleMinutes,
 		exchanges: dao.NewExchangeDao(conn),
 		stocks:    dao.NewStockDao(conn),
-		watches:   dao.NewWatchDao(conn),
 		quotes:    dao.NewQuoteDao(conn),
 		minutes:   dao.NewMinuteKLineDao(conn, KLineAggregator{}),
 		client:    &http.Client{Timeout: 8 * time.Second},
@@ -88,24 +86,31 @@ func (s *Service) AddStock(ctx context.Context, input string) (*model.Stock, err
 	return stock, nil
 }
 
-func (s *Service) List(ctx context.Context, userID int64) ([]model.Quote, error) {
-	return s.quotes.Latest(ctx, userID)
-}
-
-func (s *Service) Follow(ctx context.Context, userID int64, input string) error {
+func (s *Service) SetStockCollection(ctx context.Context, input string, enabled bool) (*model.Stock, error) {
 	symbol, err := normalize(input)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	q, err := s.fetchQuote(ctx, symbol)
+	filter := &model.StockFilter{Symbol: db.Eq(symbol)}
+	if _, err := s.stocks.Update(ctx, filter, map[string]any{"collection_enabled": enabled}); err != nil {
+		return nil, fmt.Errorf("update stock collection: %w", err)
+	}
+	return s.findStock(ctx, symbol)
+}
+
+func (s *Service) findStock(ctx context.Context, symbol string) (*model.Stock, error) {
+	stock, err := s.stocks.FindOne(ctx, &model.StockFilter{Symbol: db.Eq(symbol)})
+	if db.IsRecordNotFound(err) {
+		return nil, market.ErrSymbol
+	}
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("find stock: %w", err)
 	}
-	stock, err := s.stockForQuote(ctx, q)
-	if err != nil {
-		return err
-	}
-	return s.watches.Follow(ctx, userID, stock, q)
+	return stock, nil
+}
+
+func (s *Service) ListQuotes(ctx context.Context) ([]model.Quote, error) {
+	return s.quotes.Latest(ctx)
 }
 
 func (s *Service) stockForQuote(ctx context.Context, q model.Quote) (*model.Stock, error) {
@@ -113,7 +118,7 @@ func (s *Service) stockForQuote(ctx context.Context, q model.Quote) (*model.Stoc
 	if err != nil {
 		return nil, fmt.Errorf("find exchange for %s: %w", q.Symbol, err)
 	}
-	return &model.Stock{ExchangeID: e.ID, Symbol: q.Symbol, Name: q.Name, Currency: q.Currency}, nil
+	return &model.Stock{CollectionEnabled: true, ExchangeID: e.ID, Symbol: q.Symbol, Name: q.Name, Currency: q.Currency}, nil
 }
 
 func (s *Service) fetchQuote(ctx context.Context, symbol string) (model.Quote, error) {
@@ -128,36 +133,34 @@ func (s *Service) fetchQuote(ctx context.Context, symbol string) (model.Quote, e
 	return q, nil
 }
 
-func (s *Service) Unfollow(ctx context.Context, userID int64, input string) error {
-	symbol, err := normalize(input)
+func (s *Service) collectionStocks(ctx context.Context, input string) ([]*model.Stock, error) {
+	filter := &model.StockFilter{CollectionEnabled: db.Eq(true)}
+	if input != "" {
+		symbol, err := normalize(input)
+		if err != nil {
+			return nil, err
+		}
+		filter.Symbol = db.Eq(symbol)
+	}
+	stocks, err := s.stocks.Find(ctx, filter, db.WithOrder("symbol", nil))
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("list enabled stocks: %w", err)
 	}
-	_, err = s.watches.Delete(ctx, &model.WatchFilter{UserID: db.Eq(userID), Symbol: db.Eq(symbol)})
-	return err
-}
-
-func (s *Service) userWatchSymbols(ctx context.Context, userID int64) ([]string, error) {
-	return s.watchSymbols(ctx, &model.WatchFilter{UserID: db.Eq(userID)})
-}
-
-func (s *Service) watchSymbols(ctx context.Context, filter *model.WatchFilter) ([]string, error) {
-	rows, err := s.watches.Find(ctx, filter, db.WithField("DISTINCT symbol"), db.WithOrder("symbol", nil))
-	if err != nil {
-		return nil, err
+	if input != "" && len(stocks) == 0 {
+		return nil, market.ErrSymbol
 	}
-	symbols := make([]string, len(rows))
-	for i, row := range rows {
-		symbols[i] = row.Symbol
-	}
-	return symbols, nil
+	return stocks, nil
 }
 
 // Refresh keeps the last known price for missing or invalid quotes.
 func (s *Service) Refresh(ctx context.Context, userID int64) ([]string, error) {
-	symbols, err := s.userWatchSymbols(ctx, userID)
+	stocks, err := s.collectionStocks(ctx, "")
 	if err != nil {
-		return nil, fmt.Errorf("list watched symbols: %w", err)
+		return nil, err
+	}
+	symbols := make([]string, len(stocks))
+	for i, stock := range stocks {
+		symbols[i] = stock.Symbol
 	}
 	run := s.begin(ctx, "quotes", "manual", userID, time.Now())
 	defer run.end(ctx)

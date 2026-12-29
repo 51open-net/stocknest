@@ -7,21 +7,26 @@
 <script type="module">
   import { createApp, nextTick } from 'vue'
   import MinutePull from '../src/components/MinutePull.vue'
+  import '../src/styles/index.css'
 
-  const quotes = [{ symbol: 'HK.00700', name: '腾讯控股' }, { symbol: 'US.AAPL', name: '苹果' }]
+  const stocks = [{ symbol: 'HK.00700', name: '腾讯控股' }, { symbol: 'US.AAPL', name: '苹果' }]
   const requests = []
-  window.fetch = async (_, options) => {
+  window.fetch = async (url, options) => {
+    if (url.endsWith('/ListStocks')) return { ok: true, json: async () => ({
+      stocks: [...stocks.map(s => ({ ...s, collectionEnabled: true })), { symbol: 'US.MSFT' }]
+    }) }
     const { symbol } = JSON.parse(options.body)
     requests.push(symbol)
-    return { ok: true, json: async () => ({ results: quotes.filter(q => !symbol || q.symbol === symbol) }) }
+    return { ok: true, json: async () => ({ results: stocks.filter(q => !symbol || q.symbol === symbol) }) }
   }
   const root = document.querySelector('#app')
   const output = document.querySelector('output')
-  createApp(MinutePull, { quotes, disabled: false }).mount(root)
+  createApp(MinutePull, { disabled: false }).mount(root)
   root.querySelector('button').click()
-  await nextTick()
+  await new Promise(resolve => setTimeout(resolve, 0))
   const select = root.querySelector('select')
   try {
+    if (select.options.length !== 3) throw new Error('Disabled stock in minute selector')
     for (const expected of ['US.AAPL', 'HK.00700', '']) {
       select.value = expected
       select.dispatchEvent(new Event('input', { bubbles: true }))
@@ -37,6 +42,7 @@
       if (requests.at(-1) !== expected || root.querySelector('fieldset').disabled) {
         throw new Error('Incorrect submission for ' + expected + ' ' + JSON.stringify(requests))
       }
+      if (root.querySelectorAll('.data-table tbody tr').length !== (expected ? 1 : 2)) throw new Error('Minute result rows')
     }
     output.value = 'PASS ' + JSON.stringify(requests)
   } catch (error) {

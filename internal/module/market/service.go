@@ -18,7 +18,7 @@ var (
 	ErrRange          = errors.New("invalid minute range")
 )
 
-// MinuteResult reports the outcome of a pull for one watched symbol.
+// MinuteResult reports the outcome of a pull for one enabled stock.
 type MinuteResult struct {
 	FallbackReason, ErrorStage string
 	Symbol                     string
@@ -47,32 +47,31 @@ type KLines struct {
 
 //go:generate mockgen -source $GOFILE -destination ./service_mock.go -package $GOPACKAGE
 
-// Service manages user watchlists and synchronizes shared market data.
+// Service manages the stock catalog and synchronizes shared market data.
 type Service interface {
 	RunMonitor(context.Context, *slog.Logger, bool)
 	CollectionOverview(context.Context) (Overview, error)
-	ListTaskRuns(context.Context, RunQuery) ([]*model.TaskRun, error)
+	ListTaskRuns(context.Context, RunQuery) ([]*model.TaskRun, int64, error)
 	GetTaskRun(context.Context, int64) (*model.TaskRun, []*model.TaskItem, error)
-	StockStatus(context.Context, int64, bool) ([]StockStatus, error)
+	StockStatus(context.Context) ([]StockStatus, error)
 	ListExchanges(ctx context.Context) ([]*model.Exchange, error)
 	AddExchange(ctx context.Context, exchange model.Exchange) (*model.Exchange, error)
 	SetTradingHours(ctx context.Context, code string, sessions []model.TradingSession) (*model.Exchange, error)
 	AddStock(ctx context.Context, input string) (*model.Stock, error)
 	ListStocks(ctx context.Context) ([]*model.Stock, error)
-	List(ctx context.Context, userID int64) ([]model.Quote, error)
-	Follow(ctx context.Context, userID int64, input string) error
-	Unfollow(ctx context.Context, userID int64, input string) error
+	SetStockCollection(ctx context.Context, symbol string, enabled bool) (*model.Stock, error)
+	ListQuotes(ctx context.Context) ([]model.Quote, error)
 	Refresh(ctx context.Context, userID int64) ([]string, error)
 	PullMinutes(ctx context.Context, userID int64, input string, start, end time.Time) ([]MinuteResult, error)
 	RunMinuteSync(ctx context.Context, logger *slog.Logger)
 	RunKLineSync(ctx context.Context, logger *slog.Logger)
-	GetMinutes(ctx context.Context, userID int64, symbol, date string) ([]model.MinuteKLine, error)
-	GetKLines(ctx context.Context, userID int64, symbol, date string) (KLines, error)
+	GetMinutes(ctx context.Context, symbol, date string) ([]model.MinuteKLine, error)
+	GetKLines(ctx context.Context, symbol, date string) (KLines, error)
 }
 
 type RunQuery struct {
-	Task, Status, Symbol string
-	Start, End, Page     int64
+	Task, Status, Symbol       string
+	Start, End, Page, PageSize int64
 }
 
 type Overview struct {
@@ -89,6 +88,7 @@ type ScheduleStatus struct {
 }
 
 type StockStatus struct {
+	CollectionEnabled        bool
 	ExchangeID               int64
 	Symbol, Name, Status     string
 	Attempt, Success, Latest int64

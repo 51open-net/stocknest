@@ -1,16 +1,27 @@
-import { ChartCandlestick, Landmark, Plus } from '@lucide/vue'
+import { Activity, ChartCandlestick, History, Landmark, ListChecks, Plus, type LucideIcon } from '@lucide/vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import Exchanges from '../views/Exchanges.vue'
 import Monitor from '../views/Monitor.vue'
 import Stocks from '../views/Stocks.vue'
 
+function monitorPage(path: string, title: string, icon: LucideIcon, admin: boolean) {
+  return {
+    path,
+    components: { monitor: Monitor },
+    meta: { title, subtitle: '北京时间', icon, monitor: true, admin },
+  }
+}
+
 export const pages = [
+  monitorPage('/monitor/overview', '运行概览', Activity, true),
+  monitorPage('/monitor/runs', '执行记录', History, true),
+  monitorPage('/monitor/stocks', '股票采集状态', ListChecks, false),
   {
-    path: '/watchlist',
-    name: 'watchlist',
-    // 自选列表常驻布局，供侧栏操作和监控补拉复用。
+    path: '/quotes',
+    name: 'quotes',
+    // 行情页常驻布局，供侧栏操作和监控补拉复用。
     components: {},
-    meta: { title: '自选行情', subtitle: '腾讯行情快照 · 交易所当地时间 · 报价可能延迟', icon: ChartCandlestick },
+    meta: { title: '行情快照', subtitle: '腾讯行情 · 交易所当地时间 · 报价可能延迟', icon: ChartCandlestick },
   },
   {
     path: '/stocks',
@@ -24,25 +35,14 @@ export const pages = [
   },
 ] as const
 
-export const monitorPages = [
-  { path: '/monitor/overview', title: '运行概览', admin: true },
-  { path: '/monitor/runs', title: '执行记录', admin: true },
-  { path: '/monitor/stocks', title: '股票采集状态', admin: false },
-] as const
-
 export function createAppRouter(history = createWebHistory()) {
   return createRouter({
     history,
     routes: [
       ...pages,
       { path: '/monitor', redirect: '/monitor/overview' },
-      ...monitorPages.map(item => ({
-        path: item.path,
-        components: { monitor: Monitor },
-        meta: { title: item.title, subtitle: '采集监控 · 北京时间', monitor: true, admin: item.admin },
-      })),
-      { path: '/', redirect: '/watchlist' },
-      { path: '/:pathMatch(.*)*', redirect: '/watchlist' },
+      { path: '/', redirect: '/quotes' },
+      { path: '/:pathMatch(.*)*', redirect: '/quotes' },
     ],
     scrollBehavior: (_to, _from, savedPosition) => savedPosition ?? { top: 0 },
   })

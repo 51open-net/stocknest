@@ -38,14 +38,11 @@ const (
 	MarketServiceAddStockProcedure = "/stocknest.market.v1.MarketService/AddStock"
 	// MarketServiceListStocksProcedure is the procedure name of the MarketService's ListStocks RPC.
 	MarketServiceListStocksProcedure = "/stocknest.market.v1.MarketService/ListStocks"
-	// MarketServiceListWatchlistProcedure is the procedure name of the MarketService's ListWatchlist
-	// RPC.
-	MarketServiceListWatchlistProcedure = "/stocknest.market.v1.MarketService/ListWatchlist"
-	// MarketServiceFollowStockProcedure is the procedure name of the MarketService's FollowStock RPC.
-	MarketServiceFollowStockProcedure = "/stocknest.market.v1.MarketService/FollowStock"
-	// MarketServiceUnfollowStockProcedure is the procedure name of the MarketService's UnfollowStock
-	// RPC.
-	MarketServiceUnfollowStockProcedure = "/stocknest.market.v1.MarketService/UnfollowStock"
+	// MarketServiceSetStockCollectionProcedure is the procedure name of the MarketService's
+	// SetStockCollection RPC.
+	MarketServiceSetStockCollectionProcedure = "/stocknest.market.v1.MarketService/SetStockCollection"
+	// MarketServiceListQuotesProcedure is the procedure name of the MarketService's ListQuotes RPC.
+	MarketServiceListQuotesProcedure = "/stocknest.market.v1.MarketService/ListQuotes"
 	// MarketServiceRefreshQuotesProcedure is the procedure name of the MarketService's RefreshQuotes
 	// RPC.
 	MarketServiceRefreshQuotesProcedure = "/stocknest.market.v1.MarketService/RefreshQuotes"
@@ -108,25 +105,18 @@ var (
 			Procedure:  MarketServiceListStocksProcedure,
 		}
 	})
-	marketServiceListWatchlistSpec = sync.OnceValue(func() connect.Spec {
+	marketServiceSetStockCollectionSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_stocknest_market_v1_market_proto.Services().ByName("MarketService").Methods().ByName("ListWatchlist"),
-			Procedure:  MarketServiceListWatchlistProcedure,
+			Schema:     v1.File_stocknest_market_v1_market_proto.Services().ByName("MarketService").Methods().ByName("SetStockCollection"),
+			Procedure:  MarketServiceSetStockCollectionProcedure,
 		}
 	})
-	marketServiceFollowStockSpec = sync.OnceValue(func() connect.Spec {
+	marketServiceListQuotesSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_stocknest_market_v1_market_proto.Services().ByName("MarketService").Methods().ByName("FollowStock"),
-			Procedure:  MarketServiceFollowStockProcedure,
-		}
-	})
-	marketServiceUnfollowStockSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_stocknest_market_v1_market_proto.Services().ByName("MarketService").Methods().ByName("UnfollowStock"),
-			Procedure:  MarketServiceUnfollowStockProcedure,
+			Schema:     v1.File_stocknest_market_v1_market_proto.Services().ByName("MarketService").Methods().ByName("ListQuotes"),
+			Procedure:  MarketServiceListQuotesProcedure,
 		}
 	})
 	marketServiceRefreshQuotesSpec = sync.OnceValue(func() connect.Spec {
@@ -186,15 +176,13 @@ type MarketServiceClient interface {
 	ListTaskRuns(context.Context, *v1.ListTaskRunsRequest) (*v1.ListTaskRunsResponse, error)
 	GetTaskRun(context.Context, *v1.GetTaskRunRequest) (*v1.GetTaskRunResponse, error)
 	ListStockCollectionStatus(context.Context, *v1.ListStockCollectionStatusRequest) (*v1.ListStockCollectionStatusResponse, error)
-	// Shared stock catalog, independent of the caller's watchlist.
 	AddStock(context.Context, *v1.AddStockRequest) (*v1.AddStockResponse, error)
 	ListStocks(context.Context, *v1.ListStocksRequest) (*v1.ListStocksResponse, error)
-	ListWatchlist(context.Context, *v1.ListWatchlistRequest) (*v1.ListWatchlistResponse, error)
-	FollowStock(context.Context, *v1.FollowStockRequest) (*v1.FollowStockResponse, error)
-	UnfollowStock(context.Context, *v1.UnfollowStockRequest) (*v1.UnfollowStockResponse, error)
+	SetStockCollection(context.Context, *v1.SetStockCollectionRequest) (*v1.Stock, error)
+	ListQuotes(context.Context, *v1.ListQuotesRequest) (*v1.ListQuotesResponse, error)
 	RefreshQuotes(context.Context, *v1.RefreshQuotesRequest) (*v1.RefreshQuotesResponse, error)
 	PullMinutes(context.Context, *v1.PullMinutesRequest) (*v1.PullMinutesResponse, error)
-	// Read stored minutes for a watched symbol without contacting providers.
+	// Read stored minutes for a stock without contacting providers.
 	GetMinutes(context.Context, *v1.GetMinutesRequest) (*v1.GetMinutesResponse, error)
 	GetKLines(context.Context, *v1.GetKLinesRequest) (*v1.GetKLinesResponse, error)
 	ListExchanges(context.Context, *v1.ListExchangesRequest) (*v1.ListExchangesResponse, error)
@@ -214,15 +202,13 @@ type MarketServiceHandler interface {
 	ListTaskRuns(context.Context, *v1.ListTaskRunsRequest) (*v1.ListTaskRunsResponse, error)
 	GetTaskRun(context.Context, *v1.GetTaskRunRequest) (*v1.GetTaskRunResponse, error)
 	ListStockCollectionStatus(context.Context, *v1.ListStockCollectionStatusRequest) (*v1.ListStockCollectionStatusResponse, error)
-	// Shared stock catalog, independent of the caller's watchlist.
 	AddStock(context.Context, *v1.AddStockRequest) (*v1.AddStockResponse, error)
 	ListStocks(context.Context, *v1.ListStocksRequest) (*v1.ListStocksResponse, error)
-	ListWatchlist(context.Context, *v1.ListWatchlistRequest) (*v1.ListWatchlistResponse, error)
-	FollowStock(context.Context, *v1.FollowStockRequest) (*v1.FollowStockResponse, error)
-	UnfollowStock(context.Context, *v1.UnfollowStockRequest) (*v1.UnfollowStockResponse, error)
+	SetStockCollection(context.Context, *v1.SetStockCollectionRequest) (*v1.Stock, error)
+	ListQuotes(context.Context, *v1.ListQuotesRequest) (*v1.ListQuotesResponse, error)
 	RefreshQuotes(context.Context, *v1.RefreshQuotesRequest) (*v1.RefreshQuotesResponse, error)
 	PullMinutes(context.Context, *v1.PullMinutesRequest) (*v1.PullMinutesResponse, error)
-	// Read stored minutes for a watched symbol without contacting providers.
+	// Read stored minutes for a stock without contacting providers.
 	GetMinutes(context.Context, *v1.GetMinutesRequest) (*v1.GetMinutesResponse, error)
 	GetKLines(context.Context, *v1.GetKLinesRequest) (*v1.GetKLinesResponse, error)
 	ListExchanges(context.Context, *v1.ListExchangesRequest) (*v1.ListExchangesResponse, error)
@@ -241,9 +227,8 @@ func RegisterMarketServiceHandler(server *connect.Server, svc MarketServiceHandl
 		connect.Method{Spec: marketServiceListStockCollectionStatusSpec(), Handler: adapter.listStockCollectionStatus},
 		connect.Method{Spec: marketServiceAddStockSpec(), Handler: adapter.addStock},
 		connect.Method{Spec: marketServiceListStocksSpec(), Handler: adapter.listStocks},
-		connect.Method{Spec: marketServiceListWatchlistSpec(), Handler: adapter.listWatchlist},
-		connect.Method{Spec: marketServiceFollowStockSpec(), Handler: adapter.followStock},
-		connect.Method{Spec: marketServiceUnfollowStockSpec(), Handler: adapter.unfollowStock},
+		connect.Method{Spec: marketServiceSetStockCollectionSpec(), Handler: adapter.setStockCollection},
+		connect.Method{Spec: marketServiceListQuotesSpec(), Handler: adapter.listQuotes},
 		connect.Method{Spec: marketServiceRefreshQuotesSpec(), Handler: adapter.refreshQuotes},
 		connect.Method{Spec: marketServicePullMinutesSpec(), Handler: adapter.pullMinutes},
 		connect.Method{Spec: marketServiceGetMinutesSpec(), Handler: adapter.getMinutes},
@@ -281,16 +266,12 @@ func (UnimplementedMarketServiceHandler) ListStocks(context.Context, *v1.ListSto
 	return nil, connect.NewError(connect.CodeUnimplemented, "stocknest.market.v1.MarketService.ListStocks is not implemented")
 }
 
-func (UnimplementedMarketServiceHandler) ListWatchlist(context.Context, *v1.ListWatchlistRequest) (*v1.ListWatchlistResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "stocknest.market.v1.MarketService.ListWatchlist is not implemented")
+func (UnimplementedMarketServiceHandler) SetStockCollection(context.Context, *v1.SetStockCollectionRequest) (*v1.Stock, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stocknest.market.v1.MarketService.SetStockCollection is not implemented")
 }
 
-func (UnimplementedMarketServiceHandler) FollowStock(context.Context, *v1.FollowStockRequest) (*v1.FollowStockResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "stocknest.market.v1.MarketService.FollowStock is not implemented")
-}
-
-func (UnimplementedMarketServiceHandler) UnfollowStock(context.Context, *v1.UnfollowStockRequest) (*v1.UnfollowStockResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "stocknest.market.v1.MarketService.UnfollowStock is not implemented")
+func (UnimplementedMarketServiceHandler) ListQuotes(context.Context, *v1.ListQuotesRequest) (*v1.ListQuotesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stocknest.market.v1.MarketService.ListQuotes is not implemented")
 }
 
 func (UnimplementedMarketServiceHandler) RefreshQuotes(context.Context, *v1.RefreshQuotesRequest) (*v1.RefreshQuotesResponse, error) {
@@ -373,25 +354,17 @@ func (c *marketServiceClient) ListStocks(ctx context.Context, req *v1.ListStocks
 	return &res, nil
 }
 
-func (c *marketServiceClient) ListWatchlist(ctx context.Context, req *v1.ListWatchlistRequest) (*v1.ListWatchlistResponse, error) {
-	var res v1.ListWatchlistResponse
-	if err := c.client.CallUnary(ctx, marketServiceListWatchlistSpec(), req, &res); err != nil {
+func (c *marketServiceClient) SetStockCollection(ctx context.Context, req *v1.SetStockCollectionRequest) (*v1.Stock, error) {
+	var res v1.Stock
+	if err := c.client.CallUnary(ctx, marketServiceSetStockCollectionSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *marketServiceClient) FollowStock(ctx context.Context, req *v1.FollowStockRequest) (*v1.FollowStockResponse, error) {
-	var res v1.FollowStockResponse
-	if err := c.client.CallUnary(ctx, marketServiceFollowStockSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *marketServiceClient) UnfollowStock(ctx context.Context, req *v1.UnfollowStockRequest) (*v1.UnfollowStockResponse, error) {
-	var res v1.UnfollowStockResponse
-	if err := c.client.CallUnary(ctx, marketServiceUnfollowStockSpec(), req, &res); err != nil {
+func (c *marketServiceClient) ListQuotes(ctx context.Context, req *v1.ListQuotesRequest) (*v1.ListQuotesResponse, error) {
+	var res v1.ListQuotesResponse
+	if err := c.client.CallUnary(ctx, marketServiceListQuotesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -527,36 +500,24 @@ func (h marketServiceHandler) listStocks(ctx context.Context, _ connect.Spec, st
 	return stream.Send(res)
 }
 
-func (h marketServiceHandler) listWatchlist(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.ListWatchlistRequest
+func (h marketServiceHandler) setStockCollection(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetStockCollectionRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.ListWatchlist(ctx, &req)
+	res, err := h.svc.SetStockCollection(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h marketServiceHandler) followStock(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.FollowStockRequest
+func (h marketServiceHandler) listQuotes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListQuotesRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.FollowStock(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h marketServiceHandler) unfollowStock(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.UnfollowStockRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.UnfollowStock(ctx, &req)
+	res, err := h.svc.ListQuotes(ctx, &req)
 	if err != nil {
 		return err
 	}

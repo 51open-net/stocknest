@@ -3,13 +3,16 @@ import * as auth from '../api/auth'
 import type { User } from '../types/auth'
 
 export const user = shallowRef<User | null>(null)
+export const sessionReady = shallowRef(false)
 
 export async function restoreSession() {
   try {
     const session = await auth.currentSession()
     user.value = session.user
   } catch {
-    // No active session. Keep the login form visible.
+    user.value = null
+  } finally {
+    sessionReady.value = true
   }
 }
 

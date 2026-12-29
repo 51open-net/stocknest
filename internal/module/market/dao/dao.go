@@ -20,7 +20,7 @@ func Migrate(conn *gorm.DB) error {
 	if err := conn.AutoMigrate(&model.TaskRun{}, &model.TaskItem{}, &model.TaskState{}); err != nil {
 		return err
 	}
-	if err := conn.AutoMigrate(&model.Watch{}, &model.Quote{}); err != nil {
+	if err := conn.AutoMigrate(&model.Quote{}); err != nil {
 		return err
 	}
 	return MigrateStockIDs(conn)

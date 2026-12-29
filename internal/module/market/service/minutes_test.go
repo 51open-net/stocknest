@@ -20,8 +20,7 @@ func TestMinutePull(t *testing.T) {
 	ctx := t.Context()
 	stock := testStock(t, db, "SH.600519")
 	testStock(t, db, "US.AAPL")
-	watches := []model.Watch{{UserID: 1, Symbol: "SH.600519"}, {UserID: 2, Symbol: "SH.600519"}, {UserID: 3, Symbol: "US.AAPL"}}
-	if err := db.Create(&watches).Error; err != nil {
+	if _, err := s.SetStockCollection(ctx, "AAPL", false); err != nil {
 		t.Fatal(err)
 	}
 	const data = `{"rc":0,"data":{"code":"600519","market":1,"trends":["2025-01-06 09:30,0.00,12,12,12,30","2025-01-06 09:31,12,13,13,11,10","2025-01-06 09:32,13,14,14,12,15"]}}`
@@ -78,10 +77,17 @@ func TestMinutePull(t *testing.T) {
 	reply = data
 	days = "1"
 	calls = 0
-	s.syncWatched(ctx, slog.Default(), at.Add(3*time.Minute), at.Add(3*time.Minute))
+	s.syncEnabledStocks(ctx, slog.Default(), at.Add(3*time.Minute), at.Add(3*time.Minute))
 	last, err := s.lastMinute(ctx, stock.ID)
 	if err != nil || calls != 1 || !last.Equal(at.Add(2*time.Minute)) {
 		t.Fatalf("%v calls=%d err=%v", last, calls, err)
+	}
+	if _, err := s.SetStockCollection(ctx, stock.Symbol, false); err != nil {
+		t.Fatal(err)
+	}
+	s.syncEnabledStocks(ctx, slog.Default(), at, at)
+	if calls != 1 {
+		t.Fatal("scheduled disabled stock")
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	cancel()

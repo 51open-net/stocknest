@@ -146,12 +146,13 @@ func (x *ListStocksResponse) GetStocks() []*Stock {
 }
 
 type Stock struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Currency      string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Symbol            string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	Name              string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Currency          string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
+	CollectionEnabled bool                   `protobuf:"varint,4,opt,name=collection_enabled,json=collectionEnabled,proto3" json:"collection_enabled,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Stock) Reset() {
@@ -205,13 +206,21 @@ func (x *Stock) GetCurrency() string {
 	return ""
 }
 
+func (x *Stock) GetCollectionEnabled() bool {
+	if x != nil {
+		return x.CollectionEnabled
+	}
+	return false
+}
+
 type AddStockResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Currency      string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Symbol            string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	Name              string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Currency          string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
+	CollectionEnabled bool                   `protobuf:"varint,4,opt,name=collection_enabled,json=collectionEnabled,proto3" json:"collection_enabled,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AddStockResponse) Reset() {
@@ -263,6 +272,13 @@ func (x *AddStockResponse) GetCurrency() string {
 		return x.Currency
 	}
 	return ""
+}
+
+func (x *AddStockResponse) GetCollectionEnabled() bool {
+	if x != nil {
+		return x.CollectionEnabled
+	}
+	return false
 }
 
 type GetMinutesRequest struct {
@@ -569,7 +585,7 @@ func (x *KLine) GetProvisional() bool {
 
 type PullMinutesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty selects all stocks watched by the current user.
+	// Empty selects all stocks with collection enabled.
 	Symbol string `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
 	// Inclusive, minute-aligned RFC 3339 timestamps.
 	Start         string `protobuf:"bytes,2,opt,name=start,proto3" json:"start,omitempty"`
@@ -757,26 +773,28 @@ func (x *MinuteResult) GetSource() string {
 	return ""
 }
 
-type ListWatchlistRequest struct {
+type SetStockCollectionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,2,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListWatchlistRequest) Reset() {
-	*x = ListWatchlistRequest{}
+func (x *SetStockCollectionRequest) Reset() {
+	*x = SetStockCollectionRequest{}
 	mi := &file_stocknest_market_v1_market_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListWatchlistRequest) String() string {
+func (x *SetStockCollectionRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListWatchlistRequest) ProtoMessage() {}
+func (*SetStockCollectionRequest) ProtoMessage() {}
 
-func (x *ListWatchlistRequest) ProtoReflect() protoreflect.Message {
+func (x *SetStockCollectionRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_stocknest_market_v1_market_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -788,32 +806,45 @@ func (x *ListWatchlistRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListWatchlistRequest.ProtoReflect.Descriptor instead.
-func (*ListWatchlistRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SetStockCollectionRequest.ProtoReflect.Descriptor instead.
+func (*SetStockCollectionRequest) Descriptor() ([]byte, []int) {
 	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{13}
 }
 
-type FollowStockRequest struct {
+func (x *SetStockCollectionRequest) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *SetStockCollectionRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+type ListQuotesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FollowStockRequest) Reset() {
-	*x = FollowStockRequest{}
+func (x *ListQuotesRequest) Reset() {
+	*x = ListQuotesRequest{}
 	mi := &file_stocknest_market_v1_market_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FollowStockRequest) String() string {
+func (x *ListQuotesRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FollowStockRequest) ProtoMessage() {}
+func (*ListQuotesRequest) ProtoMessage() {}
 
-func (x *FollowStockRequest) ProtoReflect() protoreflect.Message {
+func (x *ListQuotesRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_stocknest_market_v1_market_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -825,39 +856,32 @@ func (x *FollowStockRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FollowStockRequest.ProtoReflect.Descriptor instead.
-func (*FollowStockRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListQuotesRequest.ProtoReflect.Descriptor instead.
+func (*ListQuotesRequest) Descriptor() ([]byte, []int) {
 	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *FollowStockRequest) GetSymbol() string {
-	if x != nil {
-		return x.Symbol
-	}
-	return ""
-}
-
-type UnfollowStockRequest struct {
+type ListQuotesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	Quotes        []*Quote               `protobuf:"bytes,1,rep,name=quotes,proto3" json:"quotes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UnfollowStockRequest) Reset() {
-	*x = UnfollowStockRequest{}
+func (x *ListQuotesResponse) Reset() {
+	*x = ListQuotesResponse{}
 	mi := &file_stocknest_market_v1_market_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UnfollowStockRequest) String() string {
+func (x *ListQuotesResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UnfollowStockRequest) ProtoMessage() {}
+func (*ListQuotesResponse) ProtoMessage() {}
 
-func (x *UnfollowStockRequest) ProtoReflect() protoreflect.Message {
+func (x *ListQuotesResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_stocknest_market_v1_market_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -869,16 +893,16 @@ func (x *UnfollowStockRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UnfollowStockRequest.ProtoReflect.Descriptor instead.
-func (*UnfollowStockRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListQuotesResponse.ProtoReflect.Descriptor instead.
+func (*ListQuotesResponse) Descriptor() ([]byte, []int) {
 	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{15}
 }
 
-func (x *UnfollowStockRequest) GetSymbol() string {
+func (x *ListQuotesResponse) GetQuotes() []*Quote {
 	if x != nil {
-		return x.Symbol
+		return x.Quotes
 	}
-	return ""
+	return nil
 }
 
 type RefreshQuotesRequest struct {
@@ -917,162 +941,6 @@ func (*RefreshQuotesRequest) Descriptor() ([]byte, []int) {
 	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{16}
 }
 
-type ListWatchlistResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Quotes        []*Quote               `protobuf:"bytes,1,rep,name=quotes,proto3" json:"quotes,omitempty"`
-	FailedSymbols []string               `protobuf:"bytes,2,rep,name=failed_symbols,json=failedSymbols,proto3" json:"failed_symbols,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListWatchlistResponse) Reset() {
-	*x = ListWatchlistResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListWatchlistResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListWatchlistResponse) ProtoMessage() {}
-
-func (x *ListWatchlistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListWatchlistResponse.ProtoReflect.Descriptor instead.
-func (*ListWatchlistResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *ListWatchlistResponse) GetQuotes() []*Quote {
-	if x != nil {
-		return x.Quotes
-	}
-	return nil
-}
-
-func (x *ListWatchlistResponse) GetFailedSymbols() []string {
-	if x != nil {
-		return x.FailedSymbols
-	}
-	return nil
-}
-
-type FollowStockResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Quotes        []*Quote               `protobuf:"bytes,1,rep,name=quotes,proto3" json:"quotes,omitempty"`
-	FailedSymbols []string               `protobuf:"bytes,2,rep,name=failed_symbols,json=failedSymbols,proto3" json:"failed_symbols,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *FollowStockResponse) Reset() {
-	*x = FollowStockResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *FollowStockResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*FollowStockResponse) ProtoMessage() {}
-
-func (x *FollowStockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use FollowStockResponse.ProtoReflect.Descriptor instead.
-func (*FollowStockResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *FollowStockResponse) GetQuotes() []*Quote {
-	if x != nil {
-		return x.Quotes
-	}
-	return nil
-}
-
-func (x *FollowStockResponse) GetFailedSymbols() []string {
-	if x != nil {
-		return x.FailedSymbols
-	}
-	return nil
-}
-
-type UnfollowStockResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Quotes        []*Quote               `protobuf:"bytes,1,rep,name=quotes,proto3" json:"quotes,omitempty"`
-	FailedSymbols []string               `protobuf:"bytes,2,rep,name=failed_symbols,json=failedSymbols,proto3" json:"failed_symbols,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UnfollowStockResponse) Reset() {
-	*x = UnfollowStockResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UnfollowStockResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UnfollowStockResponse) ProtoMessage() {}
-
-func (x *UnfollowStockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UnfollowStockResponse.ProtoReflect.Descriptor instead.
-func (*UnfollowStockResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *UnfollowStockResponse) GetQuotes() []*Quote {
-	if x != nil {
-		return x.Quotes
-	}
-	return nil
-}
-
-func (x *UnfollowStockResponse) GetFailedSymbols() []string {
-	if x != nil {
-		return x.FailedSymbols
-	}
-	return nil
-}
-
 type RefreshQuotesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Quotes        []*Quote               `protobuf:"bytes,1,rep,name=quotes,proto3" json:"quotes,omitempty"`
@@ -1083,7 +951,7 @@ type RefreshQuotesResponse struct {
 
 func (x *RefreshQuotesResponse) Reset() {
 	*x = RefreshQuotesResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[20]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +963,7 @@ func (x *RefreshQuotesResponse) String() string {
 func (*RefreshQuotesResponse) ProtoMessage() {}
 
 func (x *RefreshQuotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[20]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +976,7 @@ func (x *RefreshQuotesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshQuotesResponse.ProtoReflect.Descriptor instead.
 func (*RefreshQuotesResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{20}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RefreshQuotesResponse) GetQuotes() []*Quote {
@@ -1145,7 +1013,7 @@ type Quote struct {
 
 func (x *Quote) Reset() {
 	*x = Quote{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[21]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1157,7 +1025,7 @@ func (x *Quote) String() string {
 func (*Quote) ProtoMessage() {}
 
 func (x *Quote) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[21]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1170,7 +1038,7 @@ func (x *Quote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Quote.ProtoReflect.Descriptor instead.
 func (*Quote) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{21}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Quote) GetSymbol() string {
@@ -1261,7 +1129,7 @@ type TradingSession struct {
 
 func (x *TradingSession) Reset() {
 	*x = TradingSession{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[22]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1273,7 +1141,7 @@ func (x *TradingSession) String() string {
 func (*TradingSession) ProtoMessage() {}
 
 func (x *TradingSession) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[22]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1286,7 +1154,7 @@ func (x *TradingSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TradingSession.ProtoReflect.Descriptor instead.
 func (*TradingSession) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{22}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TradingSession) GetOpen() string {
@@ -1315,7 +1183,7 @@ type Exchange struct {
 
 func (x *Exchange) Reset() {
 	*x = Exchange{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[23]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1327,7 +1195,7 @@ func (x *Exchange) String() string {
 func (*Exchange) ProtoMessage() {}
 
 func (x *Exchange) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[23]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1340,7 +1208,7 @@ func (x *Exchange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Exchange.ProtoReflect.Descriptor instead.
 func (*Exchange) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{23}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Exchange) GetCode() string {
@@ -1383,7 +1251,7 @@ type AddExchangeResponse struct {
 
 func (x *AddExchangeResponse) Reset() {
 	*x = AddExchangeResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[24]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1395,7 +1263,7 @@ func (x *AddExchangeResponse) String() string {
 func (*AddExchangeResponse) ProtoMessage() {}
 
 func (x *AddExchangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[24]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1408,7 +1276,7 @@ func (x *AddExchangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddExchangeResponse.ProtoReflect.Descriptor instead.
 func (*AddExchangeResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{24}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AddExchangeResponse) GetCode() string {
@@ -1451,7 +1319,7 @@ type SetTradingHoursResponse struct {
 
 func (x *SetTradingHoursResponse) Reset() {
 	*x = SetTradingHoursResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[25]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1463,7 +1331,7 @@ func (x *SetTradingHoursResponse) String() string {
 func (*SetTradingHoursResponse) ProtoMessage() {}
 
 func (x *SetTradingHoursResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[25]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1476,7 +1344,7 @@ func (x *SetTradingHoursResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTradingHoursResponse.ProtoReflect.Descriptor instead.
 func (*SetTradingHoursResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{25}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SetTradingHoursResponse) GetCode() string {
@@ -1515,7 +1383,7 @@ type ListExchangesRequest struct {
 
 func (x *ListExchangesRequest) Reset() {
 	*x = ListExchangesRequest{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[26]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1527,7 +1395,7 @@ func (x *ListExchangesRequest) String() string {
 func (*ListExchangesRequest) ProtoMessage() {}
 
 func (x *ListExchangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[26]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1540,7 +1408,7 @@ func (x *ListExchangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListExchangesRequest.ProtoReflect.Descriptor instead.
 func (*ListExchangesRequest) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{26}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{23}
 }
 
 type ListExchangesResponse struct {
@@ -1552,7 +1420,7 @@ type ListExchangesResponse struct {
 
 func (x *ListExchangesResponse) Reset() {
 	*x = ListExchangesResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[27]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1432,7 @@ func (x *ListExchangesResponse) String() string {
 func (*ListExchangesResponse) ProtoMessage() {}
 
 func (x *ListExchangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[27]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1577,7 +1445,7 @@ func (x *ListExchangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListExchangesResponse.ProtoReflect.Descriptor instead.
 func (*ListExchangesResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{27}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListExchangesResponse) GetExchanges() []*Exchange {
@@ -1599,7 +1467,7 @@ type AddExchangeRequest struct {
 
 func (x *AddExchangeRequest) Reset() {
 	*x = AddExchangeRequest{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[28]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1611,7 +1479,7 @@ func (x *AddExchangeRequest) String() string {
 func (*AddExchangeRequest) ProtoMessage() {}
 
 func (x *AddExchangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[28]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1624,7 +1492,7 @@ func (x *AddExchangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddExchangeRequest.ProtoReflect.Descriptor instead.
 func (*AddExchangeRequest) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{28}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AddExchangeRequest) GetCode() string {
@@ -1664,7 +1532,7 @@ type GetCollectionOverviewRequest struct {
 
 func (x *GetCollectionOverviewRequest) Reset() {
 	*x = GetCollectionOverviewRequest{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[29]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1676,7 +1544,7 @@ func (x *GetCollectionOverviewRequest) String() string {
 func (*GetCollectionOverviewRequest) ProtoMessage() {}
 
 func (x *GetCollectionOverviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[29]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1689,7 +1557,7 @@ func (x *GetCollectionOverviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCollectionOverviewRequest.ProtoReflect.Descriptor instead.
 func (*GetCollectionOverviewRequest) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{29}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{26}
 }
 
 type GetCollectionOverviewResponse struct {
@@ -1707,7 +1575,7 @@ type GetCollectionOverviewResponse struct {
 
 func (x *GetCollectionOverviewResponse) Reset() {
 	*x = GetCollectionOverviewResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[30]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1719,7 +1587,7 @@ func (x *GetCollectionOverviewResponse) String() string {
 func (*GetCollectionOverviewResponse) ProtoMessage() {}
 
 func (x *GetCollectionOverviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[30]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1732,7 +1600,7 @@ func (x *GetCollectionOverviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCollectionOverviewResponse.ProtoReflect.Descriptor instead.
 func (*GetCollectionOverviewResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{30}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetCollectionOverviewResponse) GetSchedules() []*ScheduleStatus {
@@ -1800,7 +1668,7 @@ type ScheduleStatus struct {
 
 func (x *ScheduleStatus) Reset() {
 	*x = ScheduleStatus{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[31]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1812,7 +1680,7 @@ func (x *ScheduleStatus) String() string {
 func (*ScheduleStatus) ProtoMessage() {}
 
 func (x *ScheduleStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[31]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1825,7 +1693,7 @@ func (x *ScheduleStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleStatus.ProtoReflect.Descriptor instead.
 func (*ScheduleStatus) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{31}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ScheduleStatus) GetInstance() string {
@@ -1892,13 +1760,14 @@ type ListTaskRunsRequest struct {
 	Start         int64                  `protobuf:"varint,4,opt,name=start,proto3" json:"start,omitempty"`
 	End           int64                  `protobuf:"varint,5,opt,name=end,proto3" json:"end,omitempty"`
 	Page          int32                  `protobuf:"varint,6,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int32                  `protobuf:"varint,7,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListTaskRunsRequest) Reset() {
 	*x = ListTaskRunsRequest{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[32]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1910,7 +1779,7 @@ func (x *ListTaskRunsRequest) String() string {
 func (*ListTaskRunsRequest) ProtoMessage() {}
 
 func (x *ListTaskRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[32]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1923,7 +1792,7 @@ func (x *ListTaskRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListTaskRunsRequest) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{32}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListTaskRunsRequest) GetTask() string {
@@ -1968,16 +1837,24 @@ func (x *ListTaskRunsRequest) GetPage() int32 {
 	return 0
 }
 
+func (x *ListTaskRunsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
 type ListTaskRunsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Runs          []*TaskRun             `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
+	Total         int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListTaskRunsResponse) Reset() {
 	*x = ListTaskRunsResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[33]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1989,7 +1866,7 @@ func (x *ListTaskRunsResponse) String() string {
 func (*ListTaskRunsResponse) ProtoMessage() {}
 
 func (x *ListTaskRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[33]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2002,7 +1879,7 @@ func (x *ListTaskRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListTaskRunsResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{33}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListTaskRunsResponse) GetRuns() []*TaskRun {
@@ -2010,6 +1887,13 @@ func (x *ListTaskRunsResponse) GetRuns() []*TaskRun {
 		return x.Runs
 	}
 	return nil
+}
+
+func (x *ListTaskRunsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type GetTaskRunRequest struct {
@@ -2021,7 +1905,7 @@ type GetTaskRunRequest struct {
 
 func (x *GetTaskRunRequest) Reset() {
 	*x = GetTaskRunRequest{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[34]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2033,7 +1917,7 @@ func (x *GetTaskRunRequest) String() string {
 func (*GetTaskRunRequest) ProtoMessage() {}
 
 func (x *GetTaskRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[34]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2046,7 +1930,7 @@ func (x *GetTaskRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTaskRunRequest.ProtoReflect.Descriptor instead.
 func (*GetTaskRunRequest) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{34}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetTaskRunRequest) GetId() int64 {
@@ -2066,7 +1950,7 @@ type GetTaskRunResponse struct {
 
 func (x *GetTaskRunResponse) Reset() {
 	*x = GetTaskRunResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[35]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2078,7 +1962,7 @@ func (x *GetTaskRunResponse) String() string {
 func (*GetTaskRunResponse) ProtoMessage() {}
 
 func (x *GetTaskRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[35]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2091,7 +1975,7 @@ func (x *GetTaskRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTaskRunResponse.ProtoReflect.Descriptor instead.
 func (*GetTaskRunResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{35}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetTaskRunResponse) GetRun() *TaskRun {
@@ -2131,7 +2015,7 @@ type TaskRun struct {
 
 func (x *TaskRun) Reset() {
 	*x = TaskRun{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[36]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2143,7 +2027,7 @@ func (x *TaskRun) String() string {
 func (*TaskRun) ProtoMessage() {}
 
 func (x *TaskRun) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[36]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2156,7 +2040,7 @@ func (x *TaskRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskRun.ProtoReflect.Descriptor instead.
 func (*TaskRun) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{36}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *TaskRun) GetId() int64 {
@@ -2282,7 +2166,7 @@ type TaskItem struct {
 
 func (x *TaskItem) Reset() {
 	*x = TaskItem{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[37]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2294,7 +2178,7 @@ func (x *TaskItem) String() string {
 func (*TaskItem) ProtoMessage() {}
 
 func (x *TaskItem) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[37]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2307,7 +2191,7 @@ func (x *TaskItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskItem.ProtoReflect.Descriptor instead.
 func (*TaskItem) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{37}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *TaskItem) GetSymbol() string {
@@ -2388,7 +2272,7 @@ type ListStockCollectionStatusRequest struct {
 
 func (x *ListStockCollectionStatusRequest) Reset() {
 	*x = ListStockCollectionStatusRequest{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[38]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2400,7 +2284,7 @@ func (x *ListStockCollectionStatusRequest) String() string {
 func (*ListStockCollectionStatusRequest) ProtoMessage() {}
 
 func (x *ListStockCollectionStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[38]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2413,7 +2297,7 @@ func (x *ListStockCollectionStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStockCollectionStatusRequest.ProtoReflect.Descriptor instead.
 func (*ListStockCollectionStatusRequest) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{38}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{35}
 }
 
 type ListStockCollectionStatusResponse struct {
@@ -2426,7 +2310,7 @@ type ListStockCollectionStatusResponse struct {
 
 func (x *ListStockCollectionStatusResponse) Reset() {
 	*x = ListStockCollectionStatusResponse{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[39]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2438,7 +2322,7 @@ func (x *ListStockCollectionStatusResponse) String() string {
 func (*ListStockCollectionStatusResponse) ProtoMessage() {}
 
 func (x *ListStockCollectionStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[39]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2451,7 +2335,7 @@ func (x *ListStockCollectionStatusResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListStockCollectionStatusResponse.ProtoReflect.Descriptor instead.
 func (*ListStockCollectionStatusResponse) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{39}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListStockCollectionStatusResponse) GetAdmin() bool {
@@ -2483,7 +2367,7 @@ type StockCollectionStatus struct {
 
 func (x *StockCollectionStatus) Reset() {
 	*x = StockCollectionStatus{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[40]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2495,7 +2379,7 @@ func (x *StockCollectionStatus) String() string {
 func (*StockCollectionStatus) ProtoMessage() {}
 
 func (x *StockCollectionStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[40]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2508,7 +2392,7 @@ func (x *StockCollectionStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StockCollectionStatus.ProtoReflect.Descriptor instead.
 func (*StockCollectionStatus) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{40}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *StockCollectionStatus) GetSymbol() string {
@@ -2570,7 +2454,7 @@ type SetTradingHoursRequest struct {
 
 func (x *SetTradingHoursRequest) Reset() {
 	*x = SetTradingHoursRequest{}
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[41]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2582,7 +2466,7 @@ func (x *SetTradingHoursRequest) String() string {
 func (*SetTradingHoursRequest) ProtoMessage() {}
 
 func (x *SetTradingHoursRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stocknest_market_v1_market_proto_msgTypes[41]
+	mi := &file_stocknest_market_v1_market_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2595,7 +2479,7 @@ func (x *SetTradingHoursRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTradingHoursRequest.ProtoReflect.Descriptor instead.
 func (*SetTradingHoursRequest) Descriptor() ([]byte, []int) {
-	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{41}
+	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SetTradingHoursRequest) GetCode() string {
@@ -2621,15 +2505,17 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\"\x13\n" +
 	"\x11ListStocksRequest\"H\n" +
 	"\x12ListStocksResponse\x122\n" +
-	"\x06stocks\x18\x01 \x03(\v2\x1a.stocknest.market.v1.StockR\x06stocks\"O\n" +
+	"\x06stocks\x18\x01 \x03(\v2\x1a.stocknest.market.v1.StockR\x06stocks\"~\n" +
 	"\x05Stock\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
-	"\bcurrency\x18\x03 \x01(\tR\bcurrency\"Z\n" +
+	"\bcurrency\x18\x03 \x01(\tR\bcurrency\x12-\n" +
+	"\x12collection_enabled\x18\x04 \x01(\bR\x11collectionEnabled\"\x89\x01\n" +
 	"\x10AddStockResponse\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
-	"\bcurrency\x18\x03 \x01(\tR\bcurrency\"?\n" +
+	"\bcurrency\x18\x03 \x01(\tR\bcurrency\x12-\n" +
+	"\x12collection_enabled\x18\x04 \x01(\bR\x11collectionEnabled\"?\n" +
 	"\x11GetMinutesRequest\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04date\x18\x02 \x01(\tR\x04date\"J\n" +
@@ -2662,22 +2548,16 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\x05first\x18\x03 \x01(\tR\x05first\x12\x12\n" +
 	"\x04last\x18\x04 \x01(\tR\x04last\x12\x14\n" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12\x16\n" +
-	"\x06source\x18\x06 \x01(\tR\x06source\"\x16\n" +
-	"\x14ListWatchlistRequest\",\n" +
-	"\x12FollowStockRequest\x12\x16\n" +
-	"\x06symbol\x18\x01 \x01(\tR\x06symbol\".\n" +
-	"\x14UnfollowStockRequest\x12\x16\n" +
-	"\x06symbol\x18\x01 \x01(\tR\x06symbol\"\x16\n" +
+	"\x06source\x18\x06 \x01(\tR\x06source\"^\n" +
+	"\x19SetStockCollectionRequest\x12\x16\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1d\n" +
+	"\aenabled\x18\x02 \x01(\bH\x00R\aenabled\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabled\"\x13\n" +
+	"\x11ListQuotesRequest\"H\n" +
+	"\x12ListQuotesResponse\x122\n" +
+	"\x06quotes\x18\x01 \x03(\v2\x1a.stocknest.market.v1.QuoteR\x06quotes\"\x16\n" +
 	"\x14RefreshQuotesRequest\"r\n" +
-	"\x15ListWatchlistResponse\x122\n" +
-	"\x06quotes\x18\x01 \x03(\v2\x1a.stocknest.market.v1.QuoteR\x06quotes\x12%\n" +
-	"\x0efailed_symbols\x18\x02 \x03(\tR\rfailedSymbols\"p\n" +
-	"\x13FollowStockResponse\x122\n" +
-	"\x06quotes\x18\x01 \x03(\v2\x1a.stocknest.market.v1.QuoteR\x06quotes\x12%\n" +
-	"\x0efailed_symbols\x18\x02 \x03(\tR\rfailedSymbols\"r\n" +
-	"\x15UnfollowStockResponse\x122\n" +
-	"\x06quotes\x18\x01 \x03(\v2\x1a.stocknest.market.v1.QuoteR\x06quotes\x12%\n" +
-	"\x0efailed_symbols\x18\x02 \x03(\tR\rfailedSymbols\"r\n" +
 	"\x15RefreshQuotesResponse\x122\n" +
 	"\x06quotes\x18\x01 \x03(\v2\x1a.stocknest.market.v1.QuoteR\x06quotes\x12%\n" +
 	"\x0efailed_symbols\x18\x02 \x03(\tR\rfailedSymbols\"\xa2\x02\n" +
@@ -2739,16 +2619,18 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\x04next\x18\x05 \x01(\x03R\x04next\x12!\n" +
 	"\flast_success\x18\x06 \x01(\x03R\vlastSuccess\x120\n" +
 	"\x04last\x18\a \x01(\v2\x1c.stocknest.market.v1.TaskRunR\x04last\x128\n" +
-	"\btimeline\x18\b \x03(\v2\x1c.stocknest.market.v1.TaskRunR\btimeline\"\x95\x01\n" +
+	"\btimeline\x18\b \x03(\v2\x1c.stocknest.market.v1.TaskRunR\btimeline\"\xb2\x01\n" +
 	"\x13ListTaskRunsRequest\x12\x12\n" +
 	"\x04task\x18\x01 \x01(\tR\x04task\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n" +
 	"\x06symbol\x18\x03 \x01(\tR\x06symbol\x12\x14\n" +
 	"\x05start\x18\x04 \x01(\x03R\x05start\x12\x10\n" +
 	"\x03end\x18\x05 \x01(\x03R\x03end\x12\x12\n" +
-	"\x04page\x18\x06 \x01(\x05R\x04page\"H\n" +
+	"\x04page\x18\x06 \x01(\x05R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\a \x01(\x05R\bpageSize\"^\n" +
 	"\x14ListTaskRunsResponse\x120\n" +
-	"\x04runs\x18\x01 \x03(\v2\x1c.stocknest.market.v1.TaskRunR\x04runs\"#\n" +
+	"\x04runs\x18\x01 \x03(\v2\x1c.stocknest.market.v1.TaskRunR\x04runs\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"#\n" +
 	"\x11GetTaskRunRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"y\n" +
 	"\x12GetTaskRunResponse\x12.\n" +
@@ -2797,7 +2679,7 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\bfailures\x18\a \x01(\x05R\bfailures\"m\n" +
 	"\x16SetTradingHoursRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12?\n" +
-	"\bsessions\x18\x02 \x03(\v2#.stocknest.market.v1.TradingSessionR\bsessions2\x87\r\n" +
+	"\bsessions\x18\x02 \x03(\v2#.stocknest.market.v1.TradingSessionR\bsessions2\x96\f\n" +
 	"\rMarketService\x12~\n" +
 	"\x15GetCollectionOverview\x121.stocknest.market.v1.GetCollectionOverviewRequest\x1a2.stocknest.market.v1.GetCollectionOverviewResponse\x12c\n" +
 	"\fListTaskRuns\x12(.stocknest.market.v1.ListTaskRunsRequest\x1a).stocknest.market.v1.ListTaskRunsResponse\x12]\n" +
@@ -2806,10 +2688,10 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\x19ListStockCollectionStatus\x125.stocknest.market.v1.ListStockCollectionStatusRequest\x1a6.stocknest.market.v1.ListStockCollectionStatusResponse\x12W\n" +
 	"\bAddStock\x12$.stocknest.market.v1.AddStockRequest\x1a%.stocknest.market.v1.AddStockResponse\x12]\n" +
 	"\n" +
-	"ListStocks\x12&.stocknest.market.v1.ListStocksRequest\x1a'.stocknest.market.v1.ListStocksResponse\x12f\n" +
-	"\rListWatchlist\x12).stocknest.market.v1.ListWatchlistRequest\x1a*.stocknest.market.v1.ListWatchlistResponse\x12`\n" +
-	"\vFollowStock\x12'.stocknest.market.v1.FollowStockRequest\x1a(.stocknest.market.v1.FollowStockResponse\x12f\n" +
-	"\rUnfollowStock\x12).stocknest.market.v1.UnfollowStockRequest\x1a*.stocknest.market.v1.UnfollowStockResponse\x12f\n" +
+	"ListStocks\x12&.stocknest.market.v1.ListStocksRequest\x1a'.stocknest.market.v1.ListStocksResponse\x12`\n" +
+	"\x12SetStockCollection\x12..stocknest.market.v1.SetStockCollectionRequest\x1a\x1a.stocknest.market.v1.Stock\x12]\n" +
+	"\n" +
+	"ListQuotes\x12&.stocknest.market.v1.ListQuotesRequest\x1a'.stocknest.market.v1.ListQuotesResponse\x12f\n" +
 	"\rRefreshQuotes\x12).stocknest.market.v1.RefreshQuotesRequest\x1a*.stocknest.market.v1.RefreshQuotesResponse\x12`\n" +
 	"\vPullMinutes\x12'.stocknest.market.v1.PullMinutesRequest\x1a(.stocknest.market.v1.PullMinutesResponse\x12]\n" +
 	"\n" +
@@ -2831,7 +2713,7 @@ func file_stocknest_market_v1_market_proto_rawDescGZIP() []byte {
 	return file_stocknest_market_v1_market_proto_rawDescData
 }
 
-var file_stocknest_market_v1_market_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_stocknest_market_v1_market_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_stocknest_market_v1_market_proto_goTypes = []any{
 	(*AddStockRequest)(nil),                   // 0: stocknest.market.v1.AddStockRequest
 	(*ListStocksRequest)(nil),                 // 1: stocknest.market.v1.ListStocksRequest
@@ -2846,35 +2728,32 @@ var file_stocknest_market_v1_market_proto_goTypes = []any{
 	(*PullMinutesRequest)(nil),                // 10: stocknest.market.v1.PullMinutesRequest
 	(*PullMinutesResponse)(nil),               // 11: stocknest.market.v1.PullMinutesResponse
 	(*MinuteResult)(nil),                      // 12: stocknest.market.v1.MinuteResult
-	(*ListWatchlistRequest)(nil),              // 13: stocknest.market.v1.ListWatchlistRequest
-	(*FollowStockRequest)(nil),                // 14: stocknest.market.v1.FollowStockRequest
-	(*UnfollowStockRequest)(nil),              // 15: stocknest.market.v1.UnfollowStockRequest
+	(*SetStockCollectionRequest)(nil),         // 13: stocknest.market.v1.SetStockCollectionRequest
+	(*ListQuotesRequest)(nil),                 // 14: stocknest.market.v1.ListQuotesRequest
+	(*ListQuotesResponse)(nil),                // 15: stocknest.market.v1.ListQuotesResponse
 	(*RefreshQuotesRequest)(nil),              // 16: stocknest.market.v1.RefreshQuotesRequest
-	(*ListWatchlistResponse)(nil),             // 17: stocknest.market.v1.ListWatchlistResponse
-	(*FollowStockResponse)(nil),               // 18: stocknest.market.v1.FollowStockResponse
-	(*UnfollowStockResponse)(nil),             // 19: stocknest.market.v1.UnfollowStockResponse
-	(*RefreshQuotesResponse)(nil),             // 20: stocknest.market.v1.RefreshQuotesResponse
-	(*Quote)(nil),                             // 21: stocknest.market.v1.Quote
-	(*TradingSession)(nil),                    // 22: stocknest.market.v1.TradingSession
-	(*Exchange)(nil),                          // 23: stocknest.market.v1.Exchange
-	(*AddExchangeResponse)(nil),               // 24: stocknest.market.v1.AddExchangeResponse
-	(*SetTradingHoursResponse)(nil),           // 25: stocknest.market.v1.SetTradingHoursResponse
-	(*ListExchangesRequest)(nil),              // 26: stocknest.market.v1.ListExchangesRequest
-	(*ListExchangesResponse)(nil),             // 27: stocknest.market.v1.ListExchangesResponse
-	(*AddExchangeRequest)(nil),                // 28: stocknest.market.v1.AddExchangeRequest
-	(*GetCollectionOverviewRequest)(nil),      // 29: stocknest.market.v1.GetCollectionOverviewRequest
-	(*GetCollectionOverviewResponse)(nil),     // 30: stocknest.market.v1.GetCollectionOverviewResponse
-	(*ScheduleStatus)(nil),                    // 31: stocknest.market.v1.ScheduleStatus
-	(*ListTaskRunsRequest)(nil),               // 32: stocknest.market.v1.ListTaskRunsRequest
-	(*ListTaskRunsResponse)(nil),              // 33: stocknest.market.v1.ListTaskRunsResponse
-	(*GetTaskRunRequest)(nil),                 // 34: stocknest.market.v1.GetTaskRunRequest
-	(*GetTaskRunResponse)(nil),                // 35: stocknest.market.v1.GetTaskRunResponse
-	(*TaskRun)(nil),                           // 36: stocknest.market.v1.TaskRun
-	(*TaskItem)(nil),                          // 37: stocknest.market.v1.TaskItem
-	(*ListStockCollectionStatusRequest)(nil),  // 38: stocknest.market.v1.ListStockCollectionStatusRequest
-	(*ListStockCollectionStatusResponse)(nil), // 39: stocknest.market.v1.ListStockCollectionStatusResponse
-	(*StockCollectionStatus)(nil),             // 40: stocknest.market.v1.StockCollectionStatus
-	(*SetTradingHoursRequest)(nil),            // 41: stocknest.market.v1.SetTradingHoursRequest
+	(*RefreshQuotesResponse)(nil),             // 17: stocknest.market.v1.RefreshQuotesResponse
+	(*Quote)(nil),                             // 18: stocknest.market.v1.Quote
+	(*TradingSession)(nil),                    // 19: stocknest.market.v1.TradingSession
+	(*Exchange)(nil),                          // 20: stocknest.market.v1.Exchange
+	(*AddExchangeResponse)(nil),               // 21: stocknest.market.v1.AddExchangeResponse
+	(*SetTradingHoursResponse)(nil),           // 22: stocknest.market.v1.SetTradingHoursResponse
+	(*ListExchangesRequest)(nil),              // 23: stocknest.market.v1.ListExchangesRequest
+	(*ListExchangesResponse)(nil),             // 24: stocknest.market.v1.ListExchangesResponse
+	(*AddExchangeRequest)(nil),                // 25: stocknest.market.v1.AddExchangeRequest
+	(*GetCollectionOverviewRequest)(nil),      // 26: stocknest.market.v1.GetCollectionOverviewRequest
+	(*GetCollectionOverviewResponse)(nil),     // 27: stocknest.market.v1.GetCollectionOverviewResponse
+	(*ScheduleStatus)(nil),                    // 28: stocknest.market.v1.ScheduleStatus
+	(*ListTaskRunsRequest)(nil),               // 29: stocknest.market.v1.ListTaskRunsRequest
+	(*ListTaskRunsResponse)(nil),              // 30: stocknest.market.v1.ListTaskRunsResponse
+	(*GetTaskRunRequest)(nil),                 // 31: stocknest.market.v1.GetTaskRunRequest
+	(*GetTaskRunResponse)(nil),                // 32: stocknest.market.v1.GetTaskRunResponse
+	(*TaskRun)(nil),                           // 33: stocknest.market.v1.TaskRun
+	(*TaskItem)(nil),                          // 34: stocknest.market.v1.TaskItem
+	(*ListStockCollectionStatusRequest)(nil),  // 35: stocknest.market.v1.ListStockCollectionStatusRequest
+	(*ListStockCollectionStatusResponse)(nil), // 36: stocknest.market.v1.ListStockCollectionStatusResponse
+	(*StockCollectionStatus)(nil),             // 37: stocknest.market.v1.StockCollectionStatus
+	(*SetTradingHoursRequest)(nil),            // 38: stocknest.market.v1.SetTradingHoursRequest
 }
 var file_stocknest_market_v1_market_proto_depIdxs = []int32{
 	3,  // 0: stocknest.market.v1.ListStocksResponse.stocks:type_name -> stocknest.market.v1.Stock
@@ -2882,60 +2761,56 @@ var file_stocknest_market_v1_market_proto_depIdxs = []int32{
 	9,  // 2: stocknest.market.v1.GetKLinesResponse.hours:type_name -> stocknest.market.v1.KLine
 	9,  // 3: stocknest.market.v1.GetKLinesResponse.day:type_name -> stocknest.market.v1.KLine
 	12, // 4: stocknest.market.v1.PullMinutesResponse.results:type_name -> stocknest.market.v1.MinuteResult
-	21, // 5: stocknest.market.v1.ListWatchlistResponse.quotes:type_name -> stocknest.market.v1.Quote
-	21, // 6: stocknest.market.v1.FollowStockResponse.quotes:type_name -> stocknest.market.v1.Quote
-	21, // 7: stocknest.market.v1.UnfollowStockResponse.quotes:type_name -> stocknest.market.v1.Quote
-	21, // 8: stocknest.market.v1.RefreshQuotesResponse.quotes:type_name -> stocknest.market.v1.Quote
-	22, // 9: stocknest.market.v1.Exchange.sessions:type_name -> stocknest.market.v1.TradingSession
-	22, // 10: stocknest.market.v1.AddExchangeResponse.sessions:type_name -> stocknest.market.v1.TradingSession
-	22, // 11: stocknest.market.v1.SetTradingHoursResponse.sessions:type_name -> stocknest.market.v1.TradingSession
-	23, // 12: stocknest.market.v1.ListExchangesResponse.exchanges:type_name -> stocknest.market.v1.Exchange
-	22, // 13: stocknest.market.v1.AddExchangeRequest.sessions:type_name -> stocknest.market.v1.TradingSession
-	31, // 14: stocknest.market.v1.GetCollectionOverviewResponse.schedules:type_name -> stocknest.market.v1.ScheduleStatus
-	36, // 15: stocknest.market.v1.ScheduleStatus.last:type_name -> stocknest.market.v1.TaskRun
-	36, // 16: stocknest.market.v1.ScheduleStatus.timeline:type_name -> stocknest.market.v1.TaskRun
-	36, // 17: stocknest.market.v1.ListTaskRunsResponse.runs:type_name -> stocknest.market.v1.TaskRun
-	36, // 18: stocknest.market.v1.GetTaskRunResponse.run:type_name -> stocknest.market.v1.TaskRun
-	37, // 19: stocknest.market.v1.GetTaskRunResponse.items:type_name -> stocknest.market.v1.TaskItem
-	40, // 20: stocknest.market.v1.ListStockCollectionStatusResponse.stocks:type_name -> stocknest.market.v1.StockCollectionStatus
-	22, // 21: stocknest.market.v1.SetTradingHoursRequest.sessions:type_name -> stocknest.market.v1.TradingSession
-	29, // 22: stocknest.market.v1.MarketService.GetCollectionOverview:input_type -> stocknest.market.v1.GetCollectionOverviewRequest
-	32, // 23: stocknest.market.v1.MarketService.ListTaskRuns:input_type -> stocknest.market.v1.ListTaskRunsRequest
-	34, // 24: stocknest.market.v1.MarketService.GetTaskRun:input_type -> stocknest.market.v1.GetTaskRunRequest
-	38, // 25: stocknest.market.v1.MarketService.ListStockCollectionStatus:input_type -> stocknest.market.v1.ListStockCollectionStatusRequest
-	0,  // 26: stocknest.market.v1.MarketService.AddStock:input_type -> stocknest.market.v1.AddStockRequest
-	1,  // 27: stocknest.market.v1.MarketService.ListStocks:input_type -> stocknest.market.v1.ListStocksRequest
-	13, // 28: stocknest.market.v1.MarketService.ListWatchlist:input_type -> stocknest.market.v1.ListWatchlistRequest
-	14, // 29: stocknest.market.v1.MarketService.FollowStock:input_type -> stocknest.market.v1.FollowStockRequest
-	15, // 30: stocknest.market.v1.MarketService.UnfollowStock:input_type -> stocknest.market.v1.UnfollowStockRequest
-	16, // 31: stocknest.market.v1.MarketService.RefreshQuotes:input_type -> stocknest.market.v1.RefreshQuotesRequest
-	10, // 32: stocknest.market.v1.MarketService.PullMinutes:input_type -> stocknest.market.v1.PullMinutesRequest
-	5,  // 33: stocknest.market.v1.MarketService.GetMinutes:input_type -> stocknest.market.v1.GetMinutesRequest
-	7,  // 34: stocknest.market.v1.MarketService.GetKLines:input_type -> stocknest.market.v1.GetKLinesRequest
-	26, // 35: stocknest.market.v1.MarketService.ListExchanges:input_type -> stocknest.market.v1.ListExchangesRequest
-	28, // 36: stocknest.market.v1.MarketService.AddExchange:input_type -> stocknest.market.v1.AddExchangeRequest
-	41, // 37: stocknest.market.v1.MarketService.SetTradingHours:input_type -> stocknest.market.v1.SetTradingHoursRequest
-	30, // 38: stocknest.market.v1.MarketService.GetCollectionOverview:output_type -> stocknest.market.v1.GetCollectionOverviewResponse
-	33, // 39: stocknest.market.v1.MarketService.ListTaskRuns:output_type -> stocknest.market.v1.ListTaskRunsResponse
-	35, // 40: stocknest.market.v1.MarketService.GetTaskRun:output_type -> stocknest.market.v1.GetTaskRunResponse
-	39, // 41: stocknest.market.v1.MarketService.ListStockCollectionStatus:output_type -> stocknest.market.v1.ListStockCollectionStatusResponse
-	4,  // 42: stocknest.market.v1.MarketService.AddStock:output_type -> stocknest.market.v1.AddStockResponse
-	2,  // 43: stocknest.market.v1.MarketService.ListStocks:output_type -> stocknest.market.v1.ListStocksResponse
-	17, // 44: stocknest.market.v1.MarketService.ListWatchlist:output_type -> stocknest.market.v1.ListWatchlistResponse
-	18, // 45: stocknest.market.v1.MarketService.FollowStock:output_type -> stocknest.market.v1.FollowStockResponse
-	19, // 46: stocknest.market.v1.MarketService.UnfollowStock:output_type -> stocknest.market.v1.UnfollowStockResponse
-	20, // 47: stocknest.market.v1.MarketService.RefreshQuotes:output_type -> stocknest.market.v1.RefreshQuotesResponse
-	11, // 48: stocknest.market.v1.MarketService.PullMinutes:output_type -> stocknest.market.v1.PullMinutesResponse
-	6,  // 49: stocknest.market.v1.MarketService.GetMinutes:output_type -> stocknest.market.v1.GetMinutesResponse
-	8,  // 50: stocknest.market.v1.MarketService.GetKLines:output_type -> stocknest.market.v1.GetKLinesResponse
-	27, // 51: stocknest.market.v1.MarketService.ListExchanges:output_type -> stocknest.market.v1.ListExchangesResponse
-	24, // 52: stocknest.market.v1.MarketService.AddExchange:output_type -> stocknest.market.v1.AddExchangeResponse
-	25, // 53: stocknest.market.v1.MarketService.SetTradingHours:output_type -> stocknest.market.v1.SetTradingHoursResponse
-	38, // [38:54] is the sub-list for method output_type
-	22, // [22:38] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	18, // 5: stocknest.market.v1.ListQuotesResponse.quotes:type_name -> stocknest.market.v1.Quote
+	18, // 6: stocknest.market.v1.RefreshQuotesResponse.quotes:type_name -> stocknest.market.v1.Quote
+	19, // 7: stocknest.market.v1.Exchange.sessions:type_name -> stocknest.market.v1.TradingSession
+	19, // 8: stocknest.market.v1.AddExchangeResponse.sessions:type_name -> stocknest.market.v1.TradingSession
+	19, // 9: stocknest.market.v1.SetTradingHoursResponse.sessions:type_name -> stocknest.market.v1.TradingSession
+	20, // 10: stocknest.market.v1.ListExchangesResponse.exchanges:type_name -> stocknest.market.v1.Exchange
+	19, // 11: stocknest.market.v1.AddExchangeRequest.sessions:type_name -> stocknest.market.v1.TradingSession
+	28, // 12: stocknest.market.v1.GetCollectionOverviewResponse.schedules:type_name -> stocknest.market.v1.ScheduleStatus
+	33, // 13: stocknest.market.v1.ScheduleStatus.last:type_name -> stocknest.market.v1.TaskRun
+	33, // 14: stocknest.market.v1.ScheduleStatus.timeline:type_name -> stocknest.market.v1.TaskRun
+	33, // 15: stocknest.market.v1.ListTaskRunsResponse.runs:type_name -> stocknest.market.v1.TaskRun
+	33, // 16: stocknest.market.v1.GetTaskRunResponse.run:type_name -> stocknest.market.v1.TaskRun
+	34, // 17: stocknest.market.v1.GetTaskRunResponse.items:type_name -> stocknest.market.v1.TaskItem
+	37, // 18: stocknest.market.v1.ListStockCollectionStatusResponse.stocks:type_name -> stocknest.market.v1.StockCollectionStatus
+	19, // 19: stocknest.market.v1.SetTradingHoursRequest.sessions:type_name -> stocknest.market.v1.TradingSession
+	26, // 20: stocknest.market.v1.MarketService.GetCollectionOverview:input_type -> stocknest.market.v1.GetCollectionOverviewRequest
+	29, // 21: stocknest.market.v1.MarketService.ListTaskRuns:input_type -> stocknest.market.v1.ListTaskRunsRequest
+	31, // 22: stocknest.market.v1.MarketService.GetTaskRun:input_type -> stocknest.market.v1.GetTaskRunRequest
+	35, // 23: stocknest.market.v1.MarketService.ListStockCollectionStatus:input_type -> stocknest.market.v1.ListStockCollectionStatusRequest
+	0,  // 24: stocknest.market.v1.MarketService.AddStock:input_type -> stocknest.market.v1.AddStockRequest
+	1,  // 25: stocknest.market.v1.MarketService.ListStocks:input_type -> stocknest.market.v1.ListStocksRequest
+	13, // 26: stocknest.market.v1.MarketService.SetStockCollection:input_type -> stocknest.market.v1.SetStockCollectionRequest
+	14, // 27: stocknest.market.v1.MarketService.ListQuotes:input_type -> stocknest.market.v1.ListQuotesRequest
+	16, // 28: stocknest.market.v1.MarketService.RefreshQuotes:input_type -> stocknest.market.v1.RefreshQuotesRequest
+	10, // 29: stocknest.market.v1.MarketService.PullMinutes:input_type -> stocknest.market.v1.PullMinutesRequest
+	5,  // 30: stocknest.market.v1.MarketService.GetMinutes:input_type -> stocknest.market.v1.GetMinutesRequest
+	7,  // 31: stocknest.market.v1.MarketService.GetKLines:input_type -> stocknest.market.v1.GetKLinesRequest
+	23, // 32: stocknest.market.v1.MarketService.ListExchanges:input_type -> stocknest.market.v1.ListExchangesRequest
+	25, // 33: stocknest.market.v1.MarketService.AddExchange:input_type -> stocknest.market.v1.AddExchangeRequest
+	38, // 34: stocknest.market.v1.MarketService.SetTradingHours:input_type -> stocknest.market.v1.SetTradingHoursRequest
+	27, // 35: stocknest.market.v1.MarketService.GetCollectionOverview:output_type -> stocknest.market.v1.GetCollectionOverviewResponse
+	30, // 36: stocknest.market.v1.MarketService.ListTaskRuns:output_type -> stocknest.market.v1.ListTaskRunsResponse
+	32, // 37: stocknest.market.v1.MarketService.GetTaskRun:output_type -> stocknest.market.v1.GetTaskRunResponse
+	36, // 38: stocknest.market.v1.MarketService.ListStockCollectionStatus:output_type -> stocknest.market.v1.ListStockCollectionStatusResponse
+	4,  // 39: stocknest.market.v1.MarketService.AddStock:output_type -> stocknest.market.v1.AddStockResponse
+	2,  // 40: stocknest.market.v1.MarketService.ListStocks:output_type -> stocknest.market.v1.ListStocksResponse
+	3,  // 41: stocknest.market.v1.MarketService.SetStockCollection:output_type -> stocknest.market.v1.Stock
+	15, // 42: stocknest.market.v1.MarketService.ListQuotes:output_type -> stocknest.market.v1.ListQuotesResponse
+	17, // 43: stocknest.market.v1.MarketService.RefreshQuotes:output_type -> stocknest.market.v1.RefreshQuotesResponse
+	11, // 44: stocknest.market.v1.MarketService.PullMinutes:output_type -> stocknest.market.v1.PullMinutesResponse
+	6,  // 45: stocknest.market.v1.MarketService.GetMinutes:output_type -> stocknest.market.v1.GetMinutesResponse
+	8,  // 46: stocknest.market.v1.MarketService.GetKLines:output_type -> stocknest.market.v1.GetKLinesResponse
+	24, // 47: stocknest.market.v1.MarketService.ListExchanges:output_type -> stocknest.market.v1.ListExchangesResponse
+	21, // 48: stocknest.market.v1.MarketService.AddExchange:output_type -> stocknest.market.v1.AddExchangeResponse
+	22, // 49: stocknest.market.v1.MarketService.SetTradingHours:output_type -> stocknest.market.v1.SetTradingHoursResponse
+	35, // [35:50] is the sub-list for method output_type
+	20, // [20:35] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_stocknest_market_v1_market_proto_init() }
@@ -2943,13 +2818,14 @@ func file_stocknest_market_v1_market_proto_init() {
 	if File_stocknest_market_v1_market_proto != nil {
 		return
 	}
+	file_stocknest_market_v1_market_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stocknest_market_v1_market_proto_rawDesc), len(file_stocknest_market_v1_market_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   42,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

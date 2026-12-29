@@ -9,7 +9,6 @@ import (
 
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
-	"github.com/51open-net/stocknest/pkg/db"
 )
 
 // RunKLineSync works independently of network polling, including lunch breaks
@@ -126,21 +125,14 @@ func (s *Service) settleBatch(ctx context.Context, last *settlement, now time.Ti
 	return nil
 }
 
-func (s *Service) watchedDay(ctx context.Context, userID int64, input, date string, now time.Time) (market.TradingDay, error) {
+func (s *Service) stockDay(ctx context.Context, input, date string, now time.Time) (market.TradingDay, error) {
 	symbol, err := normalize(input)
 	if err != nil {
 		return market.TradingDay{}, market.ErrSymbol
 	}
-	count, err := s.watches.Count(ctx, &model.WatchFilter{UserID: db.Eq(userID), Symbol: db.Eq(symbol)})
+	stock, err := s.findStock(ctx, symbol)
 	if err != nil {
-		return market.TradingDay{}, fmt.Errorf("check watched symbol: %w", err)
-	}
-	if count == 0 {
-		return market.TradingDay{}, market.ErrSymbol
-	}
-	stock, err := s.stocks.FindOne(ctx, &model.StockFilter{Symbol: db.Eq(symbol)})
-	if err != nil {
-		return market.TradingDay{}, fmt.Errorf("find watched stock: %w", err)
+		return market.TradingDay{}, err
 	}
 	e, err := s.exchanges.FindOneByID(ctx, stock.ExchangeID)
 	if err != nil {
@@ -161,8 +153,8 @@ func (s *Service) watchedDay(ctx context.Context, userID int64, input, date stri
 }
 
 // GetMinutes reads stored minutes in chronological order for one exchange-local date.
-func (s *Service) GetMinutes(ctx context.Context, userID int64, input, date string) ([]model.MinuteKLine, error) {
-	day, err := s.watchedDay(ctx, userID, input, date, time.Now())
+func (s *Service) GetMinutes(ctx context.Context, input, date string) ([]model.MinuteKLine, error) {
+	day, err := s.stockDay(ctx, input, date, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -178,11 +170,11 @@ func (s *Service) GetMinutes(ctx context.Context, userID int64, input, date stri
 	return rows, nil
 }
 
-// GetKLines returns one exchange-local date from the caller's watchlist.
-func (s *Service) GetKLines(ctx context.Context, userID int64, input, date string) (market.KLines, error) {
+// GetKLines returns one exchange-local date for a stock in the catalog.
+func (s *Service) GetKLines(ctx context.Context, input, date string) (market.KLines, error) {
 	var result market.KLines
 	now := time.Now()
-	day, err := s.watchedDay(ctx, userID, input, date, now)
+	day, err := s.stockDay(ctx, input, date, now)
 	if err != nil {
 		return result, err
 	}

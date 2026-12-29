@@ -9,15 +9,13 @@ service MarketService {
   rpc ListTaskRuns(ListTaskRunsRequest) returns (ListTaskRunsResponse);
   rpc GetTaskRun(GetTaskRunRequest) returns (GetTaskRunResponse);
   rpc ListStockCollectionStatus(ListStockCollectionStatusRequest) returns (ListStockCollectionStatusResponse);
-  // Shared stock catalog, independent of the caller's watchlist.
   rpc AddStock(AddStockRequest) returns (AddStockResponse);
   rpc ListStocks(ListStocksRequest) returns (ListStocksResponse);
-  rpc ListWatchlist(ListWatchlistRequest) returns (ListWatchlistResponse);
-  rpc FollowStock(FollowStockRequest) returns (FollowStockResponse);
-  rpc UnfollowStock(UnfollowStockRequest) returns (UnfollowStockResponse);
+  rpc SetStockCollection(SetStockCollectionRequest) returns (Stock);
+  rpc ListQuotes(ListQuotesRequest) returns (ListQuotesResponse);
   rpc RefreshQuotes(RefreshQuotesRequest) returns (RefreshQuotesResponse);
   rpc PullMinutes(PullMinutesRequest) returns (PullMinutesResponse);
-  // Read stored minutes for a watched symbol without contacting providers.
+  // Read stored minutes for a stock without contacting providers.
   rpc GetMinutes(GetMinutesRequest) returns (GetMinutesResponse);
   rpc GetKLines(GetKLinesRequest) returns (GetKLinesResponse);
   rpc ListExchanges(ListExchangesRequest) returns (ListExchangesResponse);
@@ -37,12 +35,14 @@ message Stock {
   string symbol = 1;
   string name = 2;
   string currency = 3;
+  bool collection_enabled = 4;
 }
 
 message AddStockResponse {
   string symbol = 1;
   string name = 2;
   string currency = 3;
+  bool collection_enabled = 4;
 }
 
 message GetMinutesRequest {
@@ -78,7 +78,7 @@ message KLine {
 }
 
 message PullMinutesRequest {
-  // Empty selects all stocks watched by the current user.
+  // Empty selects all stocks with collection enabled.
   string symbol = 1;
   // Inclusive, minute-aligned RFC 3339 timestamps.
   string start = 2;
@@ -98,30 +98,17 @@ message MinuteResult {
   string source = 6;
 }
 
-message ListWatchlistRequest {}
-message FollowStockRequest {
+message SetStockCollectionRequest {
   string symbol = 1;
+  optional bool enabled = 2;
 }
-message UnfollowStockRequest {
-  string symbol = 1;
+
+message ListQuotesRequest {}
+message ListQuotesResponse {
+  repeated Quote quotes = 1;
 }
+
 message RefreshQuotesRequest {}
-
-message ListWatchlistResponse {
-  repeated Quote quotes = 1;
-  repeated string failed_symbols = 2;
-}
-
-message FollowStockResponse {
-  repeated Quote quotes = 1;
-  repeated string failed_symbols = 2;
-}
-
-message UnfollowStockResponse {
-  repeated Quote quotes = 1;
-  repeated string failed_symbols = 2;
-}
-
 message RefreshQuotesResponse {
   repeated Quote quotes = 1;
   repeated string failed_symbols = 2;
@@ -209,9 +196,11 @@ message ListTaskRunsRequest {
   int64 start = 4;
   int64 end = 5;
   int32 page = 6;
+  int32 page_size = 7;
 }
 message ListTaskRunsResponse {
   repeated TaskRun runs = 1;
+  int64 total = 2;
 }
 message GetTaskRunRequest {
   int64 id = 1;

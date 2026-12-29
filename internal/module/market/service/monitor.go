@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/51open-net/stocknest/internal/module/market"
@@ -10,7 +9,10 @@ import (
 	"github.com/51open-net/stocknest/pkg/db"
 )
 
-func (s *Service) ListTaskRuns(ctx context.Context, q market.RunQuery) ([]*model.TaskRun, error) {
+func (s *Service) ListTaskRuns(ctx context.Context, q market.RunQuery) ([]*model.TaskRun, int64, error) {
+	if q.PageSize == 0 {
+		q.PageSize = 25
+	}
 	return s.runs.List(ctx, q)
 }
 func (s *Service) GetTaskRun(ctx context.Context, id int64) (*model.TaskRun, []*model.TaskItem, error) {
@@ -133,34 +135,12 @@ func overview(now time.Time, states []*model.TaskState, runs []*model.TaskRun) m
 	return o
 }
 
-func (s *Service) StockStatus(ctx context.Context, userID int64, admin bool) ([]market.StockStatus, error) {
-	var watches []string
-	var err error
-	if admin {
-		watches, err = s.watchSymbols(ctx, nil)
-	} else {
-		watches, err = s.userWatchSymbols(ctx, userID)
-	}
-	if err != nil {
-		return nil, err
-	}
-	symbols := slices.Clone(watches)
-	if admin {
-		stocks, err := s.ListStocks(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, stock := range stocks {
-			if !slices.Contains(watches, stock.Symbol) {
-				symbols = append(symbols, stock.Symbol)
-			}
-		}
-	}
+func (s *Service) StockStatus(ctx context.Context) ([]market.StockStatus, error) {
 	hours, err := s.schedules(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.items.StockStats(ctx, symbols)
+	rows, err := s.items.StockStats(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -169,8 +149,8 @@ func (s *Service) StockStatus(ctx context.Context, userID int64, admin bool) ([]
 		row := &rows[i]
 		h, ok := hours[row.ExchangeID]
 		switch {
-		case !slices.Contains(watches, row.Symbol):
-			row.Status = "unwatched"
+		case !row.CollectionEnabled:
+			row.Status = "disabled"
 		case !ok:
 			row.Status = "unknown"
 		default:

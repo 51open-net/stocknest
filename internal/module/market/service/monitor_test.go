@@ -9,6 +9,37 @@ import (
 	"github.com/51open-net/stocknest/internal/module/market/model"
 )
 
+func TestTaskRunPagination(t *testing.T) {
+	s, conn := testService(t)
+	rows := make([]model.TaskRun, 41)
+	for i := range rows {
+		rows[i] = model.TaskRun{Task: "minutes", Started: time.Unix(1800000000, 0)}
+	}
+	rows[40].Task = "pull"
+	if err := conn.Create(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		page, size    int64
+		length, first int
+	}{
+		{0, 0, 25, 39},
+		{2, 10, 10, 29},
+		{2, 20, 20, 19},
+		{3, 20, 0, 0},
+		{1, 50, 40, 39},
+	} {
+		q := market.RunQuery{Task: "minutes", Page: tc.page, PageSize: tc.size}
+		runs, total, err := s.ListTaskRuns(t.Context(), q)
+		if err != nil || total != 40 || len(runs) != tc.length {
+			t.Fatalf("%+v: got %d of %d, err %v", q, len(runs), total, err)
+		}
+		if len(runs) > 0 && runs[0].ID != rows[tc.first].ID {
+			t.Fatalf("%+v: first ID %d, want %d", q, runs[0].ID, rows[tc.first].ID)
+		}
+	}
+}
+
 func TestMonitorRecords(t *testing.T) {
 	s, conn := testService(t)
 	ctx := t.Context()
@@ -18,9 +49,6 @@ func TestMonitorRecords(t *testing.T) {
 	}
 	stock := model.Stock{ExchangeID: exchange.ID, Symbol: "SH.600519", Name: "测试", Currency: "CNY"}
 	if err := conn.Create(&stock).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := conn.Create(&model.Watch{UserID: 1, Symbol: stock.Symbol}).Error; err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().Truncate(time.Minute)
@@ -42,20 +70,23 @@ func TestMonitorRecords(t *testing.T) {
 		run.add(at, m)
 		run.end(ctx)
 	}
-	runs, err := s.ListTaskRuns(ctx, market.RunQuery{Task: "minutes", Symbol: stock.Symbol, Status: "success"})
-	if err != nil || len(runs) != 1 {
-		t.Fatalf("runs %v %v", runs, err)
+	runs, total, err := s.ListTaskRuns(ctx, market.RunQuery{Task: "minutes", Symbol: stock.Symbol, Status: "success"})
+	if err != nil || len(runs) != 1 || total != 1 {
+		t.Fatalf("runs %v total %d %v", runs, total, err)
 	}
 	_, items, err := s.GetTaskRun(ctx, runs[0].ID)
 	if err != nil || len(items) != 1 || items[0].Status != "fallback_success" || items[0].Fallback == "" {
 		t.Fatalf("items %v %v", items, err)
 	}
-	rows, err := s.StockStatus(ctx, 1, false)
-	if err != nil || len(rows) != 1 || rows[0].Failures != 1 || rows[0].Latest != now.UnixMilli() ||
+	rows, err := s.StockStatus(ctx)
+	if err != nil || len(rows) != 1 || !rows[0].CollectionEnabled || rows[0].Status == "disabled" || rows[0].Failures != 1 || rows[0].Latest != now.UnixMilli() ||
 		rows[0].Success != now.Add(-3*time.Minute).UnixMilli()+123 || rows[0].Attempt != now.Add(-2*time.Minute).UnixMilli()+123 {
 		t.Fatalf("stats %+v %v", rows, err)
 	}
-	if other, err := s.StockStatus(ctx, 2, false); err != nil || len(other) != 0 {
+	if _, err := s.SetStockCollection(ctx, stock.Symbol, false); err != nil {
+		t.Fatal(err)
+	}
+	if other, err := s.StockStatus(ctx); err != nil || len(other) != 1 || other[0].Status != "disabled" || other[0].Latest != now.UnixMilli() {
 		t.Fatalf("other %v %v", other, err)
 	}
 	orphan := &model.TaskRun{Status: "running", Started: now.Add(-5 * time.Minute), Instance: "dead"}

@@ -15,7 +15,7 @@ import (
 	"github.com/51open-net/stocknest/internal/module/user"
 )
 
-func TestMonitorPermissions(t *testing.T) {
+func TestMonitorHTTP(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	users, markets := user.NewMockService(ctrl), market.NewMockService(ctrl)
 	i := do.New()
@@ -27,9 +27,9 @@ func TestMonitorPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check := func(name, method string, want int) {
+	request := func(name, method, body string, want int) string {
 		t.Helper()
-		r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/"+method, strings.NewReader("{}"))
+		r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/"+method, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		if name != "" {
 			session := user.Session{}
@@ -43,6 +43,11 @@ func TestMonitorPermissions(t *testing.T) {
 		if w.Code != want {
 			t.Fatalf("%s %s: %d %s", name, method, w.Code, w.Body)
 		}
+		return w.Body.String()
+	}
+	check := func(name, method string, want int) {
+		t.Helper()
+		request(name, method, "{}", want)
 	}
 	for _, method := range []string{"GetCollectionOverview", "ListTaskRuns", "GetTaskRun", "ListStockCollectionStatus"} {
 		check("", method, 401)
@@ -50,10 +55,16 @@ func TestMonitorPermissions(t *testing.T) {
 			check("reader", method, 403)
 		}
 	}
-	markets.EXPECT().StockStatus(gomock.Any(), int64(7), false)
+	markets.EXPECT().StockStatus(gomock.Any())
 	check("reader", "ListStockCollectionStatus", 200)
-	markets.EXPECT().StockStatus(gomock.Any(), int64(7), true)
+	markets.EXPECT().StockStatus(gomock.Any())
 	check("ops", "ListStockCollectionStatus", 200)
 	markets.EXPECT().CollectionOverview(gomock.Any())
 	check("ops", "GetCollectionOverview", 200)
+	request("ops", "ListTaskRuns", `{"pageSize":12}`, http.StatusBadRequest)
+	markets.EXPECT().ListTaskRuns(gomock.Any(), market.RunQuery{Page: 2, PageSize: 10}).Return(nil, int64(10), nil)
+	body := request("ops", "ListTaskRuns", `{"page":2,"pageSize":10}`, http.StatusOK)
+	if !strings.Contains(body, `"total":"10"`) {
+		t.Fatalf("missing filtered total: %s", body)
+	}
 }

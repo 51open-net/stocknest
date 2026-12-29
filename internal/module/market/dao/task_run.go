@@ -28,12 +28,12 @@ func (d *taskRunDAO) Finish(ctx context.Context, r *model.TaskRun, items []model
 	})
 }
 
-func (d *taskRunDAO) List(ctx context.Context, q market.RunQuery) ([]*model.TaskRun, error) {
+func (d *taskRunDAO) List(ctx context.Context, q market.RunQuery) ([]*model.TaskRun, int64, error) {
 	f := &model.TaskRunFilter{
 		Task:   db.Eq(q.Task, db.OmitIfZero[string]()),
 		Status: db.Eq(q.Status, db.OmitIfZero[string]()),
 	}
-	opts := []db.Option{db.WithOrder("-started,-id", nil), db.WithPaging(q.Page, 25)}
+	var opts []db.Option
 	if q.Start > 0 {
 		f.Started = db.Gte(model.TaskDateTime(time.UnixMilli(q.Start)))
 	}
@@ -43,7 +43,13 @@ func (d *taskRunDAO) List(ctx context.Context, q market.RunQuery) ([]*model.Task
 	if q.Symbol != "" {
 		opts = append(opts, db.WithWhere("EXISTS (SELECT 1 FROM market_task_items i WHERE i.run_id = market_task_runs.id AND i.symbol = ?)", q.Symbol))
 	}
-	return d.Find(ctx, f, opts...)
+	total, err := d.Count(ctx, f, opts...)
+	if err != nil || total == 0 {
+		return nil, 0, err
+	}
+	opts = append(opts, db.WithOrder("-started,-id", nil), db.WithPaging(q.Page, q.PageSize))
+	runs, err := d.Find(ctx, f, opts...)
+	return runs, total, err
 }
 
 // Bound each delete and avoid dialect-specific DELETE LIMIT syntax.

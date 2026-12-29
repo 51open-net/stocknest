@@ -14,7 +14,7 @@ func TestGetMinutes(t *testing.T) {
 	s, conn := testService(t)
 	const symbol = "US.AAPL"
 	stock := testStock(t, conn, symbol)
-	if err := conn.Create(&model.Watch{UserID: 7, Symbol: symbol}).Error; err != nil {
+	if _, err := s.SetStockCollection(t.Context(), symbol, false); err != nil {
 		t.Fatal(err)
 	}
 	// During US daylight saving time, the exchange date starts at 04:00 UTC.
@@ -25,23 +25,23 @@ func TestGetMinutes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rows, err := s.GetMinutes(t.Context(), 7, "AAPL", "2025-07-07")
+	rows, err := s.GetMinutes(t.Context(), "AAPL", "2025-07-07")
 	if err != nil || len(rows) != 2 || !rows[0].OpenTime.Equal(start) || !rows[1].OpenTime.Equal(start.Add(1439*time.Minute)) {
 		t.Fatalf("minutes = %+v, err = %v", rows, err)
 	}
 	for _, tc := range []struct {
-		userID int64
-		date   string
-		want   error
+		input string
+		date  string
+		want  error
 	}{
-		{8, "2025-07-07", market.ErrSymbol},
-		{7, "2025-02-31", market.ErrRange},
-		{7, "9999-12-31", market.ErrRange},
-		{7, "2025-07-01", nil},
+		{"MSFT", "2025-07-07", market.ErrSymbol},
+		{symbol, "2025-02-31", market.ErrRange},
+		{symbol, "9999-12-31", market.ErrRange},
+		{symbol, "2025-07-01", nil},
 	} {
-		rows, err := s.GetMinutes(t.Context(), tc.userID, symbol, tc.date)
+		rows, err := s.GetMinutes(t.Context(), tc.input, tc.date)
 		if !errors.Is(err, tc.want) || len(rows) != 0 {
-			t.Errorf("user %d, date %s: rows = %+v, err = %v", tc.userID, tc.date, rows, err)
+			t.Errorf("stock %s, date %s: rows = %+v, err = %v", tc.input, tc.date, rows, err)
 		}
 	}
 }
@@ -51,7 +51,7 @@ func TestKLineSettlementAndRead(t *testing.T) {
 	s, conn := testService(t)
 	const symbol = "SH.600519"
 	stock := testStock(t, conn, symbol)
-	if err := conn.Create(&model.Watch{UserID: 7, Symbol: symbol}).Error; err != nil {
+	if _, err := s.SetStockCollection(t.Context(), symbol, false); err != nil {
 		t.Fatal(err)
 	}
 	at := func(hour, minute int) time.Time { return time.Date(2025, 1, 6, hour, minute, 0, 0, beijing) }
@@ -65,7 +65,7 @@ func TestKLineSettlementAndRead(t *testing.T) {
 	}
 	check := func(storedHours, storedDays int64, count int, volume int64) {
 		t.Helper()
-		got, err := s.GetKLines(ctx, 7, symbol, "2025-01-06")
+		got, err := s.GetKLines(ctx, symbol, "2025-01-06")
 		if err != nil || len(got.Hours) != count || got.Day == nil || got.Day.Volume != volume || (got.Day.ID != 0) != (storedDays == 1) {
 			t.Fatalf("%v: hours=%+v day=%+v err=%v", now, got.Hours, got.Day, err)
 		}
@@ -120,10 +120,10 @@ func TestKLineSettlementAndRead(t *testing.T) {
 	save(at(10, 35), 9)
 	settle(time.Time{})
 	check(2, 1, 2, 18)
-	if _, err := s.GetKLines(ctx, 8, symbol, "2025-01-06"); !errors.Is(err, market.ErrSymbol) {
+	if _, err := s.GetKLines(ctx, "US.MSFT", "2025-01-06"); !errors.Is(err, market.ErrSymbol) {
 		t.Fatal(err)
 	}
-	if _, err := s.GetKLines(ctx, 7, symbol, "2025-02-31"); !errors.Is(err, market.ErrRange) {
+	if _, err := s.GetKLines(ctx, symbol, "2025-02-31"); !errors.Is(err, market.ErrRange) {
 		t.Fatal(err)
 	}
 }

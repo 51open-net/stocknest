@@ -31,6 +31,30 @@ func testMarketDB(t *testing.T) *gorm.DB {
 	return db
 }
 
+func TestMigrateStockCollection(t *testing.T) {
+	db := testMarketDB(t)
+	if err := db.Exec("ALTER TABLE market_stocks DROP COLUMN collection_enabled").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("INSERT INTO market_stocks (exchange_id, symbol, name, currency) SELECT id, 'US.AAPL', 'Apple', 'USD' FROM market_exchanges WHERE code='US'").Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []bool{true, false} {
+		if err := dao.Migrate(db); err != nil {
+			t.Fatal(err)
+		}
+		var stock model.Stock
+		if err := db.First(&stock, "symbol = ?", "US.AAPL").Error; err != nil || stock.CollectionEnabled != want {
+			t.Fatalf("migrated stock = %+v, want enabled=%v, err=%v", stock, want, err)
+		}
+		if want {
+			if err := db.Model(&stock).Update("collection_enabled", false).Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
 func TestMigrateTaskStateID(t *testing.T) {
 	db := testMarketDB(t)
 	if err := db.Migrator().DropTable(&model.TaskState{}); err != nil {
@@ -109,15 +133,15 @@ func TestMigrateTaskTimes(t *testing.T) {
 	at := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	start := at.Add(123 * time.Millisecond)
 	runs := dao.NewTaskRunDao(db)
-	rows, err := runs.List(t.Context(), market.RunQuery{Start: start.UnixMilli(), End: start.UnixMilli() + 1})
-	if err != nil || len(rows) != 1 {
-		t.Fatalf("inclusive start: %v %v", rows, err)
+	rows, total, err := runs.List(t.Context(), market.RunQuery{Start: start.UnixMilli(), End: start.UnixMilli() + 1})
+	if err != nil || len(rows) != 1 || total != 1 {
+		t.Fatalf("inclusive start: %v total %d %v", rows, total, err)
 	}
 	if r := rows[0]; r.ID != 7 || r.Scheduled != at || r.Started != start || !r.Finished.IsZero() {
 		t.Fatalf("migrated run = %+v", r)
 	}
-	if rows, err := runs.List(t.Context(), market.RunQuery{End: start.UnixMilli()}); err != nil || len(rows) != 0 {
-		t.Fatalf("exclusive end: %v %v", rows, err)
+	if rows, total, err := runs.List(t.Context(), market.RunQuery{End: start.UnixMilli()}); err != nil || len(rows) != 0 || total != 0 {
+		t.Fatalf("exclusive end: %v total %d %v", rows, total, err)
 	}
 	var item model.TaskItem
 	if err := db.First(&item, 9).Error; err != nil {

@@ -1,4 +1,4 @@
-import type { Exchange, MinuteResult, Quote, Stock, WatchlistMethod } from '../types/market'
+import type { Exchange, MinuteResult, Quote, Stock } from '../types/market'
 
 export async function marketRequest<T>(method: string, body: object = {}, connectionError?: string, fallback = '请求失败，请重试'): Promise<T> {
   const response = await fetch('/stocknest.market.v1.MarketService/' + method, {
@@ -32,8 +32,12 @@ export function setTradingHours({ code, sessions }: Exchange) {
   return marketRequest<Exchange>('SetTradingHours', { code, sessions })
 }
 
-export function requestWatchlist(method: WatchlistMethod, symbol?: string) {
-  return marketRequest<{ quotes?: Quote[]; failedSymbols?: string[] }>(method, { symbol }, '无法连接行情服务')
+export function setStockCollection(symbol: string, enabled: boolean) {
+  return marketRequest<Stock>('SetStockCollection', { symbol, enabled }, '无法连接股票库', '无法更新采集设置')
+}
+
+export function requestQuotes(method: 'ListQuotes' | 'RefreshQuotes') {
+  return marketRequest<{ quotes?: Quote[]; failedSymbols?: string[] }>(method, {})
 }
 
 export function pullMinutes(symbol: string, start: string, end: string) {

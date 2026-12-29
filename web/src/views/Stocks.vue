@@ -1,10 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Database, Plus, RefreshCw } from '@lucide/vue'
-import { addStock, listStocks } from '../api/market'
-import type { Stock } from '../types/market'
+import { computed, onMounted, ref } from 'vue'
+import { ChevronRight, Database, Plus, RefreshCw, X } from '@lucide/vue'
+import { addStock, listExchanges, listStocks, setStockCollection } from '../api/market'
+import DataTable from '../components/DataTable.vue'
+import type { Exchange, Stock } from '../types/market'
 
 const stocks = ref<Stock[]>([])
+const exchanges = ref(new Map<string, Exchange>())
+const loadingExchanges = ref(false)
+const exchangeError = ref(false)
+const details = ref<HTMLDialogElement>()
+const selectedCode = ref('')
+const selected = computed(() => exchanges.value.get(selectedCode.value))
+const rows = computed(() => stocks.value.map(stock => {
+  const code = stock.symbol.split('.')[0]
+  return { stock, code, market: exchanges.value.get(code)?.name ?? code }
+}))
 const input = ref<HTMLInputElement>()
 const symbol = ref('')
 const loading = ref(false)
@@ -12,6 +23,41 @@ const loaded = ref(false)
 const saving = ref(false)
 const error = ref('')
 const status = ref('')
+
+const updating = ref(new Set<string>())
+
+async function toggleCollection(stock: Stock) {
+  if (updating.value.has(stock.symbol)) return
+  updating.value.add(stock.symbol)
+  error.value = status.value = ''
+  try {
+    const updated = await setStockCollection(stock.symbol, !stock.collectionEnabled)
+    stock.collectionEnabled = !!updated.collectionEnabled
+    status.value = stock.name + (stock.collectionEnabled ? '已开启采集' : '已停用采集')
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '无法更新采集设置'
+  } finally {
+    updating.value.delete(stock.symbol)
+  }
+}
+
+async function loadExchanges() {
+  loadingExchanges.value = true
+  exchangeError.value = false
+  try {
+    const data = await listExchanges()
+    exchanges.value = new Map(data.exchanges?.map(e => [e.code, e]))
+  } catch {
+    exchangeError.value = true
+  } finally {
+    loadingExchanges.value = false
+  }
+}
+
+function showExchange(code: string) {
+  selectedCode.value = code
+  details.value?.showModal()
+}
 
 async function load() {
   loading.value = true
@@ -49,6 +95,7 @@ async function add() {
 
 onMounted(() => {
   input.value?.focus()
+  loadExchanges()
   load()
 })
 </script>
@@ -72,14 +119,43 @@ onMounted(() => {
     <div v-else-if="!stocks.length" class="empty-table">
       <Database :size="30" /><p>股票库暂无股票</p>
     </div>
-    <table v-else>
-      <thead><tr><th>股票代码</th><th>名称</th><th>币种</th></tr></thead>
-      <tbody>
-        <tr v-for="stock in stocks" :key="stock.symbol">
-          <th scope="row">{{ stock.symbol }}</th><td>{{ stock.name }}</td><td>{{ stock.currency }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <DataTable v-else :columns="['股票代码', '名称', '所属市场', '币种', '数据采集']">
+      <tr v-for="{ stock, code, market } in rows" :key="stock.symbol">
+        <th scope="row">{{ stock.symbol }}</th>
+        <td>{{ stock.name }}</td>
+        <td>
+          <button class="market-link" aria-haspopup="dialog" :aria-label="'查看' + market + '市场详情'" @click="showExchange(code)">
+            {{ market }}<ChevronRight :size="14" />
+          </button>
+        </td>
+        <td>{{ stock.currency }}</td>
+        <td>
+          <button class="collection" role="switch" :aria-label="stock.symbol + ' 数据采集'"
+            :aria-checked="!!stock.collectionEnabled" :disabled="updating.has(stock.symbol)"
+            @click="toggleCollection(stock)">
+            <span aria-hidden="true"></span>{{ stock.collectionEnabled ? '开启' : '关闭' }}
+          </button>
+        </td>
+      </tr>
+    </DataTable>
+    <dialog ref="details" class="panel" aria-labelledby="market-title">
+      <header>
+        <h2 id="market-title">市场详情</h2>
+        <button class="icon-button" aria-label="关闭" @click="details?.close()"><X :size="18" /></button>
+      </header>
+      <dl v-if="selected">
+        <dt>市场名称</dt><dd>{{ selected.name }}</dd>
+        <dt>市场代码</dt><dd>{{ selected.code }}</dd>
+        <dt>当地时区</dt><dd>{{ selected.timeZone }}</dd>
+        <dt>交易时段（当地）</dt>
+        <dd><div v-for="s in selected.sessions" :key="s.open">{{ s.open }} – {{ s.close }}</div></dd>
+      </dl>
+      <p v-else-if="loadingExchanges" role="status">正在加载市场详情…</p>
+      <div v-else>
+        <p role="alert">{{ exchangeError ? '无法加载市场详情' : '暂无 ' + selectedCode + ' 市场资料' }}</p>
+        <button class="secondary-button" @click="loadExchanges"><RefreshCw :size="14" />重试</button>
+      </div>
+    </dialog>
   </section>
 </template>
 
@@ -90,11 +166,26 @@ input { flex: 1; min-width: 0; height: 38px; padding: 0 10px; color: var(--ink);
 input:focus { outline: 2px solid var(--positive); }
 button:disabled { cursor: default; opacity: .55; }
 form + p { margin-top: 12px; }
-h2 { margin: 28px 0 12px; font-size: 16px; }
-small, thead th { color: var(--muted); font-weight: 500; font-size: 12px; }
-small { margin-left: 6px; }
-table { width: 100%; border-collapse: collapse; text-align: left; background: var(--panel); }
-th, td { padding: 13px 12px; border-bottom: 1px solid var(--line); }
-th, td:last-child { white-space: nowrap; }
-td { overflow-wrap: anywhere; }
+h2 { font-size: 16px; }
+.stocks > h2 { margin: 28px 0 12px; }
+small { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 12px; }
+.collection { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: -7px 0; padding: 0; border: 0; background: transparent; font-size: 12px; color: var(--muted); }
+.collection span { width: 30px; padding: 3px; border-radius: 10px; background: var(--muted); }
+.collection span::before { content: ''; display: block; width: 12px; height: 12px; border-radius: 50%; background: white; }
+.collection[aria-checked="true"] { color: var(--positive); }
+.collection[aria-checked="true"] span { background: currentColor; }
+.collection[aria-checked="true"] span::before { transform: translateX(12px); }
+.market-link { display: inline-flex; align-items: center; gap: 3px; min-height: 32px; margin: -7px 0; padding: 0; border: 0; color: var(--positive); background: transparent; text-align: left; }
+.market-link svg { flex: none; }
+.market-link:hover { text-decoration: underline; }
+dialog { width: min(380px, calc(100% - 24px)); color: var(--ink); overflow-wrap: anywhere; }
+dialog::backdrop { background: rgba(20,39,35,.42); }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin: 0; line-height: 1.7; }
+dt { color: var(--muted); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.secondary-button { margin-top: 12px; }
+@media (max-width: 560px) {
+  .collection { flex-direction: column; gap: 2px; }
+}
 </style>

@@ -6,21 +6,23 @@ import (
 	"github.com/51open-net/stocknest/pkg/db"
 )
 
-// Stock is shared across accounts and independent of personal watchlists.
+// Stock is shared across accounts.
 type Stock struct {
-	ID         int64     `gorm:"primaryKey;autoIncrement"`
-	ExchangeID int64     `gorm:"not null;index:idx_exchange_id"`
-	Exchange   *Exchange `gorm:"foreignKey:ExchangeID"`
-	Symbol     string    `gorm:"size:16;not null;uniqueIndex:uk_symbol"`
-	Name       string    `gorm:"size:128;not null"`
-	Currency   string    `gorm:"size:3;not null"`
-	CreatedAt  time.Time
+	ID                int64     `gorm:"primaryKey;autoIncrement"`
+	ExchangeID        int64     `gorm:"not null;index:idx_exchange_id"`
+	Exchange          *Exchange `gorm:"foreignKey:ExchangeID"`
+	Symbol            string    `gorm:"size:16;not null;uniqueIndex:uk_symbol"`
+	Name              string    `gorm:"size:128;not null"`
+	Currency          string    `gorm:"size:3;not null"`
+	CollectionEnabled bool      `gorm:"not null;default:true"`
+	CreatedAt         time.Time
 }
 
 func (Stock) TableName() string { return "market_stocks" }
 
 type StockFilter struct {
-	ID         db.F[int64]
-	ExchangeID db.F[int64]
-	Symbol     db.F[string]
+	ID                db.F[int64]
+	ExchangeID        db.F[int64]
+	Symbol            db.F[string]
+	CollectionEnabled db.F[bool]
 }
