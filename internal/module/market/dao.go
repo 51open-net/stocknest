@@ -13,6 +13,7 @@ import (
 type ExchangeDAO interface {
 	Find(context.Context, *model.ExchangeFilter, ...db.Option) ([]*model.Exchange, error)
 	FindOne(context.Context, *model.ExchangeFilter, ...db.Option) (*model.Exchange, error)
+	FindOneByID(context.Context, int64) (*model.Exchange, error)
 	Create(context.Context, *model.Exchange, ...db.Option) error
 	Save(context.Context, *model.Exchange, ...db.Option) error
 }
@@ -25,9 +26,10 @@ type StockDAO interface {
 
 type WatchDAO interface {
 	Follow(ctx context.Context, userID int64, stock *model.Stock, q model.Quote) error
+	Create(context.Context, *model.Watch, ...db.Option) error
+	Find(context.Context, *model.WatchFilter, ...db.Option) ([]*model.Watch, error)
+	Count(context.Context, *model.WatchFilter, ...db.Option) (int64, error)
 	Delete(context.Context, *model.WatchFilter) (int64, error)
-	Symbols(ctx context.Context, userID int64) ([]string, error)
-	AllSymbols(ctx context.Context) ([]string, error)
 }
 
 type QuoteDAO interface {
@@ -36,10 +38,10 @@ type QuoteDAO interface {
 }
 
 type MinuteKLineDAO interface {
-	LastMinute(ctx context.Context, stockID int64) (time.Time, error)
+	Find(context.Context, *model.KLineFilter, ...db.Option) ([]*model.MinuteKLine, error)
 	SaveMinutes(ctx context.Context, rows []model.MinuteKLine) error
 	WithKLines(ctx context.Context, write bool, fn func(KLineTx) error) error
-	MinuteStocks(ctx context.Context) ([]model.Stock, error)
+	MinuteStocks(ctx context.Context) ([]*model.Stock, error)
 	MinuteHours(ctx context.Context, stockID int64, since time.Time) ([]time.Time, error)
 }
 
@@ -59,6 +61,7 @@ type HourKLineDAO interface {
 
 type TaskRunDAO interface {
 	Create(context.Context, *model.TaskRun, ...db.Option) error
+	Save(context.Context, *model.TaskRun, ...db.Option) error
 	Finish(context.Context, *model.TaskRun, []model.TaskItem) error
 	Find(context.Context, *model.TaskRunFilter, ...db.Option) ([]*model.TaskRun, error)
 	FindOneByID(context.Context, int64) (*model.TaskRun, error)
@@ -75,6 +78,7 @@ type TaskItemDAO interface {
 type TaskStateDAO interface {
 	Save(context.Context, *model.TaskState, ...db.Option) error
 	Find(context.Context, *model.TaskStateFilter, ...db.Option) ([]*model.TaskState, error)
+	Delete(context.Context, *model.TaskStateFilter) (int64, error)
 }
 
 type DayKLineDAO interface {

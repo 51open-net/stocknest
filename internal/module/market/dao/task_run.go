@@ -2,11 +2,13 @@ package dao
 
 import (
 	"context"
+	"time"
+
+	"gorm.io/gorm"
+
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
 	"github.com/51open-net/stocknest/pkg/db"
-	"gorm.io/gorm"
-	"time"
 )
 
 type taskRunDAO struct {
@@ -16,25 +18,24 @@ type taskRunDAO struct {
 func NewTaskRunDao(conn *gorm.DB) market.TaskRunDAO {
 	return &taskRunDAO{db.NewBaseDAO[model.TaskRun, model.TaskRunFilter](conn)}
 }
+
 func (d *taskRunDAO) Finish(ctx context.Context, r *model.TaskRun, items []model.TaskItem) error {
 	return d.Transaction(ctx, func(tx *gorm.DB) error {
 		if err := NewTaskItemDao(tx).CreateInBatches(ctx, items, 200); err != nil {
 			return err
 		}
-		return tx.Save(r).Error
+		return NewTaskRunDao(tx).Save(ctx, r)
 	})
 }
+
 func (d *taskRunDAO) List(ctx context.Context, q market.RunQuery) ([]*model.TaskRun, error) {
-	f := &model.TaskRunFilter{}
-	if q.Task != "" {
-		f.Task = db.Eq(q.Task)
-	}
-	if q.Status != "" {
-		f.Status = db.Eq(q.Status)
+	f := &model.TaskRunFilter{
+		Task:   db.Eq(q.Task, db.OmitIfZero[string]()),
+		Status: db.Eq(q.Status, db.OmitIfZero[string]()),
 	}
 	opts := []db.Option{db.WithOrder("-started,-id", nil), db.WithPaging(q.Page, 25)}
 	if q.Start > 0 {
-		opts = append(opts, db.WithWhere("started >= ?", model.TaskDateTime(time.UnixMilli(q.Start))))
+		f.Started = db.Gte(model.TaskDateTime(time.UnixMilli(q.Start)))
 	}
 	if q.End > 0 {
 		opts = append(opts, db.WithWhere("started < ?", model.TaskDateTime(time.UnixMilli(q.End))))
@@ -70,6 +71,9 @@ func (d *taskRunDAO) Maintain(ctx context.Context, now int64) error {
 				}
 			}
 		}
-		return tx.Where("heartbeat < ?", model.TaskDateTime(at.Add(-90*day))).Delete(&model.TaskState{}).Error
+		_, err := NewTaskStateDao(tx).Delete(ctx, &model.TaskStateFilter{
+			Heartbeat: db.Lt(model.TaskDateTime(at.Add(-90 * day))),
+		})
+		return err
 	})
 }

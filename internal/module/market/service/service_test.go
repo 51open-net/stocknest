@@ -112,6 +112,28 @@ func TestStockCatalogIndependentOfWatches(t *testing.T) {
 	}
 }
 
+func TestWatchSymbolScope(t *testing.T) {
+	ctx := t.Context()
+	s, _ := testService(t)
+	for _, watch := range []model.Watch{
+		{UserID: 1, Symbol: "US.AAPL"}, {UserID: 1, Symbol: "HK.00700"},
+		{UserID: 2, Symbol: "US.AAPL"}, {UserID: 2, Symbol: "SH.600519"},
+	} {
+		if err := s.watches.Create(ctx, &watch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := s.userWatchSymbols(ctx, 1); err != nil || !slices.Equal(got, []string{"HK.00700", "US.AAPL"}) {
+		t.Fatalf("user symbols = %v, %v", got, err)
+	}
+	if got, err := s.watchSymbols(ctx, nil); err != nil || !slices.Equal(got, []string{"HK.00700", "SH.600519", "US.AAPL"}) {
+		t.Fatalf("all symbols = %v, %v", got, err)
+	}
+	if _, err := s.GetMinutes(ctx, 1, "SH.600519", ""); !errors.Is(err, market.ErrSymbol) {
+		t.Fatalf("another user's stock: %v", err)
+	}
+}
+
 func TestWatchlist(t *testing.T) {
 	ctx := t.Context()
 	s, db := testService(t)
@@ -197,7 +219,7 @@ func TestBadQuotes(t *testing.T) {
 			t.Errorf("accepted %q", invalid)
 		}
 	}
-	symbols, err := s.watches.Symbols(ctx, 1)
+	symbols, err := s.userWatchSymbols(ctx, 1)
 	if err != nil || len(symbols) != 0 {
 		t.Fatalf("bad watch %v %v", symbols, err)
 	}

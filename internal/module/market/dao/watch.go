@@ -22,33 +22,14 @@ func NewWatchDao(conn *gorm.DB) market.WatchDAO {
 // Follow commits the stock, watch and first quote together.
 func (d *watchDAO) Follow(ctx context.Context, userID int64, stock *model.Stock, q model.Quote) error {
 	return d.Transaction(ctx, func(tx *gorm.DB) error {
-		if err := NewStockDao(tx).Create(ctx, stock, db.WithClauses(clause.OnConflict{DoNothing: true})); err != nil {
+		ignoreDuplicate := db.WithClauses(clause.OnConflict{DoNothing: true})
+		if err := NewStockDao(tx).Create(ctx, stock, ignoreDuplicate); err != nil {
 			return err
 		}
 		watch := model.Watch{UserID: userID, Symbol: q.Symbol}
-		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&watch).Error; err != nil {
+		if err := NewWatchDao(tx).Create(ctx, &watch, ignoreDuplicate); err != nil {
 			return err
 		}
 		return NewQuoteDao(tx).SaveQuotes(ctx, []model.Quote{q})
 	})
-}
-
-func (d *watchDAO) Symbols(ctx context.Context, userID int64) ([]string, error) {
-	return d.symbols(ctx, &model.WatchFilter{UserID: db.Eq(userID)})
-}
-
-func (d *watchDAO) AllSymbols(ctx context.Context) ([]string, error) {
-	return d.symbols(ctx, nil, db.WithGroup("symbol"))
-}
-
-func (d *watchDAO) symbols(ctx context.Context, filter *model.WatchFilter, opts ...db.Option) ([]string, error) {
-	rows, err := d.Find(ctx, filter, append(opts, db.WithField("symbol"), db.WithOrder("symbol", nil))...)
-	if err != nil {
-		return nil, err
-	}
-	symbols := make([]string, len(rows))
-	for i, row := range rows {
-		symbols[i] = row.Symbol
-	}
-	return symbols, nil
 }

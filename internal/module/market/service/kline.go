@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"slices"
 	"time"
 
 	"github.com/51open-net/stocknest/internal/module/market"
@@ -132,18 +131,18 @@ func (s *Service) watchedDay(ctx context.Context, userID int64, input, date stri
 	if err != nil {
 		return market.TradingDay{}, market.ErrSymbol
 	}
-	symbols, err := s.watches.Symbols(ctx, userID)
+	count, err := s.watches.Count(ctx, &model.WatchFilter{UserID: db.Eq(userID), Symbol: db.Eq(symbol)})
 	if err != nil {
-		return market.TradingDay{}, fmt.Errorf("list watched symbols: %w", err)
+		return market.TradingDay{}, fmt.Errorf("check watched symbol: %w", err)
 	}
-	if !slices.Contains(symbols, symbol) {
+	if count == 0 {
 		return market.TradingDay{}, market.ErrSymbol
 	}
 	stock, err := s.stocks.FindOne(ctx, &model.StockFilter{Symbol: db.Eq(symbol)})
 	if err != nil {
 		return market.TradingDay{}, fmt.Errorf("find watched stock: %w", err)
 	}
-	e, err := s.exchanges.FindOne(ctx, &model.ExchangeFilter{ID: db.Eq(stock.ExchangeID)})
+	e, err := s.exchanges.FindOneByID(ctx, stock.ExchangeID)
 	if err != nil {
 		return market.TradingDay{}, fmt.Errorf("find stock exchange: %w", err)
 	}

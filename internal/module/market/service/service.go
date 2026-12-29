@@ -137,9 +137,25 @@ func (s *Service) Unfollow(ctx context.Context, userID int64, input string) erro
 	return err
 }
 
+func (s *Service) userWatchSymbols(ctx context.Context, userID int64) ([]string, error) {
+	return s.watchSymbols(ctx, &model.WatchFilter{UserID: db.Eq(userID)})
+}
+
+func (s *Service) watchSymbols(ctx context.Context, filter *model.WatchFilter) ([]string, error) {
+	rows, err := s.watches.Find(ctx, filter, db.WithField("DISTINCT symbol"), db.WithOrder("symbol", nil))
+	if err != nil {
+		return nil, err
+	}
+	symbols := make([]string, len(rows))
+	for i, row := range rows {
+		symbols[i] = row.Symbol
+	}
+	return symbols, nil
+}
+
 // Refresh keeps the last known price for missing or invalid quotes.
 func (s *Service) Refresh(ctx context.Context, userID int64) ([]string, error) {
-	symbols, err := s.watches.Symbols(ctx, userID)
+	symbols, err := s.userWatchSymbols(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list watched symbols: %w", err)
 	}

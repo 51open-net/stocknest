@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/samber/lo"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"gorm.io/gorm/schema"
 
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
@@ -21,14 +23,6 @@ type minuteKLineDAO struct {
 
 func NewMinuteKLineDao(conn *gorm.DB, aggregator market.KLineAggregator) market.MinuteKLineDAO {
 	return &minuteKLineDAO{BaseDAO: db.NewBaseDAO[model.MinuteKLine, model.KLineFilter](conn), conn: conn, aggregator: aggregator}
-}
-
-func (d *minuteKLineDAO) LastMinute(ctx context.Context, stockID int64) (time.Time, error) {
-	rows, err := d.Find(ctx, &model.KLineFilter{StockID: db.Eq(stockID)}, db.WithField("open_time"), db.WithOrder("-open_time", nil), db.WithPaging(1, 1))
-	if err != nil || len(rows) == 0 {
-		return time.Time{}, err
-	}
-	return rows[0].OpenTime, nil
 }
 
 func (d *minuteKLineDAO) SaveMinutes(ctx context.Context, rows []model.MinuteKLine) error {
@@ -59,10 +53,8 @@ func (d *minuteKLineDAO) WithKLines(ctx context.Context, write bool, fn func(mar
 	return d.Transaction(ctx, func(tx *gorm.DB) error { return fn(klineTx{tx, write}) })
 }
 
-func (d *minuteKLineDAO) MinuteStocks(ctx context.Context) ([]model.Stock, error) {
-	var stocks []model.Stock
-	err := d.conn.WithContext(ctx).Where("id IN (?)", d.conn.Model(&model.MinuteKLine{}).Select("stock_id")).Find(&stocks).Error
-	return stocks, err
+func (d *minuteKLineDAO) MinuteStocks(ctx context.Context) ([]*model.Stock, error) {
+	return NewStockDao(d.conn).Find(ctx, nil, db.WithWhere("id IN (SELECT stock_id FROM market_kline_minute)"))
 }
 
 // SUBSTR operates on UTC DATETIME text in both MySQL and SQLite.
@@ -86,33 +78,34 @@ func (d *minuteKLineDAO) MinuteHours(ctx context.Context, stockID int64, since t
 	return hours, nil
 }
 
-func (t klineTx) query(stockID int64, start, end time.Time) *gorm.DB {
-	q := t.tx.Where("stock_id = ? AND open_time >= ? AND open_time < ?", stockID, start.UTC().Format(time.DateTime), end.UTC().Format(time.DateTime)).Order("open_time")
-	if t.write {
-		q = q.Clauses(clause.Locking{Strength: "UPDATE"})
+func findKLines[T schema.Tabler](t klineTx, stockID int64, start, end time.Time, opts ...db.Option) ([]*T, error) {
+	filter := &model.KLineFilter{
+		StockID:  db.Eq(stockID),
+		OpenTime: db.Gte(start.UTC().Format(time.DateTime)),
 	}
-	return q
+	opts = append(opts, db.WithWhere("open_time < ?", end.UTC().Format(time.DateTime)), db.WithOrder("open_time", nil))
+	if t.write {
+		opts = append(opts, db.WithClauses(clause.Locking{Strength: "UPDATE"}))
+	}
+	return db.NewBaseDAO[T, model.KLineFilter](t.tx).Find(t.tx.Statement.Context, filter, opts...)
 }
 
 func (t klineTx) Minutes(stockID int64, start, end time.Time) ([]model.MinuteKLine, error) {
-	var rows []model.MinuteKLine
-	err := t.query(stockID, start, end).Find(&rows).Error
-	return rows, err
+	rows, err := findKLines[model.MinuteKLine](t, stockID, start, end)
+	return lo.FromSlicePtr(rows), err
 }
 
 func (t klineTx) Hours(day market.TradingDay) ([]model.HourKLine, error) {
-	var rows []model.HourKLine
-	err := t.query(day.StockID, day.Start, day.End).Find(&rows).Error
-	return rows, err
+	rows, err := findKLines[model.HourKLine](t, day.StockID, day.Start, day.End)
+	return lo.FromSlicePtr(rows), err
 }
 
 func (t klineTx) Day(day market.TradingDay) (*model.DayKLine, error) {
-	var rows []model.DayKLine
-	err := t.query(day.StockID, day.Start, day.End).Limit(1).Find(&rows).Error
+	rows, err := findKLines[model.DayKLine](t, day.StockID, day.Start, day.End, db.WithPaging(1, 1))
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	return &rows[0], nil
+	return rows[0], nil
 }
 
 func aggregateUpsert() db.Option {

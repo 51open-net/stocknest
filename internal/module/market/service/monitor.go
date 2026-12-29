@@ -137,9 +137,9 @@ func (s *Service) StockStatus(ctx context.Context, userID int64, admin bool) ([]
 	var watches []string
 	var err error
 	if admin {
-		watches, err = s.watches.AllSymbols(ctx)
+		watches, err = s.watchSymbols(ctx, nil)
 	} else {
-		watches, err = s.watches.Symbols(ctx, userID)
+		watches, err = s.userWatchSymbols(ctx, userID)
 	}
 	if err != nil {
 		return nil, err

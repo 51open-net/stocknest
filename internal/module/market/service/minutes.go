@@ -17,7 +17,7 @@ func (s *Service) PullMinutes(ctx context.Context, userID int64, input string, s
 	if start.IsZero() || start.After(end) || end.After(time.Now()) || !start.Equal(start.Truncate(time.Minute)) || !end.Equal(end.Truncate(time.Minute)) {
 		return nil, market.ErrRange
 	}
-	symbols, err := s.watches.Symbols(ctx, userID)
+	symbols, err := s.userWatchSymbols(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list watched symbols: %w", err)
 	}
@@ -90,6 +90,15 @@ func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, en
 	return result
 }
 
+func (s *Service) lastMinute(ctx context.Context, stockID int64) (time.Time, error) {
+	rows, err := s.minutes.Find(ctx, &model.KLineFilter{StockID: db.Eq(stockID)},
+		db.WithField("open_time"), db.WithOrder("-open_time", nil), db.WithPaging(1, 1))
+	if err != nil || len(rows) == 0 {
+		return time.Time{}, err
+	}
+	return rows[0].OpenTime, nil
+}
+
 // RunMinuteSync serializes ticks and stops before the database is closed.
 func (s *Service) RunMinuteSync(ctx context.Context, logger *slog.Logger) {
 	ticker := time.NewTicker(time.Minute)
@@ -107,7 +116,7 @@ func (s *Service) RunMinuteSync(ctx context.Context, logger *slog.Logger) {
 func (s *Service) syncWatched(ctx context.Context, logger *slog.Logger, now, planned time.Time) {
 	run := s.begin(ctx, "minutes", "timer", 0, planned)
 	defer run.end(ctx)
-	symbols, err := s.watches.AllSymbols(ctx)
+	symbols, err := s.watchSymbols(ctx, nil)
 	if err != nil {
 		run.Message = "读取自选股失败"
 		logger.Error("list stocks for minute sync", "error", err)
@@ -139,7 +148,7 @@ func (s *Service) syncWatched(ctx context.Context, logger *slog.Logger, now, pla
 		// Fetch the full current session to recover from downtime, and recheck
 		// the last stored minute because its price may still have been moving.
 		start := sessions.at(now, sessions.sessions[0].open)
-		last, err := s.minutes.LastMinute(ctx, stock.ID)
+		last, err := s.lastMinute(ctx, stock.ID)
 		if err != nil {
 			run.add(began, market.MinuteResult{Symbol: symbol, Err: err, ErrorStage: "读取最新分钟失败"})
 			logger.Error("read last minute", "symbol", symbol, "error", err)

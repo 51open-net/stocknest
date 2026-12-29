@@ -22,7 +22,7 @@ func TestFollowRollsBackOnQuoteFailure(t *testing.T) {
 	if err := watches.Follow(t.Context(), 7, &model.Stock{Symbol: quote.Symbol, ExchangeID: e.ID}, quote); err == nil {
 		t.Fatal("expected quote insert to fail")
 	}
-	if symbols, err := watches.Symbols(t.Context(), 7); err != nil || len(symbols) != 0 {
-		t.Fatalf("watch not rolled back: %v, %v", symbols, err)
+	if count, err := watches.Count(t.Context(), nil); err != nil || count != 0 {
+		t.Fatalf("watch not rolled back: %d, %v", count, err)
 	}
 }

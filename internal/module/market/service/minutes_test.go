@@ -79,7 +79,7 @@ func TestMinutePull(t *testing.T) {
 	days = "1"
 	calls = 0
 	s.syncWatched(ctx, slog.Default(), at.Add(3*time.Minute), at.Add(3*time.Minute))
-	last, err := s.minutes.LastMinute(ctx, stock.ID)
+	last, err := s.lastMinute(ctx, stock.ID)
 	if err != nil || calls != 1 || !last.Equal(at.Add(2*time.Minute)) {
 		t.Fatalf("%v calls=%d err=%v", last, calls, err)
 	}
