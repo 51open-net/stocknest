@@ -1,4 +1,4 @@
-package service
+package provider
 
 import (
 	"context"
@@ -14,7 +14,19 @@ import (
 	"github.com/51open-net/stocknest/internal/module/market/model"
 )
 
-var beijing = model.ExchangeZone("CNY")
+// Eastmoney fetches minute bars from the Eastmoney trends API.
+type Eastmoney struct {
+	client *http.Client
+}
+
+// NewEastmoney creates an Eastmoney minute-bar provider.
+func NewEastmoney(client *http.Client) *Eastmoney {
+	return &Eastmoney{client: clientOrDefault(client)}
+}
+
+func (p *Eastmoney) Name() string { return "eastmoney" }
+
+var _ Provider = (*Eastmoney)(nil)
 
 type trendResponse struct {
 	RC   int `json:"rc"`
@@ -25,8 +37,8 @@ type trendResponse struct {
 	} `json:"data"`
 }
 
-func (s *Service) fetchMinutes(ctx context.Context, symbol string, days int) ([]string, error) {
-	exchange, code, ok := strings.Cut(symbol, ".")
+func (p *Eastmoney) FetchMinutes(ctx context.Context, stock *model.Stock, start, end time.Time, days int) ([]model.MinuteKLine, error) {
+	exchange, code, ok := strings.Cut(stock.Symbol, ".")
 	if !ok {
 		return nil, market.ErrSymbol
 	}
@@ -38,7 +50,7 @@ func (s *Service) fetchMinutes(ctx context.Context, symbol string, days int) ([]
 		if err != nil {
 			return nil, err
 		}
-		resp, err := s.client.Do(req)
+		resp, err := p.client.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("request minute data: %w", err)
 		}
@@ -58,38 +70,38 @@ func (s *Service) fetchMinutes(ctx context.Context, symbol string, days int) ([]
 		if payload.RC != 0 || data.Code != code || data.Market != id {
 			return nil, market.ErrUnavailable
 		}
-		return data.Trends, nil
+		return parseEastmoneyMinutes(stock.ID, data.Trends, start, end)
 	}
 	return nil, market.ErrUnavailable
 }
 
 // Eastmoney timestamps are in Beijing time, including US sessions.
-func parseMinutes(stockID int64, lines []string, start, end time.Time) ([]model.MinuteKLine, error) {
+func parseEastmoneyMinutes(stockID int64, lines []string, start, end time.Time) ([]model.MinuteKLine, error) {
 	var rows []model.MinuteKLine
 	for _, line := range lines {
-		f := strings.Split(line, ",")
-		if len(f) < 6 {
+		fields := strings.Split(line, ",")
+		if len(fields) < 6 {
 			return nil, market.ErrUnavailable
 		}
-		at, err := time.ParseInLocation("2006-01-02 15:04", f[0], beijing)
+		at, err := time.ParseInLocation("2006-01-02 15:04", fields[0], model.ExchangeZone("CNY"))
 		if err != nil {
 			return nil, market.ErrUnavailable
 		}
 		if at.Before(start) || at.After(end) {
 			continue
 		}
-		for _, price := range f[1:5] {
-			if !decimal.MatchString(price) {
+		for _, price := range fields[1:5] {
+			if !decimalPattern.MatchString(price) {
 				return nil, market.ErrUnavailable
 			}
 		}
-		n, err := strconv.ParseInt(f[5], 10, 64)
-		if err != nil || n < 0 || strings.Trim(f[2], "0.") == "" {
+		n, err := strconv.ParseInt(fields[5], 10, 64)
+		if err != nil || n < 0 || strings.Trim(fields[2], "0.") == "" {
 			return nil, market.ErrUnavailable
 		}
-		row := model.MinuteKLine{StockID: stockID, OpenTime: at.UTC(), Close: f[2], High: &f[3], Low: &f[4], Volume: n, Source: "eastmoney"}
-		if strings.Trim(f[1], "0.") != "" {
-			row.Open = &f[1]
+		row := model.MinuteKLine{StockID: stockID, OpenTime: at.UTC(), Close: fields[2], High: &fields[3], Low: &fields[4], Volume: n, Source: "eastmoney"}
+		if strings.Trim(fields[1], "0.") != "" {
+			row.Open = &fields[1]
 		}
 		if len(rows) > 0 && !rows[len(rows)-1].OpenTime.Before(at) {
 			return nil, market.ErrUnavailable

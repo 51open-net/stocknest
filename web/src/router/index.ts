@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import Exchanges from '../views/Exchanges.vue'
 import Monitor from '../views/Monitor.vue'
 import Stocks from '../views/Stocks.vue'
+import StockKLine from '../views/StockKLine.vue'
 
 function monitorPage(path: string, title: string, icon: LucideIcon, admin: boolean) {
   return {
@@ -11,6 +12,13 @@ function monitorPage(path: string, title: string, icon: LucideIcon, admin: boole
     meta: { title, subtitle: '北京时间', icon, monitor: true, admin },
   }
 }
+
+const quoteDetailRoute = {
+  path: '/quotes/:symbol',
+  name: 'quote-detail',
+  components: { default: StockKLine },
+  meta: { title: '股票 K 线', subtitle: '小时线 · 交易所当地日期', icon: ChartCandlestick },
+} as const
 
 export const pages = [
   monitorPage('/monitor/overview', '运行概览', Activity, true),
@@ -40,6 +48,7 @@ export function createAppRouter(history = createWebHistory()) {
     history,
     routes: [
       ...pages,
+      quoteDetailRoute,
       { path: '/', redirect: '/quotes' },
       { path: '/:pathMatch(.*)*', redirect: '/quotes' },
     ],

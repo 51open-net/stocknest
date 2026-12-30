@@ -202,3 +202,56 @@ func TestGetMinutesHTTP(t *testing.T) {
 		t.Fatalf("minute = %+v", got)
 	}
 }
+
+func TestPullMinutesHTTP(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	users := user.NewMockService(ctrl)
+	markets := market.NewMockService(ctrl)
+	i := do.New()
+	defer i.Shutdown()
+	do.ProvideValue(i, config.Config{})
+	do.ProvideValue[user.Service](i, users)
+	do.ProvideValue[market.Service](i, markets)
+	handler, err := Route(i, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := func(cookie, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/PullMinutes", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if cookie != "" {
+			r.AddCookie(&http.Cookie{Name: "stocknest_session", Value: cookie})
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	if w := request("", `{"symbol":"SH.600519","start":"2025-01-06T01:30:00Z","end":"2025-01-06T01:31:00Z"}`); w.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous request: %d %s", w.Code, w.Body)
+	}
+	session := user.Session{}
+	session.User.ID = 7
+	users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
+	markets.EXPECT().PullMinutes(gomock.Any(), int64(7), "SH.600519", gomock.Any(), gomock.Any()).Return([]market.MinuteResult{{
+		Symbol: "SH.600519", Count: 2, First: time.Date(2025, 1, 6, 1, 30, 0, 0, time.UTC), Last: time.Date(2025, 1, 6, 1, 31, 0, 0, time.UTC), Source: "eastmoney",
+	}}, nil)
+	w := request("session", `{"symbol":"SH.600519","start":"2025-01-06T01:30:00Z","end":"2025-01-06T01:31:00Z"}`)
+	var out struct {
+		Results []struct {
+			Symbol, First, Last, Source string
+			Count                       int
+		}
+	}
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &out) != nil || len(out.Results) != 1 {
+		t.Fatalf("response: %d %s", w.Code, w.Body)
+	}
+	if got := out.Results[0]; got.Symbol != "SH.600519" || got.Count != 2 || got.Source != "eastmoney" || got.First != "2025-01-06T01:30:00Z" || got.Last != "2025-01-06T01:31:00Z" {
+		t.Fatalf("result = %+v", got)
+	}
+	users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
+	markets.EXPECT().PullMinutes(gomock.Any(), int64(7), "SH.600519,US.AAPL", gomock.Any(), gomock.Any()).Return([]market.MinuteResult{{Symbol: "SH.600519"}, {Symbol: "US.AAPL"}}, nil)
+	w = request("session", `{"symbols":["SH.600519","US.AAPL"],"start":"2025-01-06T01:30:00Z","end":"2025-01-06T01:31:00Z"}`)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"symbol":"US.AAPL"`) {
+		t.Fatalf("multiple response: %d %s", w.Code, w.Body)
+	}
+}

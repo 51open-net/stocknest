@@ -2,17 +2,55 @@ package service
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
+	"github.com/51open-net/stocknest/internal/module/market/service/provider"
 )
+
+type orderedProvider struct {
+	name string
+	err  error
+	rows []model.MinuteKLine
+	seen *[]string
+}
+
+func (p orderedProvider) Name() string { return p.name }
+
+func (p orderedProvider) FetchMinutes(context.Context, *model.Stock, time.Time, time.Time, int) ([]model.MinuteKLine, error) {
+	*p.seen = append(*p.seen, p.name)
+	return p.rows, p.err
+}
+
+var _ provider.Provider = orderedProvider{}
+
+func TestMinuteSyncUsesExchangeSourceOrder(t *testing.T) {
+	s, conn := testService(t)
+	ctx := t.Context()
+	stock := testStock(t, conn, "SH.600519")
+	seen := []string{}
+	at := time.Date(2025, 1, 6, 9, 30, 0, 0, beijing).UTC()
+	s.providers = []provider.Provider{
+		orderedProvider{name: "primary", err: market.ErrUnavailable, seen: &seen},
+		orderedProvider{name: "backup", rows: []model.MinuteKLine{{StockID: stock.ID, OpenTime: at, Close: "12", Volume: 1, Source: "backup"}}, seen: &seen},
+	}
+	if _, err := s.SetExchangeSettings(ctx, "SH", []model.TradingSession{{Open: "09:30", Close: "15:00"}}, "primary", []string{"backup"}); err != nil {
+		t.Fatal(err)
+	}
+	result := s.syncMinutes(ctx, stock, at, at, 1)
+	if result.Err != nil || result.Source != "backup" || result.Count != 1 || !slices.Equal(seen, []string{"primary", "backup"}) {
+		t.Fatalf("result=%+v seen=%v", result, seen)
+	}
+}
 
 func TestMinuteSync(t *testing.T) {
 	s, db := testService(t)
@@ -79,6 +117,56 @@ func TestMinuteSync(t *testing.T) {
 	ctx, cancel := context.WithCancel(ctx)
 	cancel()
 	s.RunMinuteSync(ctx, slog.Default())
+}
+
+func TestPullMinutesUsesEnabledStocks(t *testing.T) {
+	s, conn := testService(t)
+	ctx := t.Context()
+	stock := testStock(t, conn, "SH.600519")
+	stock2 := testStock(t, conn, "SH.600000")
+	testStock(t, conn, "US.AAPL")
+	if _, err := s.SetStockCollection(ctx, "AAPL", false); err != nil {
+		t.Fatal(err)
+	}
+	const data = `{"rc":0,"data":{"code":"600519","market":1,"trends":["2025-01-06 09:30,0.00,12,12,12,30","2025-01-06 09:31,12,13,13,11,10"]}}`
+	calls := 0
+	s.client.Transport = transport(func(req *http.Request) (*http.Response, error) {
+		calls++
+		if req.URL.Host != "push2his.eastmoney.com" {
+			return nil, market.ErrUnavailable
+		}
+		if req.URL.Query().Get("ndays") != "5" {
+			t.Fatalf("unexpected query: %s", req.URL.RawQuery)
+		}
+		response := data
+		switch req.URL.Query().Get("secid") {
+		case "1.600519":
+		case "1.600000":
+			response = strings.Replace(data, "600519", "600000", 1)
+		default:
+			t.Fatalf("unexpected query: %s", req.URL.RawQuery)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(response))}, nil
+	})
+	start := time.Date(2025, 1, 6, 9, 30, 0, 0, beijing)
+	results, err := s.PullMinutes(ctx, 1, "600519", start, start.Add(time.Minute))
+	if err != nil || len(results) != 1 || results[0].Count != 2 || calls != 1 || results[0].Symbol != stock.Symbol {
+		t.Fatalf("results=%+v err=%v calls=%d", results, err, calls)
+	}
+	results, err = s.PullMinutes(ctx, 1, stock.Symbol+","+stock2.Symbol, start, start.Add(time.Minute))
+	seen := map[string]bool{}
+	for _, result := range results {
+		seen[result.Symbol] = result.Count == 2
+	}
+	if err != nil || len(results) != 2 || !seen[stock.Symbol] || !seen[stock2.Symbol] || calls != 3 {
+		t.Fatalf("multiple results=%+v err=%v calls=%d", results, err, calls)
+	}
+	if _, err := s.PullMinutes(ctx, 1, "AAPL", start, start); !errors.Is(err, market.ErrSymbol) {
+		t.Fatalf("disabled stock error = %v", err)
+	}
+	if _, err := s.PullMinutes(ctx, 1, "600519", start.Add(time.Second), start); !errors.Is(err, market.ErrRange) {
+		t.Fatalf("invalid range error = %v", err)
+	}
 }
 
 func TestSessionActive(t *testing.T) {

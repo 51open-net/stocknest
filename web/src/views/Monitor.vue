@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { ChevronLeft, ChevronRight, History, RefreshCw, RotateCcw, Search, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Download, History, RefreshCw, RotateCcw, Search, X } from '@lucide/vue'
 import { getCollectionOverview, getTaskRun, listStockCollectionStatus, listTaskRuns } from '../api/monitor'
 import DataTable from '../components/DataTable.vue'
 import DateRangePicker from '../components/DateRangePicker.vue'
 import AppMessage from '../components/AppMessage.vue'
+import MinutePull from '../components/MinutePull.vue'
 import { errorMessage, notify } from '../stores/messages'
 import { labels, tasks } from '../constants/monitor'
 import type { Stock, Run, Overview, Detail } from '../types/monitor'
@@ -23,6 +24,7 @@ const stocks = ref<Stock[]>([])
 const runs = ref<Run[]>([])
 const detail = ref<Detail>()
 const drawer = ref<HTMLDialogElement>()
+const minutePull = ref<InstanceType<typeof MinutePull>>()
 const keyword = ref('')
 const filter = ref(route.query.filter === 'issues' ? 'issues' : '')
 const task = ref('')
@@ -268,7 +270,8 @@ onUnmounted(() => { generation++; clearInterval(timer) })
         <tr v-for="s in visible" :key="s.symbol">
           <th scope="row">{{ s.symbol }}<small>{{ s.name }}</small></th><td :class="s.status">{{ labels[s.status] }}</td>
           <td>{{ stamp(s.attempt) }}</td><td>{{ stamp(s.success) }}</td><td>{{ stamp(s.latest) }}</td><td>{{ s.failures ?? 0 }}</td>
-          <td><button v-if="admin" @click="router.push({ path: '/monitor/runs', query: { symbol: s.symbol } })"><History :size="14"/>历史</button></td>
+          <td><button v-if="admin" @click="router.push({ path: '/monitor/runs', query: { symbol: s.symbol } })"><History :size="14"/>历史</button>
+            <button v-if="s.status !== 'disabled'" @click="minutePull?.open(s.symbol)"><Download :size="14"/>补拉</button></td>
         </tr>
       </DataTable>
       <AppMessage v-if="!error && !busy && !visible.length">暂无符合条件的股票</AppMessage>
@@ -290,6 +293,7 @@ onUnmounted(() => { generation++; clearInterval(timer) })
         <AppMessage v-else>{{ detail.run.status === 'running' ? '任务进行中，结束后生成明细' : '暂无明细，股票明细保留 14 天' }}</AppMessage>
       </template>
     </dialog>
+    <MinutePull ref="minutePull" :stocks="stocks" />
   </section>
 </template>
 

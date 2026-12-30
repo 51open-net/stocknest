@@ -20,6 +20,9 @@ func TestExchangeSettings(t *testing.T) {
 	if err != nil || e.Code != "JP" {
 		t.Fatalf("add exchange: %+v %v", e, err)
 	}
+	if e.PrimarySource != "eastmoney" || len(e.BackupSources) != 2 || e.SourcesConfigured {
+		t.Fatalf("default sources: %+v", e)
+	}
 	if _, err := s.AddExchange(ctx, jp); !errors.Is(err, market.ErrExchangeExists) {
 		t.Fatal(err)
 	}
@@ -32,6 +35,25 @@ func TestExchangeSettings(t *testing.T) {
 	}
 	if _, err := s.SetTradingHours(ctx, "sh", sessions); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := s.SetExchangeSettings(ctx, "SH", sessions, "tencent", []string{"eastmoney", "yahoo"}); err != nil {
+		t.Fatal(err)
+	}
+	configured, err := s.ListExchanges(ctx)
+	var sh *model.Exchange
+	for _, row := range configured {
+		if row.Code == "SH" {
+			sh = row
+		}
+	}
+	if err != nil || sh == nil || sh.PrimarySource != "tencent" || !slices.Equal(sh.BackupSources, []string{"eastmoney", "yahoo"}) || !sh.SourcesConfigured {
+		t.Fatalf("configured sources: %+v %v", configured, err)
+	}
+	if _, err := s.SetExchangeSettings(ctx, "SH", sessions, "tencent", []string{"tencent"}); !errors.Is(err, market.ErrDataSources) {
+		t.Fatalf("duplicate source accepted: %v", err)
+	}
+	if _, err := s.SetExchangeSettings(ctx, "SH", sessions, "unknown", nil); !errors.Is(err, market.ErrDataSources) {
+		t.Fatalf("unknown source accepted: %v", err)
 	}
 	for _, rows := range [][]model.TradingSession{
 		nil, {{Open: "9:30", Close: "16:00"}}, {{Open: "09:30", Close: "24:00"}},

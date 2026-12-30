@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -152,6 +153,43 @@ func (s *MarketService) GetKLines(ctx context.Context, req *marketv1.GetKLinesRe
 	}
 	if lines.Day != nil {
 		out.Day = klineMessage(model.MinuteKLine(*lines.Day))
+	}
+	return out, nil
+}
+
+func (s *MarketService) PullMinutes(ctx context.Context, req *marketv1.PullMinutesRequest) (*marketv1.PullMinutesResponse, error) {
+	id, err := currentUserID(ctx, s.users)
+	if err != nil {
+		return nil, err
+	}
+	start, startErr := time.Parse(time.RFC3339, req.GetStart())
+	end, endErr := time.Parse(time.RFC3339, req.GetEnd())
+	if startErr != nil || endErr != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请填写完整的起止时间")
+	}
+	input := req.GetSymbol()
+	if len(req.GetSymbols()) > 0 {
+		input = strings.Join(req.GetSymbols(), ",")
+	}
+	rows, err := s.market.PullMinutes(ctx, id, input, start, end)
+	switch {
+	case errors.Is(err, market.ErrRange):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请按分钟选择有效区间，结束时间不能晚于当前时间")
+	case errors.Is(err, market.ErrSymbol):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请选择已开启采集的股票")
+	case err != nil:
+		return nil, connect.NewError(connect.CodeInternal, "无法加载股票库")
+	}
+	out := &marketv1.PullMinutesResponse{}
+	for _, r := range rows {
+		row := &marketv1.MinuteResult{Symbol: r.Symbol, Count: int32(r.Count), Source: r.Source}
+		if r.Err != nil {
+			row.Error = "拉取或保存失败，请稍后重试"
+		} else if r.Count > 0 {
+			row.First = r.First.Format(time.RFC3339)
+			row.Last = r.Last.Format(time.RFC3339)
+		}
+		out.Results = append(out.Results, row)
 	}
 	return out, nil
 }

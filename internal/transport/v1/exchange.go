@@ -12,7 +12,11 @@ import (
 )
 
 func exchangeMessage(e *model.Exchange) *marketv1.Exchange {
-	out := &marketv1.Exchange{Code: e.Code, Name: e.Name, TimeZone: e.TimeZone}
+	backups := e.BackupSources
+	if !e.SourcesConfigured {
+		backups = nil
+	}
+	out := &marketv1.Exchange{Code: e.Code, Name: e.Name, TimeZone: e.TimeZone, PrimarySource: e.PrimarySource, BackupSources: append([]string(nil), backups...)}
 	for _, session := range e.Sessions {
 		out.Sessions = append(out.Sessions, &marketv1.TradingSession{Open: session.Open, Close: session.Close})
 	}
@@ -48,22 +52,30 @@ func (s *MarketService) AddExchange(ctx context.Context, req *marketv1.AddExchan
 	}
 	e, err := exchangeResult(s.market.AddExchange(ctx, model.Exchange{
 		Code: req.GetCode(), Name: req.GetName(), TimeZone: req.GetTimeZone(), Sessions: tradingSessions(req.GetSessions()),
+		PrimarySource: req.GetPrimarySource(), BackupSources: req.GetBackupSources(),
 	}))
 	if err != nil {
 		return nil, err
 	}
-	return &marketv1.AddExchangeResponse{Code: e.Code, Name: e.Name, TimeZone: e.TimeZone, Sessions: e.Sessions}, nil
+	return &marketv1.AddExchangeResponse{Code: e.Code, Name: e.Name, TimeZone: e.TimeZone, Sessions: e.Sessions, PrimarySource: e.PrimarySource, BackupSources: e.BackupSources}, nil
 }
 
 func (s *MarketService) SetTradingHours(ctx context.Context, req *marketv1.SetTradingHoursRequest) (*marketv1.SetTradingHoursResponse, error) {
 	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	e, err := exchangeResult(s.market.SetTradingHours(ctx, req.GetCode(), tradingSessions(req.GetSessions())))
+	var result *model.Exchange
+	var err error
+	if req.GetPrimarySource() != "" || len(req.GetBackupSources()) > 0 {
+		result, err = s.market.SetExchangeSettings(ctx, req.GetCode(), tradingSessions(req.GetSessions()), req.GetPrimarySource(), req.GetBackupSources())
+	} else {
+		result, err = s.market.SetTradingHours(ctx, req.GetCode(), tradingSessions(req.GetSessions()))
+	}
+	e, err := exchangeResult(result, err)
 	if err != nil {
 		return nil, err
 	}
-	return &marketv1.SetTradingHoursResponse{Code: e.Code, Name: e.Name, TimeZone: e.TimeZone, Sessions: e.Sessions}, nil
+	return &marketv1.SetTradingHoursResponse{Code: e.Code, Name: e.Name, TimeZone: e.TimeZone, Sessions: e.Sessions, PrimarySource: e.PrimarySource, BackupSources: e.BackupSources}, nil
 }
 
 func exchangeResult(e *model.Exchange, err error) (*marketv1.Exchange, error) {
@@ -76,6 +88,8 @@ func exchangeResult(e *model.Exchange, err error) (*marketv1.Exchange, error) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "请检查市场代码、名称和时区")
 	case errors.Is(err, market.ErrTradingHours):
 		return nil, connect.NewError(connect.CodeInvalidArgument, "请按时间顺序填写当天的开市和闭市时间，时段不能重叠")
+	case errors.Is(err, market.ErrDataSources):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请选择有效且不重复的行情源")
 	default:
 		return nil, connect.NewError(connect.CodeInternal, "交易市场保存失败，请稍后重试")
 	}

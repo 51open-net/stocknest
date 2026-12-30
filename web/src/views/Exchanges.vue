@@ -16,6 +16,12 @@ const saving = ref(false)
 const error = ref('')
 const loadFailed = ref(false)
 const zones = ['Asia/Shanghai', 'Asia/Hong_Kong', 'America/New_York', 'Asia/Tokyo', 'Asia/Singapore', 'Europe/London', 'UTC']
+const sources = [
+  { value: 'eastmoney', label: '东方财富' },
+  { value: 'yahoo', label: 'Yahoo Finance' },
+  { value: 'tencent', label: '腾讯财经' },
+]
+const sourceLabel = (value: string) => sources.find(source => source.value === value)?.label ?? value
 
 async function load() {
   loading.value = true
@@ -33,8 +39,15 @@ async function load() {
 async function edit(row?: Exchange) {
   error.value = ''
   creating.value = !row
-  draft.value = row ? { ...row, sessions: row.sessions.map(s => ({ ...s })) }
-    : { code: '', name: '', timeZone: 'Asia/Shanghai', sessions: [{ open: '09:30', close: '16:00' }] }
+  draft.value = row ? {
+    ...row,
+    sessions: row.sessions.map(s => ({ ...s })),
+    primarySource: row.primarySource || 'eastmoney',
+    backupSources: [...(row.backupSources ?? [])],
+  } : {
+    code: '', name: '', timeZone: 'Asia/Shanghai', sessions: [{ open: '09:30', close: '16:00' }],
+    primarySource: 'eastmoney', backupSources: ['yahoo', 'tencent'],
+  }
   await nextTick()
   editor.value?.showModal()
 }
@@ -46,6 +59,7 @@ async function save() {
     error.value = '开市时间须早于闭市时间，各时段须按顺序填写且不能重叠'
     return
   }
+  draft.value.backupSources = draft.value.backupSources.filter(source => source !== draft.value?.primarySource)
   saving.value = true
   error.value = ''
   try {
@@ -56,7 +70,7 @@ async function save() {
     if (index < 0) exchanges.value.push(saved)
     else exchanges.value[index] = saved
     editor.value?.close()
-    notify('success', creating.value ? '已添加市场 ' + saved.name : saved.name + '交易时段已保存')
+    notify('success', creating.value ? '已添加市场 ' + saved.name : saved.name + '市场设置已保存')
   } catch (e) {
     error.value = errorMessage(e, '保存失败，请稍后重试')
   } finally {
@@ -82,10 +96,9 @@ onMounted(load)
         <th scope="row">{{ row.name }}<small>{{ row.code }}</small></th>
         <td>{{ row.timeZone }}</td>
         <td><div v-for="s in row.sessions" :key="s.open">{{ s.open }} – {{ s.close }}</div></td>
-        <td v-if="['SH', 'SZ', 'HK', 'US'].includes(row.code)" class="positive-text">已接入</td>
-        <td v-else class="muted">未接入行情</td>
+        <td><strong>{{ sourceLabel(row.primarySource || 'eastmoney') }}</strong><small v-if="row.backupSources?.length">备用：{{ row.backupSources.map(sourceLabel).join('、') }}</small></td>
         <td>
-          <button class="secondary-button" :aria-label="row.name + '设置时段'" @click="edit(row)"><Clock3 :size="14" />设置时段</button>
+          <button class="secondary-button" :aria-label="row.name + '设置市场'" @click="edit(row)"><Clock3 :size="14" />设置市场</button>
         </td>
       </tr>
     </DataTable>
@@ -93,7 +106,7 @@ onMounted(load)
     <dialog ref="editor" class="panel" aria-labelledby="editor-title" @cancel="saving && $event.preventDefault()">
       <form v-if="draft" @submit.prevent="save">
         <div class="toolbar">
-          <h2 id="editor-title">{{ creating ? '新增市场' : draft.name + ' · 设置时段' }}</h2>
+          <h2 id="editor-title">{{ creating ? '新增市场' : draft.name + ' · 设置市场' }}</h2>
           <button type="button" class="icon-button" aria-label="关闭" :disabled="saving" @click="editor?.close()"><X :size="18" /></button>
         </div>
         <fieldset :disabled="saving">
@@ -105,6 +118,18 @@ onMounted(load)
             <datalist id="zones"><option v-for="zone in zones" :key="zone" :value="zone" /></datalist>
           </template>
           <p v-else class="muted">{{ draft.code }} · {{ draft.timeZone }}</p>
+          <label>主行情源
+            <select v-model="draft.primarySource" @change="draft.backupSources = draft.backupSources.filter(source => source !== draft?.primarySource)">
+              <option v-for="source in sources" :key="source.value" :value="source.value">{{ source.label }}</option>
+            </select>
+          </label>
+          <fieldset class="backup-sources">
+            <legend>备用行情源</legend>
+            <label v-for="source in sources" :key="source.value" class="checkbox-label">
+              <input v-model="draft.backupSources" type="checkbox" :value="source.value" :disabled="source.value === draft.primarySource" />
+              {{ source.label }}
+            </label>
+          </fieldset>
           <div v-for="(s, i) in draft.sessions" :key="i" class="session">
             <label>开市时间<input v-model="s.open" required type="time" /></label>
             <label>闭市时间<input v-model="s.close" required type="time" /></label>
@@ -136,7 +161,12 @@ fieldset { display: grid; gap: 16px; border: none; padding: 0; margin: 0; min-wi
 fieldset > button { justify-self: start; }
 label { display: grid; gap: 7px; font-size: 12px; min-width: 0; }
 input { width: 100%; min-width: 0; height: 38px; padding: 0 8px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; background: white; font-size: 14px; }
+select { width: 100%; min-width: 0; height: 38px; padding: 0 8px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; background: white; font-size: 14px; }
 input:focus { outline: 2px solid var(--positive); }
+.backup-sources { display: flex; flex-wrap: wrap; gap: 10px 16px; border: none; padding: 0; margin: 0; }
+.backup-sources legend { width: 100%; font-size: 12px; }
+.checkbox-label { display: flex; align-items: center; gap: 7px; }
+.checkbox-label input { width: 16px; height: 16px; }
 .session { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: end; gap: 9px; }
 form .app-message { margin-top: 14px; }
 footer { justify-content: flex-end; margin: 22px 0 0; }

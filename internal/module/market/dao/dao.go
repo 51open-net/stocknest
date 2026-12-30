@@ -32,11 +32,35 @@ func Migrate(conn *gorm.DB) error {
 
 func seedExchanges(conn *gorm.DB) error {
 	mainland := []model.TradingSession{{Open: "09:30", Close: "11:30"}, {Open: "13:00", Close: "15:00"}}
+	primary, backups := model.DefaultSources()
 	exchanges := []model.Exchange{
-		{Code: "SH", Name: "上海证券交易所", TimeZone: "Asia/Shanghai", Sessions: mainland},
-		{Code: "SZ", Name: "深圳证券交易所", TimeZone: "Asia/Shanghai", Sessions: mainland},
-		{Code: "HK", Name: "港股", TimeZone: "Asia/Hong_Kong", Sessions: []model.TradingSession{{Open: "09:30", Close: "12:00"}, {Open: "13:00", Close: "16:00"}}},
-		{Code: "US", Name: "美股", TimeZone: "America/New_York", Sessions: []model.TradingSession{{Open: "09:30", Close: "16:00"}}},
+		{Code: "SH", Name: "上海证券交易所", TimeZone: "Asia/Shanghai", Sessions: mainland, PrimarySource: primary, BackupSources: backups, SourcesConfigured: false},
+		{Code: "SZ", Name: "深圳证券交易所", TimeZone: "Asia/Shanghai", Sessions: mainland, PrimarySource: primary, BackupSources: backups, SourcesConfigured: false},
+		{Code: "HK", Name: "港股", TimeZone: "Asia/Hong_Kong", Sessions: []model.TradingSession{{Open: "09:30", Close: "12:00"}, {Open: "13:00", Close: "16:00"}}, PrimarySource: primary, BackupSources: backups, SourcesConfigured: false},
+		{Code: "US", Name: "美股", TimeZone: "America/New_York", Sessions: []model.TradingSession{{Open: "09:30", Close: "16:00"}}, PrimarySource: primary, BackupSources: backups, SourcesConfigured: false},
 	}
-	return conn.Clauses(clause.OnConflict{DoNothing: true}).Create(&exchanges).Error
+	if err := conn.Clauses(clause.OnConflict{DoNothing: true}).Create(&exchanges).Error; err != nil {
+		return err
+	}
+	// Existing installations predate per-exchange source settings. Populate
+	// only blank settings so customized provider orders remain untouched.
+	var existing []model.Exchange
+	if err := conn.Find(&existing).Error; err != nil {
+		return err
+	}
+	for i := range existing {
+		if existing[i].PrimarySource != "" && existing[i].BackupSources != nil {
+			continue
+		}
+		if existing[i].PrimarySource == "" {
+			existing[i].PrimarySource = primary
+		}
+		if existing[i].BackupSources == nil {
+			existing[i].BackupSources = backups
+		}
+		if err := conn.Save(&existing[i]).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }

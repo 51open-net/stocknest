@@ -17,7 +17,6 @@ import (
 func TestCommandConfigFlag(t *testing.T) {
 	for _, args := range [][]string{
 		{"user", "create", "alice", "--password-stdin"},
-		{"user", "add", "alice", "--password-stdin"},
 		{"db", "migrate"},
 	} {
 		t.Run(strings.Join(args[:2], " "), func(t *testing.T) {
@@ -116,7 +115,7 @@ func TestUserCreate(t *testing.T) {
 		wantErr   string
 	}{
 		{"create", []string{"create", "alice", "--password-stdin"}, " secret password \r\n", nil, ""},
-		{"duplicate", []string{"add", "alice", "--password-stdin"}, " secret password \n", duplicate, duplicate.Error()},
+		{"duplicate", []string{"create", "alice", "--password-stdin"}, " secret password \n", duplicate, duplicate.Error()},
 		{"empty", []string{"create", "alice", "--password-stdin"}, "", nil, "password is required"},
 		{"no terminal", []string{"create", "alice"}, "", nil, "--password-stdin"},
 	} {

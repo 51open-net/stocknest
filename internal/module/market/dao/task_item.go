@@ -24,7 +24,8 @@ func (d *taskItemDAO) StockStats(ctx context.Context) ([]market.StockStatus, err
 	var result []market.StockStatus
 	var rows []struct {
 		market.StockStatus
-		OpenTime, LastAttempt, LastSuccess time.Time `gorm:"type:datetime(3);serializer:task_utc"`
+		OpenTime                 time.Time `gorm:"type:datetime(3);serializer:market_utc"`
+		LastAttempt, LastSuccess time.Time `gorm:"type:datetime(3);serializer:task_local"`
 	}
 	if err := d.conn.WithContext(ctx).Raw(`SELECT s.symbol,s.exchange_id,s.name,s.collection_enabled,
  (SELECT MAX(open_time) FROM market_kline_minute WHERE stock_id=s.id) AS open_time,

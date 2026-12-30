@@ -23,6 +23,7 @@ func (s *Service) ListExchanges(ctx context.Context) ([]*model.Exchange, error) 
 }
 
 func (s *Service) AddExchange(ctx context.Context, e model.Exchange) (*model.Exchange, error) {
+	sourcesConfigured := strings.TrimSpace(e.PrimarySource) != "" || len(e.BackupSources) > 0
 	e.Code = strings.ToUpper(strings.TrimSpace(e.Code))
 	e.Name = strings.TrimSpace(e.Name)
 	e.TimeZone = strings.TrimSpace(e.TimeZone)
@@ -35,6 +36,12 @@ func (s *Service) AddExchange(ctx context.Context, e model.Exchange) (*model.Exc
 	if _, err := parseSessions(e.Sessions); err != nil {
 		return nil, market.ErrTradingHours
 	}
+	var err error
+	e.PrimarySource, e.BackupSources, err = s.normalizeSources(e.PrimarySource, e.BackupSources)
+	if err != nil {
+		return nil, err
+	}
+	e.SourcesConfigured = sourcesConfigured
 	existing, err := s.exchanges.Find(ctx, &model.ExchangeFilter{Code: db.Eq(e.Code)})
 	if err != nil {
 		return nil, fmt.Errorf("check exchange: %w", err)
@@ -63,11 +70,78 @@ func (s *Service) SetTradingHours(ctx context.Context, code string, sessions []m
 	if err != nil {
 		return nil, fmt.Errorf("find exchange: %w", err)
 	}
+	return s.saveExchangeSettings(ctx, e, sessions, e.PrimarySource, e.BackupSources)
+}
+
+// SetExchangeSettings updates an exchange's trading hours and provider order
+// in one write, so a market cannot be left with half of a settings change.
+func (s *Service) SetExchangeSettings(ctx context.Context, code string, sessions []model.TradingSession, primarySource string, backupSources []string) (*model.Exchange, error) {
+	if _, err := parseSessions(sessions); err != nil {
+		return nil, market.ErrTradingHours
+	}
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if !exchangeCode.MatchString(code) {
+		return nil, market.ErrExchange
+	}
+	e, err := s.exchanges.FindOne(ctx, &model.ExchangeFilter{Code: db.Eq(code)})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, market.ErrExchange
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find exchange: %w", err)
+	}
+	e.SourcesConfigured = true
+	return s.saveExchangeSettings(ctx, e, sessions, primarySource, backupSources)
+}
+
+func (s *Service) saveExchangeSettings(ctx context.Context, e *model.Exchange, sessions []model.TradingSession, primarySource string, backupSources []string) (*model.Exchange, error) {
+	primarySource, backupSources, err := s.normalizeSources(primarySource, backupSources)
+	if err != nil {
+		return nil, err
+	}
 	e.Sessions = sessions
+	e.PrimarySource = primarySource
+	e.BackupSources = backupSources
 	if err := s.exchanges.Save(ctx, e); err != nil {
-		return nil, fmt.Errorf("save trading hours: %w", err)
+		return nil, fmt.Errorf("save exchange settings: %w", err)
 	}
 	return e, nil
+}
+
+func (s *Service) normalizeSources(primary string, backups []string) (string, []string, error) {
+	if strings.TrimSpace(primary) == "" && len(backups) == 0 {
+		primary, backups = model.DefaultSources()
+	}
+	primary = strings.ToLower(strings.TrimSpace(primary))
+	if !s.hasProvider(primary) {
+		return "", nil, market.ErrDataSources
+	}
+	seen := map[string]struct{}{primary: {}}
+	result := make([]string, 0, len(backups))
+	for _, raw := range backups {
+		source := strings.ToLower(strings.TrimSpace(raw))
+		if source == "" {
+			return "", nil, market.ErrDataSources
+		}
+		if !s.hasProvider(source) {
+			return "", nil, market.ErrDataSources
+		}
+		if _, ok := seen[source]; ok {
+			return "", nil, market.ErrDataSources
+		}
+		seen[source] = struct{}{}
+		result = append(result, source)
+	}
+	return primary, result, nil
+}
+
+func (s *Service) hasProvider(name string) bool {
+	for _, source := range s.providers {
+		if source.Name() == name {
+			return true
+		}
+	}
+	return false
 }
 
 func symbolExchange(symbol string) string {

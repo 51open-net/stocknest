@@ -45,6 +45,8 @@ const (
 	MarketServiceSetStockCollectionProcedure = "/stocknest.market.v1.MarketService/SetStockCollection"
 	// MarketServiceListQuotesProcedure is the procedure name of the MarketService's ListQuotes RPC.
 	MarketServiceListQuotesProcedure = "/stocknest.market.v1.MarketService/ListQuotes"
+	// MarketServicePullMinutesProcedure is the procedure name of the MarketService's PullMinutes RPC.
+	MarketServicePullMinutesProcedure = "/stocknest.market.v1.MarketService/PullMinutes"
 	// MarketServiceGetMinutesProcedure is the procedure name of the MarketService's GetMinutes RPC.
 	MarketServiceGetMinutesProcedure = "/stocknest.market.v1.MarketService/GetMinutes"
 	// MarketServiceGetKLinesProcedure is the procedure name of the MarketService's GetKLines RPC.
@@ -127,6 +129,13 @@ var (
 			Procedure:  MarketServiceListQuotesProcedure,
 		}
 	})
+	marketServicePullMinutesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_stocknest_market_v1_market_proto.Services().ByName("MarketService").Methods().ByName("PullMinutes"),
+			Procedure:  MarketServicePullMinutesProcedure,
+		}
+	})
 	marketServiceGetMinutesSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -189,6 +198,7 @@ type MarketServiceClient interface {
 	ListStocks(context.Context, *v1.ListStocksRequest) (*v1.ListStocksResponse, error)
 	SetStockCollection(context.Context, *v1.SetStockCollectionRequest) (*v1.Stock, error)
 	ListQuotes(context.Context, *v1.ListQuotesRequest) (*v1.ListQuotesResponse, error)
+	PullMinutes(context.Context, *v1.PullMinutesRequest) (*v1.PullMinutesResponse, error)
 	// Read stored minutes for a stock without contacting providers.
 	GetMinutes(context.Context, *v1.GetMinutesRequest) (*v1.GetMinutesResponse, error)
 	GetKLines(context.Context, *v1.GetKLinesRequest) (*v1.GetKLinesResponse, error)
@@ -217,6 +227,7 @@ type MarketServiceHandler interface {
 	ListStocks(context.Context, *v1.ListStocksRequest) (*v1.ListStocksResponse, error)
 	SetStockCollection(context.Context, *v1.SetStockCollectionRequest) (*v1.Stock, error)
 	ListQuotes(context.Context, *v1.ListQuotesRequest) (*v1.ListQuotesResponse, error)
+	PullMinutes(context.Context, *v1.PullMinutesRequest) (*v1.PullMinutesResponse, error)
 	// Read stored minutes for a stock without contacting providers.
 	GetMinutes(context.Context, *v1.GetMinutesRequest) (*v1.GetMinutesResponse, error)
 	GetKLines(context.Context, *v1.GetKLinesRequest) (*v1.GetKLinesResponse, error)
@@ -242,6 +253,7 @@ func RegisterMarketServiceHandler(server *connect.Server, svc MarketServiceHandl
 		connect.Method{Spec: marketServiceListStocksSpec(), Handler: adapter.listStocks},
 		connect.Method{Spec: marketServiceSetStockCollectionSpec(), Handler: adapter.setStockCollection},
 		connect.Method{Spec: marketServiceListQuotesSpec(), Handler: adapter.listQuotes},
+		connect.Method{Spec: marketServicePullMinutesSpec(), Handler: adapter.pullMinutes},
 		connect.Method{Spec: marketServiceGetMinutesSpec(), Handler: adapter.getMinutes},
 		connect.Method{Spec: marketServiceGetKLinesSpec(), Handler: adapter.getKLines},
 		connect.Method{Spec: marketServiceListExchangesSpec(), Handler: adapter.listExchanges},
@@ -289,6 +301,10 @@ func (UnimplementedMarketServiceHandler) SetStockCollection(context.Context, *v1
 
 func (UnimplementedMarketServiceHandler) ListQuotes(context.Context, *v1.ListQuotesRequest) (*v1.ListQuotesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "stocknest.market.v1.MarketService.ListQuotes is not implemented")
+}
+
+func (UnimplementedMarketServiceHandler) PullMinutes(context.Context, *v1.PullMinutesRequest) (*v1.PullMinutesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stocknest.market.v1.MarketService.PullMinutes is not implemented")
 }
 
 func (UnimplementedMarketServiceHandler) GetMinutes(context.Context, *v1.GetMinutesRequest) (*v1.GetMinutesResponse, error) {
@@ -390,6 +406,14 @@ func (c *marketServiceClient) SetStockCollection(ctx context.Context, req *v1.Se
 func (c *marketServiceClient) ListQuotes(ctx context.Context, req *v1.ListQuotesRequest) (*v1.ListQuotesResponse, error) {
 	var res v1.ListQuotesResponse
 	if err := c.client.CallUnary(ctx, marketServiceListQuotesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *marketServiceClient) PullMinutes(ctx context.Context, req *v1.PullMinutesRequest) (*v1.PullMinutesResponse, error) {
+	var res v1.PullMinutesResponse
+	if err := c.client.CallUnary(ctx, marketServicePullMinutesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -555,6 +579,18 @@ func (h marketServiceHandler) listQuotes(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.ListQuotes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h marketServiceHandler) pullMinutes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PullMinutesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PullMinutes(ctx, &req)
 	if err != nil {
 		return err
 	}

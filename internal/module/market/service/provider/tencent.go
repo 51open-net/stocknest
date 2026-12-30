@@ -1,11 +1,11 @@
-package service
+package provider
 
 import (
 	"context"
 	"encoding/json"
 	"io"
 	"net/http"
-	"slices"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -14,16 +14,32 @@ import (
 	"github.com/51open-net/stocknest/internal/module/market/model"
 )
 
+var decimalPattern = regexp.MustCompile(`^[0-9]{1,16}(\.[0-9]{1,6})?$`)
+
+// Tencent fetches minute bars from the Tencent appstock API.
+type Tencent struct {
+	client *http.Client
+}
+
+// NewTencent creates a Tencent minute-bar provider.
+func NewTencent(client *http.Client) *Tencent {
+	return &Tencent{client: clientOrDefault(client)}
+}
+
+func (p *Tencent) Name() string { return "tencent" }
+
+var _ Provider = (*Tencent)(nil)
+
 type minuteDay struct {
 	Date   string   `json:"date"`
 	Points []string `json:"data"`
 }
 
-func (s *Service) tencentMinutes(ctx context.Context, stock *model.Stock, start, end time.Time, days int) ([]model.MinuteKLine, error) {
+func (p *Tencent) FetchMinutes(ctx context.Context, stock *model.Stock, start, end time.Time, days int) ([]model.MinuteKLine, error) {
 	symbol := stock.Symbol
 	key := strings.ToLower(symbol[:2]) + symbol[3:]
 	endpoint := "day"
-	zone := beijing
+	zone := model.ExchangeZone("CNY")
 	if days == 1 {
 		endpoint = "minute"
 	}
@@ -35,7 +51,7 @@ func (s *Service) tencentMinutes(ctx context.Context, stock *model.Stock, start,
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.client.Do(req)
+	resp, err := p.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +62,7 @@ func (s *Service) tencentMinutes(ctx context.Context, stock *model.Stock, start,
 			Data json.RawMessage `json:"data"`
 		} `json:"data"`
 	}
-	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&payload) != nil || payload.Code != 0 {
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&payload) != nil || payload.Code != 0 {
 		return nil, market.ErrUnavailable
 	}
 	raw := payload.Data[key].Data
@@ -55,7 +71,7 @@ func (s *Service) tencentMinutes(ctx context.Context, stock *model.Stock, start,
 		if err := json.Unmarshal(raw, &sessions); err != nil {
 			return nil, market.ErrUnavailable
 		}
-		slices.Reverse(sessions)
+		slicesReverse(sessions)
 	} else {
 		var session minuteDay
 		if err := json.Unmarshal(raw, &session); err != nil {
@@ -70,29 +86,35 @@ func (s *Service) tencentMinutes(ctx context.Context, stock *model.Stock, start,
 	for _, day := range sessions {
 		var prior int64
 		for _, point := range day.Points {
-			f := strings.Fields(point)
-			if len(f) < 3 || !decimal.MatchString(f[1]) {
+			fields := strings.Fields(point)
+			if len(fields) < 3 || !decimalPattern.MatchString(fields[1]) {
 				return nil, market.ErrUnavailable
 			}
-			at, err := time.ParseInLocation("200601021504", day.Date+f[0], zone)
+			at, err := time.ParseInLocation("200601021504", day.Date+fields[0], zone)
 			if err != nil {
 				return nil, market.ErrUnavailable
 			}
-			total, err := strconv.ParseInt(f[2], 10, 64)
+			total, err := strconv.ParseInt(fields[2], 10, 64)
 			if err != nil || total < prior {
 				return nil, market.ErrUnavailable
 			}
 			// Compute the delta before filtering so the first selected minute is accurate.
 			n := total - prior
 			prior = total
-			if at.Before(start) || at.After(end) || strings.Trim(f[1], "0.") == "" {
+			if at.Before(start) || at.After(end) || strings.Trim(fields[1], "0.") == "" {
 				continue
 			}
 			if len(rows) > 0 && !rows[len(rows)-1].OpenTime.Before(at) {
 				return nil, market.ErrUnavailable
 			}
-			rows = append(rows, model.MinuteKLine{StockID: stock.ID, OpenTime: at.UTC(), Close: f[1], Volume: n, Source: "tencent"})
+			rows = append(rows, model.MinuteKLine{StockID: stock.ID, OpenTime: at.UTC(), Close: fields[1], Volume: n, Source: "tencent"})
 		}
 	}
 	return rows, nil
+}
+
+func slicesReverse[T any](values []T) {
+	for left, right := 0, len(values)-1; left < right; left, right = left+1, right-1 {
+		values[left], values[right] = values[right], values[left]
+	}
 }

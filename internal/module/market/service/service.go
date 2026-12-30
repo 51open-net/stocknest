@@ -16,6 +16,7 @@ import (
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/dao"
 	"github.com/51open-net/stocknest/internal/module/market/model"
+	"github.com/51open-net/stocknest/internal/module/market/service/provider"
 	"github.com/51open-net/stocknest/pkg/db"
 )
 
@@ -31,6 +32,7 @@ type Service struct {
 	quotes       market.QuoteDAO
 	minutes      market.MinuteKLineDAO
 	client       *http.Client
+	providers    []provider.Provider
 }
 
 var _ market.Service = (*Service)(nil)
@@ -41,6 +43,7 @@ func New(i do.Injector) (market.Service, error) {
 		return nil, fmt.Errorf("get market database: %w", err)
 	}
 	cfg, _ := do.Invoke[config.Config](i)
+	client := &http.Client{Timeout: 8 * time.Second}
 	return &Service{
 		runs: dao.NewTaskRunDao(conn), items: dao.NewTaskItemDao(conn), states: dao.NewTaskStateDao(conn),
 		instance: rand.Text()[:12], delay: cfg.Market.DelayMinutes, stale: cfg.Market.StaleMinutes,
@@ -48,7 +51,8 @@ func New(i do.Injector) (market.Service, error) {
 		stocks:    dao.NewStockDao(conn),
 		quotes:    dao.NewQuoteDao(conn),
 		minutes:   dao.NewMinuteKLineDao(conn, KLineAggregator{}),
-		client:    &http.Client{Timeout: 8 * time.Second},
+		client:    client,
+		providers: []provider.Provider{provider.NewEastmoney(client), provider.NewYahoo(client), provider.NewTencent(client)},
 	}, nil
 }
 

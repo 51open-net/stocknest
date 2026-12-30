@@ -8,6 +8,7 @@ import (
 	context "context"
 	slog "log/slog"
 	reflect "reflect"
+	time "time"
 
 	model "github.com/51open-net/stocknest/internal/module/market/model"
 	gomock "github.com/golang/mock/gomock"
@@ -254,6 +255,21 @@ func (mr *MockServiceMockRecorder) PreviewStock(ctx, input interface{}) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewStock", reflect.TypeOf((*MockService)(nil).PreviewStock), ctx, input)
 }
 
+// PullMinutes mocks base method.
+func (m *MockService) PullMinutes(ctx context.Context, userID int64, input string, start, end time.Time) ([]MinuteResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PullMinutes", ctx, userID, input, start, end)
+	ret0, _ := ret[0].([]MinuteResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PullMinutes indicates an expected call of PullMinutes.
+func (mr *MockServiceMockRecorder) PullMinutes(ctx, userID, input, start, end interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PullMinutes", reflect.TypeOf((*MockService)(nil).PullMinutes), ctx, userID, input, start, end)
+}
+
 // RunKLineSync mocks base method.
 func (m *MockService) RunKLineSync(ctx context.Context, logger *slog.Logger) {
 	m.ctrl.T.Helper()
@@ -303,6 +319,21 @@ func (m *MockService) SearchStocks(ctx context.Context, name string) ([]StockMat
 func (mr *MockServiceMockRecorder) SearchStocks(ctx, name interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchStocks", reflect.TypeOf((*MockService)(nil).SearchStocks), ctx, name)
+}
+
+// SetExchangeSettings mocks base method.
+func (m *MockService) SetExchangeSettings(ctx context.Context, code string, sessions []model.TradingSession, primarySource string, backupSources []string) (*model.Exchange, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetExchangeSettings", ctx, code, sessions, primarySource, backupSources)
+	ret0, _ := ret[0].(*model.Exchange)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetExchangeSettings indicates an expected call of SetExchangeSettings.
+func (mr *MockServiceMockRecorder) SetExchangeSettings(ctx, code, sessions, primarySource, backupSources interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetExchangeSettings", reflect.TypeOf((*MockService)(nil).SetExchangeSettings), ctx, code, sessions, primarySource, backupSources)
 }
 
 // SetStockCollection mocks base method.

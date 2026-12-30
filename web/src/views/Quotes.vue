@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ChartCandlestick } from '@lucide/vue'
+import { useRouter } from 'vue-router'
 import { requestQuotes } from '../api/market'
 import DataTable from '../components/DataTable.vue'
 import AppMessage from '../components/AppMessage.vue'
@@ -11,6 +12,7 @@ const quotes = ref<Quote[]>([])
 const pending = ref(false)
 const loaded = ref(false)
 const error = ref('')
+const router = useRouter()
 
 async function request() {
   if (pending.value) return
@@ -33,6 +35,9 @@ function price(value: string, currency: string) {
 function change(value: string) {
   return (Number(value) > 0 ? '+' : '') + Number(value).toFixed(2) + '%'
 }
+function openQuote(symbol: string) {
+  router.push({ name: 'quote-detail', params: { symbol } })
+}
 onMounted(request)
 </script>
 
@@ -48,7 +53,7 @@ onMounted(request)
     </div>
     <DataTable v-else align="right" :columns="['股票', '最新价', '涨跌幅', '昨收', '今开', '最高', '最低', '成交量', '报价时间']">
       <tr v-for="q in quotes" :key="q.symbol">
-        <th scope="row">{{ q.name }}<small>{{ q.symbol }}</small></th>
+        <th scope="row"><button class="stock-link" :aria-label="'查看 ' + q.name + ' K 线'" @click="openQuote(q.symbol)">{{ q.name }}<small>{{ q.symbol }}</small></button></th>
         <td><strong>{{ price(q.price, q.currency) }}</strong><small>{{ q.currency }}</small></td>
         <td :class="{ 'positive-text': +q.changePercent > 0, 'negative-text': +q.changePercent < 0 }">{{ change(q.changePercent) }}</td>
         <td v-for="key in (['previousClose', 'open', 'high', 'low'] as const)" :key="key">{{ price(q[key], q.currency) }}</td>
@@ -62,4 +67,8 @@ onMounted(request)
 <style scoped>
 .quotes { display: grid; gap: 10px; min-width: 0; font-size: 13px; }
 button:disabled { opacity: .55; cursor: default; }
+.stock-link { display: block; width: 100%; margin: -13px -10px; padding: 13px 10px; border: 0; color: inherit; background: transparent; text-align: left; font-weight: 650; }
+.stock-link:hover { color: var(--positive); text-decoration: underline; }
+.stock-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 560px) { .stock-link { margin-inline: -6px; padding-inline: 6px; } }
 </style>

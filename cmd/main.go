@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/51open-net/stocknest/internal/app"
 	"github.com/51open-net/stocknest/internal/config"
@@ -20,13 +21,28 @@ var (
 	gitCommit = "unknown"
 )
 
+const serviceTimeZone = "Asia/Shanghai"
+
 func main() {
+	if err := setServiceTimeZone(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := newRootCommand().ExecuteContext(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func setServiceTimeZone() error {
+	location, err := time.LoadLocation(serviceTimeZone)
+	if err != nil {
+		return fmt.Errorf("load service time zone %q: %w", serviceTimeZone, err)
+	}
+	time.Local = location
+	return nil
 }
 
 func runServe(ctx context.Context, configPath string, stdout io.Writer) error {

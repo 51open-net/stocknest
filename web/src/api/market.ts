@@ -1,4 +1,4 @@
-import type { Exchange, Quote, Stock } from '../types/market'
+import type { Exchange, KLine, MinuteResult, Quote, Stock } from '../types/market'
 
 export async function marketRequest<T>(method: string, body: object = {}, connectionError?: string, fallback = '请求失败，请重试', signal?: AbortSignal): Promise<T> {
   const response = await fetch('/stocknest.market.v1.MarketService/' + method, {
@@ -40,8 +40,8 @@ export function addExchange(exchange: Exchange) {
   return marketRequest<Exchange>('AddExchange', exchange)
 }
 
-export function setTradingHours({ code, sessions }: Exchange) {
-  return marketRequest<Exchange>('SetTradingHours', { code, sessions })
+export function setTradingHours({ code, sessions, primarySource, backupSources }: Exchange) {
+  return marketRequest<Exchange>('SetTradingHours', { code, sessions, primarySource, backupSources })
 }
 
 export function setStockCollection(symbol: string, enabled: boolean) {
@@ -50,4 +50,14 @@ export function setStockCollection(symbol: string, enabled: boolean) {
 
 export function requestQuotes() {
   return marketRequest<{ quotes?: Quote[] }>('ListQuotes', {})
+}
+
+export function requestMinutes(symbol: string, date = '') {
+  return marketRequest<{ minutes?: KLine[] }>('GetMinutes', date ? { symbol, date } : { symbol }, '无法连接行情服务', '无法加载分钟 K 线')
+}
+
+export function pullMinutes(symbols: string[], start: string, end: string) {
+  return marketRequest<{ results?: MinuteResult[] }>('PullMinutes', {
+    symbols, start: start + ':00+08:00', end: end + ':00+08:00',
+  }, undefined, '拉取失败，请稍后重试')
 }

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stocknest/market/v1/market.proto.
  */
 export const file_stocknest_market_v1_market: GenFile = /*@__PURE__*/
-  fileDesc("CiBzdG9ja25lc3QvbWFya2V0L3YxL21hcmtldC5wcm90bxITc3RvY2tuZXN0Lm1hcmtldC52MSIhCg9BZGRTdG9ja1JlcXVlc3QSDgoGc3ltYm9sGAEgASgJIhMKEUxpc3RTdG9ja3NSZXF1ZXN0IkAKEkxpc3RTdG9ja3NSZXNwb25zZRIqCgZzdG9ja3MYASADKAsyGi5zdG9ja25lc3QubWFya2V0LnYxLlN0b2NrIlMKBVN0b2NrEg4KBnN5bWJvbBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGN1cnJlbmN5GAMgASgJEhoKEmNvbGxlY3Rpb25fZW5hYmxlZBgEIAEoCCJeChBBZGRTdG9ja1Jlc3BvbnNlEg4KBnN5bWJvbBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGN1cnJlbmN5GAMgASgJEhoKEmNvbGxlY3Rpb25fZW5hYmxlZBgEIAEoCCIkChJEZWxldGVTdG9ja1JlcXVlc3QSDgoGc3ltYm9sGAEgASgJIhUKE0RlbGV0ZVN0b2NrUmVzcG9uc2UiMQoRR2V0TWludXRlc1JlcXVlc3QSDgoGc3ltYm9sGAEgASgJEgwKBGRhdGUYAiABKAkiQQoSR2V0TWludXRlc1Jlc3BvbnNlEisKB21pbnV0ZXMYASADKAsyGi5zdG9ja25lc3QubWFya2V0LnYxLktMaW5lIjAKEEdldEtMaW5lc1JlcXVlc3QSDgoGc3ltYm9sGAEgASgJEgwKBGRhdGUYAiABKAkiZwoRR2V0S0xpbmVzUmVzcG9uc2USKQoFaG91cnMYASADKAsyGi5zdG9ja25lc3QubWFya2V0LnYxLktMaW5lEicKA2RheRgCIAEoCzIaLnN0b2NrbmVzdC5tYXJrZXQudjEuS0xpbmUihwEKBUtMaW5lEhEKCW9wZW5fdGltZRgBIAEoCRIMCgRvcGVuGAIgASgJEgwKBGhpZ2gYAyABKAkSCwoDbG93GAQgASgJEg0KBWNsb3NlGAUgASgJEg4KBnZvbHVtZRgGIAEoAxIOCgZzb3VyY2UYByABKAkSEwoLcHJvdmlzaW9uYWwYCCABKAgiTQoZU2V0U3RvY2tDb2xsZWN0aW9uUmVxdWVzdBIOCgZzeW1ib2wYASABKAkSFAoHZW5hYmxlZBgCIAEoCEgAiAEBQgoKCF9lbmFibGVkIhMKEUxpc3RRdW90ZXNSZXF1ZXN0IkAKEkxpc3RRdW90ZXNSZXNwb25zZRIqCgZxdW90ZXMYASADKAsyGi5zdG9ja25lc3QubWFya2V0LnYxLlF1b3RlIsIBCgVRdW90ZRIOCgZzeW1ib2wYASABKAkSDAoEbmFtZRgCIAEoCRIQCghjdXJyZW5jeRgDIAEoCRINCgVwcmljZRgEIAEoCRIWCg5wcmV2aW91c19jbG9zZRgFIAEoCRIMCgRvcGVuGAYgASgJEgwKBGhpZ2gYByABKAkSCwoDbG93GAggASgJEhYKDmNoYW5nZV9wZXJjZW50GAkgASgJEg4KBnZvbHVtZRgKIAEoAxIRCglxdW90ZWRfYXQYCyABKAkiLQoOVHJhZGluZ1Nlc3Npb24SDAoEb3BlbhgBIAEoCRINCgVjbG9zZRgCIAEoCSJwCghFeGNoYW5nZRIMCgRjb2RlGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJdGltZV96b25lGAMgASgJEjUKCHNlc3Npb25zGAQgAygLMiMuc3RvY2tuZXN0Lm1hcmtldC52MS5UcmFkaW5nU2Vzc2lvbiJ7ChNBZGRFeGNoYW5nZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSDAoEbmFtZRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkSNQoIc2Vzc2lvbnMYBCADKAsyIy5zdG9ja25lc3QubWFya2V0LnYxLlRyYWRpbmdTZXNzaW9uIn8KF1NldFRyYWRpbmdIb3Vyc1Jlc3BvbnNlEgwKBGNvZGUYASABKAkSDAoEbmFtZRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkSNQoIc2Vzc2lvbnMYBCADKAsyIy5zdG9ja25lc3QubWFya2V0LnYxLlRyYWRpbmdTZXNzaW9uIhYKFExpc3RFeGNoYW5nZXNSZXF1ZXN0IkkKFUxpc3RFeGNoYW5nZXNSZXNwb25zZRIwCglleGNoYW5nZXMYASADKAsyHS5zdG9ja25lc3QubWFya2V0LnYxLkV4Y2hhbmdlInoKEkFkZEV4Y2hhbmdlUmVxdWVzdBIMCgRjb2RlGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJdGltZV96b25lGAMgASgJEjUKCHNlc3Npb25zGAQgAygLMiMuc3RvY2tuZXN0Lm1hcmtldC52MS5UcmFkaW5nU2Vzc2lvbiIeChxHZXRDb2xsZWN0aW9uT3ZlcnZpZXdSZXF1ZXN0IroBCh1HZXRDb2xsZWN0aW9uT3ZlcnZpZXdSZXNwb25zZRI2CglzY2hlZHVsZXMYASADKAsyIy5zdG9ja25lc3QubWFya2V0LnYxLlNjaGVkdWxlU3RhdHVzEg0KBXRvZGF5GAIgASgFEg4KBm1pc3NlZBgDIAEoBRIPCgdzdWNjZXNzGAQgASgFEhAKCGF0dGVtcHRzGAUgASgFEhIKCmluY29tcGxldGUYBiABKAgSCwoDbm93GAcgASgDItMBCg5TY2hlZHVsZVN0YXR1cxIQCghpbnN0YW5jZRgBIAEoCRIMCgR0YXNrGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIRCgloZWFydGJlYXQYBCABKAMSDAoEbmV4dBgFIAEoAxIUCgxsYXN0X3N1Y2Nlc3MYBiABKAMSKgoEbGFzdBgHIAEoCzIcLnN0b2NrbmVzdC5tYXJrZXQudjEuVGFza1J1bhIuCgh0aW1lbGluZRgIIAMoCzIcLnN0b2NrbmVzdC5tYXJrZXQudjEuVGFza1J1biKAAQoTTGlzdFRhc2tSdW5zUmVxdWVzdBIMCgR0YXNrGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIOCgZzeW1ib2wYAyABKAkSDQoFc3RhcnQYBCABKAMSCwoDZW5kGAUgASgDEgwKBHBhZ2UYBiABKAUSEQoJcGFnZV9zaXplGAcgASgFIlEKFExpc3RUYXNrUnVuc1Jlc3BvbnNlEioKBHJ1bnMYASADKAsyHC5zdG9ja25lc3QubWFya2V0LnYxLlRhc2tSdW4SDQoFdG90YWwYAiABKAMiHwoRR2V0VGFza1J1blJlcXVlc3QSCgoCaWQYASABKAMibQoSR2V0VGFza1J1blJlc3BvbnNlEikKA3J1bhgBIAEoCzIcLnN0b2NrbmVzdC5tYXJrZXQudjEuVGFza1J1bhIsCgVpdGVtcxgCIAMoCzIdLnN0b2NrbmVzdC5tYXJrZXQudjEuVGFza0l0ZW0iggIKB1Rhc2tSdW4SCgoCaWQYASABKAMSEAoIaW5zdGFuY2UYAiABKAkSDAoEdGFzaxgDIAEoCRIUCgx0cmlnZ2VyX3R5cGUYBCABKAkSEQoJc2NoZWR1bGVkGAUgASgDEg8KB3N0YXJ0ZWQYBiABKAMSEAoIZmluaXNoZWQYByABKAMSDgoGc3RhdHVzGAggASgJEg0KBXRvdGFsGAkgASgFEhEKCXN1Y2NlZWRlZBgKIAEoBRIOCgZmYWlsZWQYCyABKAUSDQoFZW1wdHkYDCABKAUSDAoEcm93cxgNIAEoBRIPCgdtZXNzYWdlGA4gASgJEg8KB3VzZXJfaWQYDyABKAMiqwEKCFRhc2tJdGVtEg4KBnN5bWJvbBgBIAEoCRIOCgZzb3VyY2UYAiABKAkSDgoGc3RhdHVzGAMgASgJEg0KBWZpcnN0GAQgASgDEgwKBGxhc3QYBSABKAMSEAoIZHVyYXRpb24YBiABKAMSDAoEcm93cxgHIAEoBRIPCgdtZXNzYWdlGAggASgJEhAKCGZhbGxiYWNrGAkgASgJEg8KB2F0dGVtcHQYCiABKAMiIgogTGlzdFN0b2NrQ29sbGVjdGlvblN0YXR1c1JlcXVlc3QibgohTGlzdFN0b2NrQ29sbGVjdGlvblN0YXR1c1Jlc3BvbnNlEg0KBWFkbWluGAEgASgIEjoKBnN0b2NrcxgCIAMoCzIqLnN0b2NrbmVzdC5tYXJrZXQudjEuU3RvY2tDb2xsZWN0aW9uU3RhdHVzIokBChVTdG9ja0NvbGxlY3Rpb25TdGF0dXMSDgoGc3ltYm9sGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGc3RhdHVzGAMgASgJEg8KB2F0dGVtcHQYBCABKAMSDwoHc3VjY2VzcxgFIAEoAxIOCgZsYXRlc3QYBiABKAMSEAoIZmFpbHVyZXMYByABKAUiXQoWU2V0VHJhZGluZ0hvdXJzUmVxdWVzdBIMCgRjb2RlGAEgASgJEjUKCHNlc3Npb25zGAIgAygLMiMuc3RvY2tuZXN0Lm1hcmtldC52MS5UcmFkaW5nU2Vzc2lvbiIlChNQcmV2aWV3U3RvY2tSZXF1ZXN0Eg4KBnN5bWJvbBgBIAEoCSJRChRQcmV2aWV3U3RvY2tSZXNwb25zZRIpCgVzdG9jaxgBIAEoCzIaLnN0b2NrbmVzdC5tYXJrZXQudjEuU3RvY2sSDgoGZXhpc3RzGAIgASgIIiMKE1NlYXJjaFN0b2Nrc1JlcXVlc3QSDAoEbmFtZRgBIAEoCSIqCgpTdG9ja01hdGNoEg4KBnN5bWJvbBgBIAEoCRIMCgRuYW1lGAIgASgJIkgKFFNlYXJjaFN0b2Nrc1Jlc3BvbnNlEjAKB21hdGNoZXMYASADKAsyHy5zdG9ja25lc3QubWFya2V0LnYxLlN0b2NrTWF0Y2gy+AwKDU1hcmtldFNlcnZpY2USfgoVR2V0Q29sbGVjdGlvbk92ZXJ2aWV3EjEuc3RvY2tuZXN0Lm1hcmtldC52MS5HZXRDb2xsZWN0aW9uT3ZlcnZpZXdSZXF1ZXN0GjIuc3RvY2tuZXN0Lm1hcmtldC52MS5HZXRDb2xsZWN0aW9uT3ZlcnZpZXdSZXNwb25zZRJjCgxMaXN0VGFza1J1bnMSKC5zdG9ja25lc3QubWFya2V0LnYxLkxpc3RUYXNrUnVuc1JlcXVlc3QaKS5zdG9ja25lc3QubWFya2V0LnYxLkxpc3RUYXNrUnVuc1Jlc3BvbnNlEl0KCkdldFRhc2tSdW4SJi5zdG9ja25lc3QubWFya2V0LnYxLkdldFRhc2tSdW5SZXF1ZXN0Gicuc3RvY2tuZXN0Lm1hcmtldC52MS5HZXRUYXNrUnVuUmVzcG9uc2USigEKGUxpc3RTdG9ja0NvbGxlY3Rpb25TdGF0dXMSNS5zdG9ja25lc3QubWFya2V0LnYxLkxpc3RTdG9ja0NvbGxlY3Rpb25TdGF0dXNSZXF1ZXN0GjYuc3RvY2tuZXN0Lm1hcmtldC52MS5MaXN0U3RvY2tDb2xsZWN0aW9uU3RhdHVzUmVzcG9uc2USVwoIQWRkU3RvY2sSJC5zdG9ja25lc3QubWFya2V0LnYxLkFkZFN0b2NrUmVxdWVzdBolLnN0b2NrbmVzdC5tYXJrZXQudjEuQWRkU3RvY2tSZXNwb25zZRJgCgtEZWxldGVTdG9jaxInLnN0b2NrbmVzdC5tYXJrZXQudjEuRGVsZXRlU3RvY2tSZXF1ZXN0Giguc3RvY2tuZXN0Lm1hcmtldC52MS5EZWxldGVTdG9ja1Jlc3BvbnNlEl0KCkxpc3RTdG9ja3MSJi5zdG9ja25lc3QubWFya2V0LnYxLkxpc3RTdG9ja3NSZXF1ZXN0Gicuc3RvY2tuZXN0Lm1hcmtldC52MS5MaXN0U3RvY2tzUmVzcG9uc2USYAoSU2V0U3RvY2tDb2xsZWN0aW9uEi4uc3RvY2tuZXN0Lm1hcmtldC52MS5TZXRTdG9ja0NvbGxlY3Rpb25SZXF1ZXN0Ghouc3RvY2tuZXN0Lm1hcmtldC52MS5TdG9jaxJdCgpMaXN0UXVvdGVzEiYuc3RvY2tuZXN0Lm1hcmtldC52MS5MaXN0UXVvdGVzUmVxdWVzdBonLnN0b2NrbmVzdC5tYXJrZXQudjEuTGlzdFF1b3Rlc1Jlc3BvbnNlEl0KCkdldE1pbnV0ZXMSJi5zdG9ja25lc3QubWFya2V0LnYxLkdldE1pbnV0ZXNSZXF1ZXN0Gicuc3RvY2tuZXN0Lm1hcmtldC52MS5HZXRNaW51dGVzUmVzcG9uc2USWgoJR2V0S0xpbmVzEiUuc3RvY2tuZXN0Lm1hcmtldC52MS5HZXRLTGluZXNSZXF1ZXN0GiYuc3RvY2tuZXN0Lm1hcmtldC52MS5HZXRLTGluZXNSZXNwb25zZRJmCg1MaXN0RXhjaGFuZ2VzEikuc3RvY2tuZXN0Lm1hcmtldC52MS5MaXN0RXhjaGFuZ2VzUmVxdWVzdBoqLnN0b2NrbmVzdC5tYXJrZXQudjEuTGlzdEV4Y2hhbmdlc1Jlc3BvbnNlEmAKC0FkZEV4Y2hhbmdlEicuc3RvY2tuZXN0Lm1hcmtldC52MS5BZGRFeGNoYW5nZVJlcXVlc3QaKC5zdG9ja25lc3QubWFya2V0LnYxLkFkZEV4Y2hhbmdlUmVzcG9uc2USbAoPU2V0VHJhZGluZ0hvdXJzEisuc3RvY2tuZXN0Lm1hcmtldC52MS5TZXRUcmFkaW5nSG91cnNSZXF1ZXN0Giwuc3RvY2tuZXN0Lm1hcmtldC52MS5TZXRUcmFkaW5nSG91cnNSZXNwb25zZRJjCgxQcmV2aWV3U3RvY2sSKC5zdG9ja25lc3QubWFya2V0LnYxLlByZXZpZXdTdG9ja1JlcXVlc3QaKS5zdG9ja25lc3QubWFya2V0LnYxLlByZXZpZXdTdG9ja1Jlc3BvbnNlEmMKDFNlYXJjaFN0b2NrcxIoLnN0b2NrbmVzdC5tYXJrZXQudjEuU2VhcmNoU3RvY2tzUmVxdWVzdBopLnN0b2NrbmVzdC5tYXJrZXQudjEuU2VhcmNoU3RvY2tzUmVzcG9uc2VCPFo6Z2l0aHViLmNvbS81MW9wZW4tbmV0L3N0b2NrbmVzdC9wa2cvZ2VuL21hcmtldC92MTttYXJrZXR2MWIGcHJvdG8z");
+  fileDesc("CiBzdG9ja25lc3QvbWFya2V0L3YxL21hcmtldC5wcm90bxITc3RvY2tuZXN0Lm1hcmtldC52MSIhCg9BZGRTdG9ja1JlcXVlc3QSDgoGc3ltYm9sGAEgASgJIhMKEUxpc3RTdG9ja3NSZXF1ZXN0IkAKEkxpc3RTdG9ja3NSZXNwb25zZRIqCgZzdG9ja3MYASADKAsyGi5zdG9ja25lc3QubWFya2V0LnYxLlN0b2NrIlMKBVN0b2NrEg4KBnN5bWJvbBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGN1cnJlbmN5GAMgASgJEhoKEmNvbGxlY3Rpb25fZW5hYmxlZBgEIAEoCCJeChBBZGRTdG9ja1Jlc3BvbnNlEg4KBnN5bWJvbBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGN1cnJlbmN5GAMgASgJEhoKEmNvbGxlY3Rpb25fZW5hYmxlZBgEIAEoCCIkChJEZWxldGVTdG9ja1JlcXVlc3QSDgoGc3ltYm9sGAEgASgJIhUKE0RlbGV0ZVN0b2NrUmVzcG9uc2UiMQoRR2V0TWludXRlc1JlcXVlc3QSDgoGc3ltYm9sGAEgASgJEgwKBGRhdGUYAiABKAkiQQoSR2V0TWludXRlc1Jlc3BvbnNlEisKB21pbnV0ZXMYASADKAsyGi5zdG9ja25lc3QubWFya2V0LnYxLktMaW5lIjAKEEdldEtMaW5lc1JlcXVlc3QSDgoGc3ltYm9sGAEgASgJEgwKBGRhdGUYAiABKAkiZwoRR2V0S0xpbmVzUmVzcG9uc2USKQoFaG91cnMYASADKAsyGi5zdG9ja25lc3QubWFya2V0LnYxLktMaW5lEicKA2RheRgCIAEoCzIaLnN0b2NrbmVzdC5tYXJrZXQudjEuS0xpbmUihwEKBUtMaW5lEhEKCW9wZW5fdGltZRgBIAEoCRIMCgRvcGVuGAIgASgJEgwKBGhpZ2gYAyABKAkSCwoDbG93GAQgASgJEg0KBWNsb3NlGAUgASgJEg4KBnZvbHVtZRgGIAEoAxIOCgZzb3VyY2UYByABKAkSEwoLcHJvdmlzaW9uYWwYCCABKAgiUQoSUHVsbE1pbnV0ZXNSZXF1ZXN0Eg4KBnN5bWJvbBgBIAEoCRINCgVzdGFydBgCIAEoCRILCgNlbmQYAyABKAkSDwoHc3ltYm9scxgEIAMoCSJJChNQdWxsTWludXRlc1Jlc3BvbnNlEjIKB3Jlc3VsdHMYASADKAsyIS5zdG9ja25lc3QubWFya2V0LnYxLk1pbnV0ZVJlc3VsdCJpCgxNaW51dGVSZXN1bHQSDgoGc3ltYm9sGAEgASgJEg0KBWNvdW50GAIgASgFEg0KBWZpcnN0GAMgASgJEgwKBGxhc3QYBCABKAkSDQoFZXJyb3IYBSABKAkSDgoGc291cmNlGAYgASgJIk0KGVNldFN0b2NrQ29sbGVjdGlvblJlcXVlc3QSDgoGc3ltYm9sGAEgASgJEhQKB2VuYWJsZWQYAiABKAhIAIgBAUIKCghfZW5hYmxlZCITChFMaXN0UXVvdGVzUmVxdWVzdCJAChJMaXN0UXVvdGVzUmVzcG9uc2USKgoGcXVvdGVzGAEgAygLMhouc3RvY2tuZXN0Lm1hcmtldC52MS5RdW90ZSLCAQoFUXVvdGUSDgoGc3ltYm9sGAEgASgJEgwKBG5hbWUYAiABKAkSEAoIY3VycmVuY3kYAyABKAkSDQoFcHJpY2UYBCABKAkSFgoOcHJldmlvdXNfY2xvc2UYBSABKAkSDAoEb3BlbhgGIAEoCRIMCgRoaWdoGAcgASgJEgsKA2xvdxgIIAEoCRIWCg5jaGFuZ2VfcGVyY2VudBgJIAEoCRIOCgZ2b2x1bWUYCiABKAMSEQoJcXVvdGVkX2F0GAsgASgJIi0KDlRyYWRpbmdTZXNzaW9uEgwKBG9wZW4YASABKAkSDQoFY2xvc2UYAiABKAkioAEKCEV4Y2hhbmdlEgwKBGNvZGUYASABKAkSDAoEbmFtZRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkSNQoIc2Vzc2lvbnMYBCADKAsyIy5zdG9ja25lc3QubWFya2V0LnYxLlRyYWRpbmdTZXNzaW9uEhYKDnByaW1hcnlfc291cmNlGAUgASgJEhYKDmJhY2t1cF9zb3VyY2VzGAYgAygJIqsBChNBZGRFeGNoYW5nZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSDAoEbmFtZRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkSNQoIc2Vzc2lvbnMYBCADKAsyIy5zdG9ja25lc3QubWFya2V0LnYxLlRyYWRpbmdTZXNzaW9uEhYKDnByaW1hcnlfc291cmNlGAUgASgJEhYKDmJhY2t1cF9zb3VyY2VzGAYgAygJIq8BChdTZXRUcmFkaW5nSG91cnNSZXNwb25zZRIMCgRjb2RlGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJdGltZV96b25lGAMgASgJEjUKCHNlc3Npb25zGAQgAygLMiMuc3RvY2tuZXN0Lm1hcmtldC52MS5UcmFkaW5nU2Vzc2lvbhIWCg5wcmltYXJ5X3NvdXJjZRgFIAEoCRIWCg5iYWNrdXBfc291cmNlcxgGIAMoCSIWChRMaXN0RXhjaGFuZ2VzUmVxdWVzdCJJChVMaXN0RXhjaGFuZ2VzUmVzcG9uc2USMAoJZXhjaGFuZ2VzGAEgAygLMh0uc3RvY2tuZXN0Lm1hcmtldC52MS5FeGNoYW5nZSKqAQoSQWRkRXhjaGFuZ2VSZXF1ZXN0EgwKBGNvZGUYASABKAkSDAoEbmFtZRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkSNQoIc2Vzc2lvbnMYBCADKAsyIy5zdG9ja25lc3QubWFya2V0LnYxLlRyYWRpbmdTZXNzaW9uEhYKDnByaW1hcnlfc291cmNlGAUgASgJEhYKDmJhY2t1cF9zb3VyY2VzGAYgAygJIh4KHEdldENvbGxlY3Rpb25PdmVydmlld1JlcXVlc3QiugEKHUdldENvbGxlY3Rpb25PdmVydmlld1Jlc3BvbnNlEjYKCXNjaGVkdWxlcxgBIAMoCzIjLnN0b2NrbmVzdC5tYXJrZXQudjEuU2NoZWR1bGVTdGF0dXMSDQoFdG9kYXkYAiABKAUSDgoGbWlzc2VkGAMgASgFEg8KB3N1Y2Nlc3MYBCABKAUSEAoIYXR0ZW1wdHMYBSABKAUSEgoKaW5jb21wbGV0ZRgGIAEoCBILCgNub3cYByABKAMi0wEKDlNjaGVkdWxlU3RhdHVzEhAKCGluc3RhbmNlGAEgASgJEgwKBHRhc2sYAiABKAkSDgoGc3RhdHVzGAMgASgJEhEKCWhlYXJ0YmVhdBgEIAEoAxIMCgRuZXh0GAUgASgDEhQKDGxhc3Rfc3VjY2VzcxgGIAEoAxIqCgRsYXN0GAcgASgLMhwuc3RvY2tuZXN0Lm1hcmtldC52MS5UYXNrUnVuEi4KCHRpbWVsaW5lGAggAygLMhwuc3RvY2tuZXN0Lm1hcmtldC52MS5UYXNrUnVuIoABChNMaXN0VGFza1J1bnNSZXF1ZXN0EgwKBHRhc2sYASABKAkSDgoGc3RhdHVzGAIgASgJEg4KBnN5bWJvbBgDIAEoCRINCgVzdGFydBgEIAEoAxILCgNlbmQYBSABKAMSDAoEcGFnZRgGIAEoBRIRCglwYWdlX3NpemUYByABKAUiUQoUTGlzdFRhc2tSdW5zUmVzcG9uc2USKgoEcnVucxgBIAMoCzIcLnN0b2NrbmVzdC5tYXJrZXQudjEuVGFza1J1bhINCgV0b3RhbBgCIAEoAyIfChFHZXRUYXNrUnVuUmVxdWVzdBIKCgJpZBgBIAEoAyJtChJHZXRUYXNrUnVuUmVzcG9uc2USKQoDcnVuGAEgASgLMhwuc3RvY2tuZXN0Lm1hcmtldC52MS5UYXNrUnVuEiwKBWl0ZW1zGAIgAygLMh0uc3RvY2tuZXN0Lm1hcmtldC52MS5UYXNrSXRlbSKCAgoHVGFza1J1bhIKCgJpZBgBIAEoAxIQCghpbnN0YW5jZRgCIAEoCRIMCgR0YXNrGAMgASgJEhQKDHRyaWdnZXJfdHlwZRgEIAEoCRIRCglzY2hlZHVsZWQYBSABKAMSDwoHc3RhcnRlZBgGIAEoAxIQCghmaW5pc2hlZBgHIAEoAxIOCgZzdGF0dXMYCCABKAkSDQoFdG90YWwYCSABKAUSEQoJc3VjY2VlZGVkGAogASgFEg4KBmZhaWxlZBgLIAEoBRINCgVlbXB0eRgMIAEoBRIMCgRyb3dzGA0gASgFEg8KB21lc3NhZ2UYDiABKAkSDwoHdXNlcl9pZBgPIAEoAyKrAQoIVGFza0l0ZW0SDgoGc3ltYm9sGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIOCgZzdGF0dXMYAyABKAkSDQoFZmlyc3QYBCABKAMSDAoEbGFzdBgFIAEoAxIQCghkdXJhdGlvbhgGIAEoAxIMCgRyb3dzGAcgASgFEg8KB21lc3NhZ2UYCCABKAkSEAoIZmFsbGJhY2sYCSABKAkSDwoHYXR0ZW1wdBgKIAEoAyIiCiBMaXN0U3RvY2tDb2xsZWN0aW9uU3RhdHVzUmVxdWVzdCJuCiFMaXN0U3RvY2tDb2xsZWN0aW9uU3RhdHVzUmVzcG9uc2USDQoFYWRtaW4YASABKAgSOgoGc3RvY2tzGAIgAygLMiouc3RvY2tuZXN0Lm1hcmtldC52MS5TdG9ja0NvbGxlY3Rpb25TdGF0dXMiiQEKFVN0b2NrQ29sbGVjdGlvblN0YXR1cxIOCgZzeW1ib2wYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZzdGF0dXMYAyABKAkSDwoHYXR0ZW1wdBgEIAEoAxIPCgdzdWNjZXNzGAUgASgDEg4KBmxhdGVzdBgGIAEoAxIQCghmYWlsdXJlcxgHIAEoBSKNAQoWU2V0VHJhZGluZ0hvdXJzUmVxdWVzdBIMCgRjb2RlGAEgASgJEjUKCHNlc3Npb25zGAIgAygLMiMuc3RvY2tuZXN0Lm1hcmtldC52MS5UcmFkaW5nU2Vzc2lvbhIWCg5wcmltYXJ5X3NvdXJjZRgDIAEoCRIWCg5iYWNrdXBfc291cmNlcxgEIAMoCSIlChNQcmV2aWV3U3RvY2tSZXF1ZXN0Eg4KBnN5bWJvbBgBIAEoCSJRChRQcmV2aWV3U3RvY2tSZXNwb25zZRIpCgVzdG9jaxgBIAEoCzIaLnN0b2NrbmVzdC5tYXJrZXQudjEuU3RvY2sSDgoGZXhpc3RzGAIgASgIIiMKE1NlYXJjaFN0b2Nrc1JlcXVlc3QSDAoEbmFtZRgBIAEoCSIqCgpTdG9ja01hdGNoEg4KBnN5bWJvbBgBIAEoCRIMCgRuYW1lGAIgASgJIkgKFFNlYXJjaFN0b2Nrc1Jlc3BvbnNlEjAKB21hdGNoZXMYASADKAsyHy5zdG9ja25lc3QubWFya2V0LnYxLlN0b2NrTWF0Y2gy2g0KDU1hcmtldFNlcnZpY2USfgoVR2V0Q29sbGVjdGlvbk92ZXJ2aWV3EjEuc3RvY2tuZXN0Lm1hcmtldC52MS5HZXRDb2xsZWN0aW9uT3ZlcnZpZXdSZXF1ZXN0GjIuc3RvY2tuZXN0Lm1hcmtldC52MS5HZXRDb2xsZWN0aW9uT3ZlcnZpZXdSZXNwb25zZRJjCgxMaXN0VGFza1J1bnMSKC5zdG9ja25lc3QubWFya2V0LnYxLkxpc3RUYXNrUnVuc1JlcXVlc3QaKS5zdG9ja25lc3QubWFya2V0LnYxLkxpc3RUYXNrUnVuc1Jlc3BvbnNlEl0KCkdldFRhc2tSdW4SJi5zdG9ja25lc3QubWFya2V0LnYxLkdldFRhc2tSdW5SZXF1ZXN0Gicuc3RvY2tuZXN0Lm1hcmtldC52MS5HZXRUYXNrUnVuUmVzcG9uc2USigEKGUxpc3RTdG9ja0NvbGxlY3Rpb25TdGF0dXMSNS5zdG9ja25lc3QubWFya2V0LnYxLkxpc3RTdG9ja0NvbGxlY3Rpb25TdGF0dXNSZXF1ZXN0GjYuc3RvY2tuZXN0Lm1hcmtldC52MS5MaXN0U3RvY2tDb2xsZWN0aW9uU3RhdHVzUmVzcG9uc2USVwoIQWRkU3RvY2sSJC5zdG9ja25lc3QubWFya2V0LnYxLkFkZFN0b2NrUmVxdWVzdBolLnN0b2NrbmVzdC5tYXJrZXQudjEuQWRkU3RvY2tSZXNwb25zZRJgCgtEZWxldGVTdG9jaxInLnN0b2NrbmVzdC5tYXJrZXQudjEuRGVsZXRlU3RvY2tSZXF1ZXN0Giguc3RvY2tuZXN0Lm1hcmtldC52MS5EZWxldGVTdG9ja1Jlc3BvbnNlEl0KCkxpc3RTdG9ja3MSJi5zdG9ja25lc3QubWFya2V0LnYxLkxpc3RTdG9ja3NSZXF1ZXN0Gicuc3RvY2tuZXN0Lm1hcmtldC52MS5MaXN0U3RvY2tzUmVzcG9uc2USYAoSU2V0U3RvY2tDb2xsZWN0aW9uEi4uc3RvY2tuZXN0Lm1hcmtldC52MS5TZXRTdG9ja0NvbGxlY3Rpb25SZXF1ZXN0Ghouc3RvY2tuZXN0Lm1hcmtldC52MS5TdG9jaxJdCgpMaXN0UXVvdGVzEiYuc3RvY2tuZXN0Lm1hcmtldC52MS5MaXN0UXVvdGVzUmVxdWVzdBonLnN0b2NrbmVzdC5tYXJrZXQudjEuTGlzdFF1b3Rlc1Jlc3BvbnNlEmAKC1B1bGxNaW51dGVzEicuc3RvY2tuZXN0Lm1hcmtldC52MS5QdWxsTWludXRlc1JlcXVlc3QaKC5zdG9ja25lc3QubWFya2V0LnYxLlB1bGxNaW51dGVzUmVzcG9uc2USXQoKR2V0TWludXRlcxImLnN0b2NrbmVzdC5tYXJrZXQudjEuR2V0TWludXRlc1JlcXVlc3QaJy5zdG9ja25lc3QubWFya2V0LnYxLkdldE1pbnV0ZXNSZXNwb25zZRJaCglHZXRLTGluZXMSJS5zdG9ja25lc3QubWFya2V0LnYxLkdldEtMaW5lc1JlcXVlc3QaJi5zdG9ja25lc3QubWFya2V0LnYxLkdldEtMaW5lc1Jlc3BvbnNlEmYKDUxpc3RFeGNoYW5nZXMSKS5zdG9ja25lc3QubWFya2V0LnYxLkxpc3RFeGNoYW5nZXNSZXF1ZXN0Giouc3RvY2tuZXN0Lm1hcmtldC52MS5MaXN0RXhjaGFuZ2VzUmVzcG9uc2USYAoLQWRkRXhjaGFuZ2USJy5zdG9ja25lc3QubWFya2V0LnYxLkFkZEV4Y2hhbmdlUmVxdWVzdBooLnN0b2NrbmVzdC5tYXJrZXQudjEuQWRkRXhjaGFuZ2VSZXNwb25zZRJsCg9TZXRUcmFkaW5nSG91cnMSKy5zdG9ja25lc3QubWFya2V0LnYxLlNldFRyYWRpbmdIb3Vyc1JlcXVlc3QaLC5zdG9ja25lc3QubWFya2V0LnYxLlNldFRyYWRpbmdIb3Vyc1Jlc3BvbnNlEmMKDFByZXZpZXdTdG9jaxIoLnN0b2NrbmVzdC5tYXJrZXQudjEuUHJldmlld1N0b2NrUmVxdWVzdBopLnN0b2NrbmVzdC5tYXJrZXQudjEuUHJldmlld1N0b2NrUmVzcG9uc2USYwoMU2VhcmNoU3RvY2tzEiguc3RvY2tuZXN0Lm1hcmtldC52MS5TZWFyY2hTdG9ja3NSZXF1ZXN0Gikuc3RvY2tuZXN0Lm1hcmtldC52MS5TZWFyY2hTdG9ja3NSZXNwb25zZUI8WjpnaXRodWIuY29tLzUxb3Blbi1uZXQvc3RvY2tuZXN0L3BrZy9nZW4vbWFya2V0L3YxO21hcmtldHYxYgZwcm90bzM");
 
 /**
  * @generated from message stocknest.market.v1.AddStockRequest
@@ -293,6 +293,103 @@ export const KLineSchema: GenMessage<KLine> = /*@__PURE__*/
   messageDesc(file_stocknest_market_v1_market, 11);
 
 /**
+ * @generated from message stocknest.market.v1.PullMinutesRequest
+ */
+export type PullMinutesRequest = Message<"stocknest.market.v1.PullMinutesRequest"> & {
+  /**
+   * Empty selects all stocks with collection enabled.
+   *
+   * @generated from field: string symbol = 1;
+   */
+  symbol: string;
+
+  /**
+   * Inclusive, minute-aligned RFC 3339 timestamps.
+   *
+   * @generated from field: string start = 2;
+   */
+  start: string;
+
+  /**
+   * @generated from field: string end = 3;
+   */
+  end: string;
+
+  /**
+   * Selects one or more enabled stocks. When present, this takes precedence over symbol.
+   *
+   * @generated from field: repeated string symbols = 4;
+   */
+  symbols: string[];
+};
+
+/**
+ * Describes the message stocknest.market.v1.PullMinutesRequest.
+ * Use `create(PullMinutesRequestSchema)` to create a new message.
+ */
+export const PullMinutesRequestSchema: GenMessage<PullMinutesRequest> = /*@__PURE__*/
+  messageDesc(file_stocknest_market_v1_market, 12);
+
+/**
+ * @generated from message stocknest.market.v1.PullMinutesResponse
+ */
+export type PullMinutesResponse = Message<"stocknest.market.v1.PullMinutesResponse"> & {
+  /**
+   * @generated from field: repeated stocknest.market.v1.MinuteResult results = 1;
+   */
+  results: MinuteResult[];
+};
+
+/**
+ * Describes the message stocknest.market.v1.PullMinutesResponse.
+ * Use `create(PullMinutesResponseSchema)` to create a new message.
+ */
+export const PullMinutesResponseSchema: GenMessage<PullMinutesResponse> = /*@__PURE__*/
+  messageDesc(file_stocknest_market_v1_market, 13);
+
+/**
+ * @generated from message stocknest.market.v1.MinuteResult
+ */
+export type MinuteResult = Message<"stocknest.market.v1.MinuteResult"> & {
+  /**
+   * @generated from field: string symbol = 1;
+   */
+  symbol: string;
+
+  /**
+   * @generated from field: int32 count = 2;
+   */
+  count: number;
+
+  /**
+   * @generated from field: string first = 3;
+   */
+  first: string;
+
+  /**
+   * @generated from field: string last = 4;
+   */
+  last: string;
+
+  /**
+   * @generated from field: string error = 5;
+   */
+  error: string;
+
+  /**
+   * @generated from field: string source = 6;
+   */
+  source: string;
+};
+
+/**
+ * Describes the message stocknest.market.v1.MinuteResult.
+ * Use `create(MinuteResultSchema)` to create a new message.
+ */
+export const MinuteResultSchema: GenMessage<MinuteResult> = /*@__PURE__*/
+  messageDesc(file_stocknest_market_v1_market, 14);
+
+/**
  * @generated from message stocknest.market.v1.SetStockCollectionRequest
  */
 export type SetStockCollectionRequest = Message<"stocknest.market.v1.SetStockCollectionRequest"> & {
@@ -312,7 +409,7 @@ export type SetStockCollectionRequest = Message<"stocknest.market.v1.SetStockCol
  * Use `create(SetStockCollectionRequestSchema)` to create a new message.
  */
 export const SetStockCollectionRequestSchema: GenMessage<SetStockCollectionRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 12);
+  messageDesc(file_stocknest_market_v1_market, 15);
 
 /**
  * @generated from message stocknest.market.v1.ListQuotesRequest
@@ -325,7 +422,7 @@ export type ListQuotesRequest = Message<"stocknest.market.v1.ListQuotesRequest">
  * Use `create(ListQuotesRequestSchema)` to create a new message.
  */
 export const ListQuotesRequestSchema: GenMessage<ListQuotesRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 13);
+  messageDesc(file_stocknest_market_v1_market, 16);
 
 /**
  * @generated from message stocknest.market.v1.ListQuotesResponse
@@ -342,7 +439,7 @@ export type ListQuotesResponse = Message<"stocknest.market.v1.ListQuotesResponse
  * Use `create(ListQuotesResponseSchema)` to create a new message.
  */
 export const ListQuotesResponseSchema: GenMessage<ListQuotesResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 14);
+  messageDesc(file_stocknest_market_v1_market, 17);
 
 /**
  * @generated from message stocknest.market.v1.Quote
@@ -411,7 +508,7 @@ export type Quote = Message<"stocknest.market.v1.Quote"> & {
  * Use `create(QuoteSchema)` to create a new message.
  */
 export const QuoteSchema: GenMessage<Quote> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 15);
+  messageDesc(file_stocknest_market_v1_market, 18);
 
 /**
  * Ordered, same-day trading intervals in exchange-local HH:MM.
@@ -435,7 +532,7 @@ export type TradingSession = Message<"stocknest.market.v1.TradingSession"> & {
  * Use `create(TradingSessionSchema)` to create a new message.
  */
 export const TradingSessionSchema: GenMessage<TradingSession> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 16);
+  messageDesc(file_stocknest_market_v1_market, 19);
 
 /**
  * @generated from message stocknest.market.v1.Exchange
@@ -460,6 +557,16 @@ export type Exchange = Message<"stocknest.market.v1.Exchange"> & {
    * @generated from field: repeated stocknest.market.v1.TradingSession sessions = 4;
    */
   sessions: TradingSession[];
+
+  /**
+   * @generated from field: string primary_source = 5;
+   */
+  primarySource: string;
+
+  /**
+   * @generated from field: repeated string backup_sources = 6;
+   */
+  backupSources: string[];
 };
 
 /**
@@ -467,7 +574,7 @@ export type Exchange = Message<"stocknest.market.v1.Exchange"> & {
  * Use `create(ExchangeSchema)` to create a new message.
  */
 export const ExchangeSchema: GenMessage<Exchange> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 17);
+  messageDesc(file_stocknest_market_v1_market, 20);
 
 /**
  * @generated from message stocknest.market.v1.AddExchangeResponse
@@ -492,6 +599,16 @@ export type AddExchangeResponse = Message<"stocknest.market.v1.AddExchangeRespon
    * @generated from field: repeated stocknest.market.v1.TradingSession sessions = 4;
    */
   sessions: TradingSession[];
+
+  /**
+   * @generated from field: string primary_source = 5;
+   */
+  primarySource: string;
+
+  /**
+   * @generated from field: repeated string backup_sources = 6;
+   */
+  backupSources: string[];
 };
 
 /**
@@ -499,7 +616,7 @@ export type AddExchangeResponse = Message<"stocknest.market.v1.AddExchangeRespon
  * Use `create(AddExchangeResponseSchema)` to create a new message.
  */
 export const AddExchangeResponseSchema: GenMessage<AddExchangeResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 18);
+  messageDesc(file_stocknest_market_v1_market, 21);
 
 /**
  * @generated from message stocknest.market.v1.SetTradingHoursResponse
@@ -524,6 +641,16 @@ export type SetTradingHoursResponse = Message<"stocknest.market.v1.SetTradingHou
    * @generated from field: repeated stocknest.market.v1.TradingSession sessions = 4;
    */
   sessions: TradingSession[];
+
+  /**
+   * @generated from field: string primary_source = 5;
+   */
+  primarySource: string;
+
+  /**
+   * @generated from field: repeated string backup_sources = 6;
+   */
+  backupSources: string[];
 };
 
 /**
@@ -531,7 +658,7 @@ export type SetTradingHoursResponse = Message<"stocknest.market.v1.SetTradingHou
  * Use `create(SetTradingHoursResponseSchema)` to create a new message.
  */
 export const SetTradingHoursResponseSchema: GenMessage<SetTradingHoursResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 19);
+  messageDesc(file_stocknest_market_v1_market, 22);
 
 /**
  * @generated from message stocknest.market.v1.ListExchangesRequest
@@ -544,7 +671,7 @@ export type ListExchangesRequest = Message<"stocknest.market.v1.ListExchangesReq
  * Use `create(ListExchangesRequestSchema)` to create a new message.
  */
 export const ListExchangesRequestSchema: GenMessage<ListExchangesRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 20);
+  messageDesc(file_stocknest_market_v1_market, 23);
 
 /**
  * @generated from message stocknest.market.v1.ListExchangesResponse
@@ -561,7 +688,7 @@ export type ListExchangesResponse = Message<"stocknest.market.v1.ListExchangesRe
  * Use `create(ListExchangesResponseSchema)` to create a new message.
  */
 export const ListExchangesResponseSchema: GenMessage<ListExchangesResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 21);
+  messageDesc(file_stocknest_market_v1_market, 24);
 
 /**
  * @generated from message stocknest.market.v1.AddExchangeRequest
@@ -586,6 +713,16 @@ export type AddExchangeRequest = Message<"stocknest.market.v1.AddExchangeRequest
    * @generated from field: repeated stocknest.market.v1.TradingSession sessions = 4;
    */
   sessions: TradingSession[];
+
+  /**
+   * @generated from field: string primary_source = 5;
+   */
+  primarySource: string;
+
+  /**
+   * @generated from field: repeated string backup_sources = 6;
+   */
+  backupSources: string[];
 };
 
 /**
@@ -593,7 +730,7 @@ export type AddExchangeRequest = Message<"stocknest.market.v1.AddExchangeRequest
  * Use `create(AddExchangeRequestSchema)` to create a new message.
  */
 export const AddExchangeRequestSchema: GenMessage<AddExchangeRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 22);
+  messageDesc(file_stocknest_market_v1_market, 25);
 
 /**
  * Monitor times and durations are Unix milliseconds and milliseconds respectively.
@@ -608,7 +745,7 @@ export type GetCollectionOverviewRequest = Message<"stocknest.market.v1.GetColle
  * Use `create(GetCollectionOverviewRequestSchema)` to create a new message.
  */
 export const GetCollectionOverviewRequestSchema: GenMessage<GetCollectionOverviewRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 23);
+  messageDesc(file_stocknest_market_v1_market, 26);
 
 /**
  * @generated from message stocknest.market.v1.GetCollectionOverviewResponse
@@ -655,7 +792,7 @@ export type GetCollectionOverviewResponse = Message<"stocknest.market.v1.GetColl
  * Use `create(GetCollectionOverviewResponseSchema)` to create a new message.
  */
 export const GetCollectionOverviewResponseSchema: GenMessage<GetCollectionOverviewResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 24);
+  messageDesc(file_stocknest_market_v1_market, 27);
 
 /**
  * @generated from message stocknest.market.v1.ScheduleStatus
@@ -707,7 +844,7 @@ export type ScheduleStatus = Message<"stocknest.market.v1.ScheduleStatus"> & {
  * Use `create(ScheduleStatusSchema)` to create a new message.
  */
 export const ScheduleStatusSchema: GenMessage<ScheduleStatus> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 25);
+  messageDesc(file_stocknest_market_v1_market, 28);
 
 /**
  * @generated from message stocknest.market.v1.ListTaskRunsRequest
@@ -754,7 +891,7 @@ export type ListTaskRunsRequest = Message<"stocknest.market.v1.ListTaskRunsReque
  * Use `create(ListTaskRunsRequestSchema)` to create a new message.
  */
 export const ListTaskRunsRequestSchema: GenMessage<ListTaskRunsRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 26);
+  messageDesc(file_stocknest_market_v1_market, 29);
 
 /**
  * @generated from message stocknest.market.v1.ListTaskRunsResponse
@@ -776,7 +913,7 @@ export type ListTaskRunsResponse = Message<"stocknest.market.v1.ListTaskRunsResp
  * Use `create(ListTaskRunsResponseSchema)` to create a new message.
  */
 export const ListTaskRunsResponseSchema: GenMessage<ListTaskRunsResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 27);
+  messageDesc(file_stocknest_market_v1_market, 30);
 
 /**
  * @generated from message stocknest.market.v1.GetTaskRunRequest
@@ -793,7 +930,7 @@ export type GetTaskRunRequest = Message<"stocknest.market.v1.GetTaskRunRequest">
  * Use `create(GetTaskRunRequestSchema)` to create a new message.
  */
 export const GetTaskRunRequestSchema: GenMessage<GetTaskRunRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 28);
+  messageDesc(file_stocknest_market_v1_market, 31);
 
 /**
  * @generated from message stocknest.market.v1.GetTaskRunResponse
@@ -815,7 +952,7 @@ export type GetTaskRunResponse = Message<"stocknest.market.v1.GetTaskRunResponse
  * Use `create(GetTaskRunResponseSchema)` to create a new message.
  */
 export const GetTaskRunResponseSchema: GenMessage<GetTaskRunResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 29);
+  messageDesc(file_stocknest_market_v1_market, 32);
 
 /**
  * @generated from message stocknest.market.v1.TaskRun
@@ -902,7 +1039,7 @@ export type TaskRun = Message<"stocknest.market.v1.TaskRun"> & {
  * Use `create(TaskRunSchema)` to create a new message.
  */
 export const TaskRunSchema: GenMessage<TaskRun> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 30);
+  messageDesc(file_stocknest_market_v1_market, 33);
 
 /**
  * @generated from message stocknest.market.v1.TaskItem
@@ -964,7 +1101,7 @@ export type TaskItem = Message<"stocknest.market.v1.TaskItem"> & {
  * Use `create(TaskItemSchema)` to create a new message.
  */
 export const TaskItemSchema: GenMessage<TaskItem> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 31);
+  messageDesc(file_stocknest_market_v1_market, 34);
 
 /**
  * @generated from message stocknest.market.v1.ListStockCollectionStatusRequest
@@ -977,7 +1114,7 @@ export type ListStockCollectionStatusRequest = Message<"stocknest.market.v1.List
  * Use `create(ListStockCollectionStatusRequestSchema)` to create a new message.
  */
 export const ListStockCollectionStatusRequestSchema: GenMessage<ListStockCollectionStatusRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 32);
+  messageDesc(file_stocknest_market_v1_market, 35);
 
 /**
  * @generated from message stocknest.market.v1.ListStockCollectionStatusResponse
@@ -999,7 +1136,7 @@ export type ListStockCollectionStatusResponse = Message<"stocknest.market.v1.Lis
  * Use `create(ListStockCollectionStatusResponseSchema)` to create a new message.
  */
 export const ListStockCollectionStatusResponseSchema: GenMessage<ListStockCollectionStatusResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 33);
+  messageDesc(file_stocknest_market_v1_market, 36);
 
 /**
  * @generated from message stocknest.market.v1.StockCollectionStatus
@@ -1046,7 +1183,7 @@ export type StockCollectionStatus = Message<"stocknest.market.v1.StockCollection
  * Use `create(StockCollectionStatusSchema)` to create a new message.
  */
 export const StockCollectionStatusSchema: GenMessage<StockCollectionStatus> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 34);
+  messageDesc(file_stocknest_market_v1_market, 37);
 
 /**
  * @generated from message stocknest.market.v1.SetTradingHoursRequest
@@ -1061,6 +1198,16 @@ export type SetTradingHoursRequest = Message<"stocknest.market.v1.SetTradingHour
    * @generated from field: repeated stocknest.market.v1.TradingSession sessions = 2;
    */
   sessions: TradingSession[];
+
+  /**
+   * @generated from field: string primary_source = 3;
+   */
+  primarySource: string;
+
+  /**
+   * @generated from field: repeated string backup_sources = 4;
+   */
+  backupSources: string[];
 };
 
 /**
@@ -1068,7 +1215,7 @@ export type SetTradingHoursRequest = Message<"stocknest.market.v1.SetTradingHour
  * Use `create(SetTradingHoursRequestSchema)` to create a new message.
  */
 export const SetTradingHoursRequestSchema: GenMessage<SetTradingHoursRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 35);
+  messageDesc(file_stocknest_market_v1_market, 38);
 
 /**
  * @generated from message stocknest.market.v1.PreviewStockRequest
@@ -1085,7 +1232,7 @@ export type PreviewStockRequest = Message<"stocknest.market.v1.PreviewStockReque
  * Use `create(PreviewStockRequestSchema)` to create a new message.
  */
 export const PreviewStockRequestSchema: GenMessage<PreviewStockRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 36);
+  messageDesc(file_stocknest_market_v1_market, 39);
 
 /**
  * @generated from message stocknest.market.v1.PreviewStockResponse
@@ -1107,7 +1254,7 @@ export type PreviewStockResponse = Message<"stocknest.market.v1.PreviewStockResp
  * Use `create(PreviewStockResponseSchema)` to create a new message.
  */
 export const PreviewStockResponseSchema: GenMessage<PreviewStockResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 37);
+  messageDesc(file_stocknest_market_v1_market, 40);
 
 /**
  * @generated from message stocknest.market.v1.SearchStocksRequest
@@ -1124,7 +1271,7 @@ export type SearchStocksRequest = Message<"stocknest.market.v1.SearchStocksReque
  * Use `create(SearchStocksRequestSchema)` to create a new message.
  */
 export const SearchStocksRequestSchema: GenMessage<SearchStocksRequest> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 38);
+  messageDesc(file_stocknest_market_v1_market, 41);
 
 /**
  * @generated from message stocknest.market.v1.StockMatch
@@ -1146,7 +1293,7 @@ export type StockMatch = Message<"stocknest.market.v1.StockMatch"> & {
  * Use `create(StockMatchSchema)` to create a new message.
  */
 export const StockMatchSchema: GenMessage<StockMatch> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 39);
+  messageDesc(file_stocknest_market_v1_market, 42);
 
 /**
  * @generated from message stocknest.market.v1.SearchStocksResponse
@@ -1163,7 +1310,7 @@ export type SearchStocksResponse = Message<"stocknest.market.v1.SearchStocksResp
  * Use `create(SearchStocksResponseSchema)` to create a new message.
  */
 export const SearchStocksResponseSchema: GenMessage<SearchStocksResponse> = /*@__PURE__*/
-  messageDesc(file_stocknest_market_v1_market, 40);
+  messageDesc(file_stocknest_market_v1_market, 43);
 
 /**
  * @generated from service stocknest.market.v1.MarketService
@@ -1240,6 +1387,14 @@ export const MarketService: GenService<{
     methodKind: "unary";
     input: typeof ListQuotesRequestSchema;
     output: typeof ListQuotesResponseSchema;
+  },
+  /**
+   * @generated from rpc stocknest.market.v1.MarketService.PullMinutes
+   */
+  pullMinutes: {
+    methodKind: "unary";
+    input: typeof PullMinutesRequestSchema;
+    output: typeof PullMinutesResponseSchema;
   },
   /**
    * Read stored minutes for a stock without contacting providers.
