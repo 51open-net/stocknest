@@ -258,6 +258,11 @@ STOCKNEST_ADMIN_PORT=9080 go run ./cmd serve
 `STOCKNEST_DATABASE_HOST`、`STOCKNEST_DATABASE_PORT`、`STOCKNEST_DATABASE_USERNAME`、
 `STOCKNEST_DATABASE_PASSWORD` 和 `STOCKNEST_DATABASE_NAME` 等环境变量。登录使用数据库中的启用账号。
 
+富途行情源使用官方 OpenAPI 历史 K 线接口的传统 API Key（兼容）认证，需要配置 AppKey 和对应私钥文件：
+`STOCKNEST_MARKET_FUTU_API_KEY=...` 与 `STOCKNEST_MARKET_FUTU_PRIVATE_KEY_FILE=/path/to/private.pem`。
+也可以直接设置 `STOCKNEST_MARKET_FUTU_PRIVATE_KEY`。私钥支持文档中的 Ed25519 和 RSA-SHA256 PEM 格式。
+未配置完整凭据时，富途源会跳过并继续使用其他备用行情源。
+
 ## Docker Compose
 
 生产镜像会在构建阶段编译前端，并通过 `deployments/docker-compose.yml` 启动服务：

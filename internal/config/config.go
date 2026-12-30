@@ -33,10 +33,13 @@ type Config struct {
 }
 
 type Market struct {
-	MonitorAdmins []string `toml:"monitor_admins" env:"MONITOR_ADMINS"`
-	DelayMinutes  int      `toml:"delay_minutes" env:"DELAY_MINUTES"`
-	StaleMinutes  int      `toml:"stale_minutes" env:"STALE_MINUTES"`
-	MinuteSync    bool     `toml:"minute_sync" env:"MINUTE_SYNC"`
+	MonitorAdmins      []string `toml:"monitor_admins" env:"MONITOR_ADMINS"`
+	DelayMinutes       int      `toml:"delay_minutes" env:"DELAY_MINUTES"`
+	StaleMinutes       int      `toml:"stale_minutes" env:"STALE_MINUTES"`
+	MinuteSync         bool     `toml:"minute_sync" env:"MINUTE_SYNC"`
+	FutuAPIKey         string   `toml:"futu_api_key" env:"FUTU_API_KEY" json:"-"`
+	FutuPrivateKey     string   `toml:"futu_private_key" env:"FUTU_PRIVATE_KEY" json:"-"`
+	FutuPrivateKeyFile string   `toml:"futu_private_key_file" env:"FUTU_PRIVATE_KEY_FILE" json:"-"`
 }
 
 // Init 依赖注册

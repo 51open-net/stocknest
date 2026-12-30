@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net/http"
+	"os"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -44,6 +46,14 @@ func New(i do.Injector) (market.Service, error) {
 	}
 	cfg, _ := do.Invoke[config.Config](i)
 	client := &http.Client{Timeout: 8 * time.Second}
+	privateKey := cfg.Market.FutuPrivateKey
+	if path := strings.TrimSpace(cfg.Market.FutuPrivateKeyFile); path != "" {
+		contents, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return nil, fmt.Errorf("read futu private key: %w", readErr)
+		}
+		privateKey = string(contents)
+	}
 	return &Service{
 		runs: dao.NewTaskRunDao(conn), items: dao.NewTaskItemDao(conn), states: dao.NewTaskStateDao(conn),
 		instance: rand.Text()[:12], delay: cfg.Market.DelayMinutes, stale: cfg.Market.StaleMinutes,
@@ -52,7 +62,7 @@ func New(i do.Injector) (market.Service, error) {
 		quotes:    dao.NewQuoteDao(conn),
 		minutes:   dao.NewMinuteKLineDao(conn, KLineAggregator{}),
 		client:    client,
-		providers: []provider.Provider{provider.NewEastmoney(client), provider.NewFutu(client), provider.NewYahoo(client), provider.NewTencent(client)},
+		providers: []provider.Provider{provider.NewEastmoney(client), provider.NewFutu(client, cfg.Market.FutuAPIKey, privateKey), provider.NewYahoo(client), provider.NewTencent(client)},
 	}, nil
 }
 

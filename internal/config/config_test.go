@@ -18,6 +18,8 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 	t.Setenv("STOCKNEST_AUTH_SESSION_TIMEOUT", "24h")
 	t.Setenv("STOCKNEST_LOG_LEVEL", "debug")
 	t.Setenv("STOCKNEST_MARKET_MINUTE_SYNC", "false")
+	t.Setenv("STOCKNEST_MARKET_FUTU_API_KEY", "test-api-key")
+	t.Setenv("STOCKNEST_MARKET_FUTU_PRIVATE_KEY_FILE", "/tmp/futu-private.pem")
 
 	cfg, err := Load(path)
 	if err != nil {
@@ -34,6 +36,9 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 	}
 	if cfg.Market.MinuteSync {
 		t.Fatal("minute sync override ignored")
+	}
+	if cfg.Market.FutuAPIKey != "test-api-key" || cfg.Market.FutuPrivateKeyFile != "/tmp/futu-private.pem" {
+		t.Fatal("futu API key override ignored")
 	}
 }
 
