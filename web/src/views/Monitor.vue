@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { ChevronLeft, ChevronRight, Download, History, RefreshCw, RotateCcw, Search, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Download, History, RefreshCw, RotateCcw, Search } from '@lucide/vue'
 import { getCollectionOverview, getTaskRun, listStockCollectionStatus, listTaskRuns } from '../api/monitor'
 import DataTable from '../components/DataTable.vue'
 import DateRangePicker from '../components/DateRangePicker.vue'
 import AppMessage from '../components/AppMessage.vue'
+import DialogShell from '../components/DialogShell.vue'
 import MinutePull from '../components/MinutePull.vue'
 import { errorMessage, notify } from '../stores/messages'
 import { labels, tasks } from '../constants/monitor'
@@ -23,7 +24,7 @@ const overview = ref<Overview>()
 const stocks = ref<Stock[]>([])
 const runs = ref<Run[]>([])
 const detail = ref<Detail>()
-const drawer = ref<HTMLDialogElement>()
+const drawer = ref<InstanceType<typeof DialogShell>>()
 const minutePull = ref<InstanceType<typeof MinutePull>>()
 const keyword = ref('')
 const filter = ref(route.query.filter === 'issues' ? 'issues' : '')
@@ -146,7 +147,7 @@ async function open(run: Run) {
   if (!run.id) return
   try {
     detail.value = await getTaskRun(run.id)
-    drawer.value?.showModal()
+    drawer.value?.open()
   } catch (e) { notify('error', errorMessage(e, '详情加载失败，请稍后重试')) }
 }
 function tooltip({ run: r, count, missed }: { run: Run; count: number; missed: boolean }) {
@@ -161,7 +162,7 @@ function tooltip({ run: r, count, missed }: { run: Run; count: number; missed: b
 onMounted(() => {
   load()
   timer = window.setInterval(() => {
-    if (!document.hidden && !busy.value && !drawer.value?.open && section !== '/monitor/runs') load()
+    if (!document.hidden && !busy.value && !detail.value && section !== '/monitor/runs') load()
   }, 15000)
 })
 onUnmounted(() => { generation++; clearInterval(timer) })
@@ -276,9 +277,9 @@ onUnmounted(() => { generation++; clearInterval(timer) })
       </DataTable>
       <AppMessage v-if="!error && !busy && !visible.length">暂无符合条件的股票</AppMessage>
     </template>
-    <dialog ref="drawer" aria-label="批次详情" @close="detail = undefined">
+    <DialogShell ref="drawer" :title="detail ? tasks[detail.run.task] + ' · ' + labels[detail.run.status] : ''"
+      labelledby="detail-title" aria-label="批次详情" size="drawer" @close="detail = undefined">
       <template v-if="detail">
-        <header><h2>{{ tasks[detail.run.task] }} · {{ labels[detail.run.status] }}</h2><button class="icon-button" aria-label="关闭详情" @click="drawer?.close()"><X :size="18"/></button></header>
         <p>批次 #{{ detail.run.id }} · 实例 {{ detail.run.instance }} · {{ labels[detail.run.triggerType] }} {{ detail.run.userId ? '用户 #' + detail.run.userId : '' }}</p>
         <p>计划 {{ stamp(detail.run.scheduled) }}　开始 {{ stamp(detail.run.started) }}　结束 {{ stamp(detail.run.finished) }}</p>
         <AppMessage v-if="detail.run.message" type="warning">{{ detail.run.message }}</AppMessage>
@@ -292,7 +293,7 @@ onUnmounted(() => { generation++; clearInterval(timer) })
         </DataTable>
         <AppMessage v-else>{{ detail.run.status === 'running' ? '任务进行中，结束后生成明细' : '暂无明细，股票明细保留 14 天' }}</AppMessage>
       </template>
-    </dialog>
+    </DialogShell>
     <MinutePull ref="minutePull" :stocks="stocks" />
   </section>
 </template>
@@ -345,9 +346,6 @@ footer input { width: 7em; text-align: center; }
 .monitor .no_data { --tone: #9471b2; color: #704890; }
 .monitor .unknown { --tone: #dfe5e2; }
 .monitor .missed { background: var(--tone, transparent); border-color: var(--negative); }
-dialog { width: min(940px,100%); max-width: 100%; height: 100dvh; max-height: none; margin: 0 0 0 auto; border: 0; padding: 22px; background: var(--canvas); color: var(--ink); }
-dialog::backdrop { background: #10221f55; }
-dialog h2 { margin: 0; }
 @media (max-width: 820px) {
   .metrics { grid-template-columns: repeat(2,1fr); }
   .metrics > * { padding: 12px; }

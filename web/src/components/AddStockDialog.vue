@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { ChevronDown, Save, X } from '@lucide/vue'
+import { ChevronDown, Save } from '@lucide/vue'
 import { addStock, previewStock, searchStocks } from '../api/market'
 import { errorMessage } from '../stores/messages'
 import AppMessage from './AppMessage.vue'
+import DialogShell from './DialogShell.vue'
 import type { Exchange, Stock } from '../types/market'
 
 const props = defineProps<{ exchanges: Map<string, Exchange> }>()
 const emit = defineEmits<{ close: []; saved: [stock: Stock] }>()
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof DialogShell>>()
 type Match = Pick<Stock, 'symbol' | 'name'>
 const input = ref<HTMLInputElement>()
 const options = ref<HTMLUListElement>()
@@ -115,15 +116,11 @@ async function save() {
   }
 }
 
-onMounted(() => dialog.value?.showModal())
+onMounted(() => dialog.value?.open())
 </script>
 
 <template>
-  <dialog ref="dialog" class="panel" aria-labelledby="add-stock-title" @close="emit('close')" @cancel="saving && $event.preventDefault()">
-    <header>
-      <h2 id="add-stock-title">添加股票</h2>
-      <button class="icon-button" aria-label="关闭" :disabled="saving" @click="dialog?.close()"><X :size="18" /></button>
-    </header>
+  <DialogShell ref="dialog" title="添加股票" labelledby="add-stock-title" :close-disabled="saving" @close="emit('close')">
     <div class="search">
       <label for="stock-name">股票名称</label>
       <input id="stock-name" ref="input" v-model.trim="name" placeholder="例如 中国银行、腾讯控股、苹果" autofocus maxlength="64"
@@ -158,15 +155,10 @@ onMounted(() => dialog.value?.showModal())
         <Save :size="14" />{{ saving ? '保存中…' : '保存' }}
       </button>
     </footer>
-  </dialog>
+  </DialogShell>
 </template>
 
 <style scoped>
-dialog { width: min(440px, calc(100% - 24px)); color: var(--ink); overflow-wrap: anywhere; }
-dialog::backdrop { background: rgba(20,39,35,.42); }
-header, footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-header { margin-bottom: 16px; }
-h2 { font-size: 16px; }
 .search { position: relative; display: grid; gap: 7px; }
 label { font-size: 12px; }
 input { width: 100%; min-width: 0; height: 38px; padding: 0 32px 0 8px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; background: white; font-size: 14px; }
@@ -183,5 +175,4 @@ dt { color: var(--muted); }
 dd { margin: 0; }
 .app-message { margin-top: 14px; }
 button:disabled { cursor: default; opacity: .55; }
-footer { justify-content: flex-end; margin-top: 22px; }
 </style>

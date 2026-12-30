@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
-import { Clock3, Plus, Save, Trash2, X } from '@lucide/vue'
+import { Clock3, Plus, Save, Trash2 } from '@lucide/vue'
 import { addExchange, listExchanges, setTradingHours } from '../api/market'
 import DataTable from '../components/DataTable.vue'
 import AppMessage from '../components/AppMessage.vue'
+import DialogShell from '../components/DialogShell.vue'
+import PageToolbar from '../components/PageToolbar.vue'
 import { errorMessage, notify } from '../stores/messages'
 import type { Exchange } from '../types/market'
 
 const exchanges = ref<Exchange[]>([])
-const editor = ref<HTMLDialogElement>()
+const editor = ref<InstanceType<typeof DialogShell>>()
 const draft = ref<Exchange>()
 const creating = ref(false)
 const loading = ref(false)
@@ -23,6 +25,29 @@ const sources = [
   { value: 'tencent', label: '腾讯财经' },
 ]
 const sourceLabel = (value: string) => sources.find(source => source.value === value)?.label ?? value
+
+function backupOptions(index: number) {
+  if (!draft.value) return sources
+  const used = new Set(draft.value.backupSources.filter((_source, current) => current !== index))
+  return sources.filter(source => source.value === draft.value?.backupSources[index]
+    || (source.value !== draft.value?.primarySource && !used.has(source.value)))
+}
+
+function addBackupSource() {
+  const current = draft.value
+  if (!current) return
+  const source = sources.find(item => item.value !== current.primarySource && !current.backupSources.includes(item.value))
+  if (source) current.backupSources.push(source.value)
+}
+
+function removeBackupSource(index: number) {
+  draft.value?.backupSources.splice(index, 1)
+}
+
+function changePrimarySource() {
+  if (!draft.value) return
+  draft.value.backupSources = draft.value.backupSources.filter(source => source !== draft.value?.primarySource)
+}
 
 async function load() {
   loading.value = true
@@ -47,10 +72,10 @@ async function edit(row?: Exchange) {
     backupSources: [...(row.backupSources ?? [])],
   } : {
     code: '', name: '', timeZone: 'Asia/Shanghai', sessions: [{ open: '09:30', close: '16:00' }],
-    primarySource: 'eastmoney', backupSources: ['yahoo', 'tencent'],
+    primarySource: 'eastmoney', backupSources: ['yahoo'],
   }
   await nextTick()
-  editor.value?.showModal()
+  editor.value?.open()
 }
 
 async function save() {
@@ -83,10 +108,9 @@ onMounted(load)
 
 <template>
   <section class="exchanges" aria-label="交易市场" :aria-busy="loading">
-    <div class="toolbar">
-      <h2>市场列表 <small>{{ exchanges.length }}</small></h2>
+    <PageToolbar title="市场列表" :count="exchanges.length">
       <button class="primary-button" :disabled="loading || loadFailed" @click="edit()"><Plus :size="16" />新增市场</button>
-    </div>
+    </PageToolbar>
     <div v-if="!exchanges.length" class="empty-table">
       <AppMessage v-if="loadFailed" type="error" :retry="load">无法加载交易市场</AppMessage>
       <AppMessage v-else-if="loading" type="loading">正在加载交易市场…</AppMessage>
@@ -104,12 +128,8 @@ onMounted(load)
       </tr>
     </DataTable>
 
-    <dialog ref="editor" class="panel" aria-labelledby="editor-title" @cancel="saving && $event.preventDefault()">
+    <DialogShell ref="editor" :title="creating ? '新增市场' : draft?.name + ' · 设置市场'" labelledby="editor-title" :close-disabled="saving">
       <form v-if="draft" @submit.prevent="save">
-        <div class="toolbar">
-          <h2 id="editor-title">{{ creating ? '新增市场' : draft.name + ' · 设置市场' }}</h2>
-          <button type="button" class="icon-button" aria-label="关闭" :disabled="saving" @click="editor?.close()"><X :size="18" /></button>
-        </div>
         <fieldset :disabled="saving">
           <template v-if="creating">
             <label>市场代码<input v-model.trim="draft.code" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12"
@@ -120,16 +140,24 @@ onMounted(load)
           </template>
           <p v-else class="muted">{{ draft.code }} · {{ draft.timeZone }}</p>
           <label>主行情源
-            <select v-model="draft.primarySource" @change="draft.backupSources = draft.backupSources.filter(source => source !== draft?.primarySource)">
+            <select v-model="draft.primarySource" @change="changePrimarySource">
               <option v-for="source in sources" :key="source.value" :value="source.value">{{ source.label }}</option>
             </select>
           </label>
           <fieldset class="backup-sources">
-            <legend>备用行情源</legend>
-            <label v-for="source in sources" :key="source.value" class="checkbox-label">
-              <input v-model="draft.backupSources" type="checkbox" :value="source.value" :disabled="source.value === draft.primarySource" />
-              {{ source.label }}
-            </label>
+            <legend>备用行情源 <small>按列表顺序依次尝试</small></legend>
+            <div v-for="(source, index) in draft.backupSources" :key="source" class="backup-source-row">
+              <span class="backup-priority" :aria-label="'优先级 ' + (index + 1)">{{ index + 1 }}</span>
+              <select v-model="draft.backupSources[index]" :aria-label="'第 ' + (index + 1) + ' 优先备用行情源'">
+                <option v-for="option in backupOptions(index)" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+              <button class="icon-button remove-source" type="button" title="删除备用行情源" :aria-label="'删除第 ' + (index + 1) + ' 个备用行情源'"
+                @click="removeBackupSource(index)"><Trash2 :size="16" /></button>
+            </div>
+            <button type="button" class="secondary-button add-source" :disabled="draft.backupSources.length >= sources.length - 1" @click="addBackupSource">
+              <Plus :size="14" />添加备用行情源
+            </button>
+            <small v-if="!draft.backupSources.length" class="backup-source-empty">尚未添加备用行情源</small>
           </fieldset>
           <div v-for="(s, i) in draft.sessions" :key="i" class="session">
             <label>开市时间<input v-model="s.open" required type="time" /></label>
@@ -145,30 +173,30 @@ onMounted(load)
           <button class="primary-button" :disabled="saving"><Save :size="14" />{{ saving ? '保存中…' : '保存' }}</button>
         </footer>
       </form>
-    </dialog>
+    </DialogShell>
   </section>
 </template>
 
 <style scoped>
 .exchanges { font-size: 13px; overflow-wrap: anywhere; }
-.toolbar, footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
-h2 { font-size: 16px; }
-h2 small, .muted { font-weight: 500; color: #60736c; font-size: 12px; }
-h2 small { margin-left: 5px; }
+.muted { font-weight: 500; color: #60736c; font-size: 12px; }
 td div + div { margin-top: 5px; }
-dialog { width: min(440px, calc(100% - 24px)); color: var(--ink); }
-dialog::backdrop { background: rgba(20,39,35,.42); }
 fieldset { display: grid; gap: 16px; border: none; padding: 0; margin: 0; min-width: 0; }
 fieldset > button { justify-self: start; }
 label { display: grid; gap: 7px; font-size: 12px; min-width: 0; }
 input { width: 100%; min-width: 0; height: 38px; padding: 0 8px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; background: white; font-size: 14px; }
 select { width: 100%; min-width: 0; height: 38px; padding: 0 8px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; background: white; font-size: 14px; }
 input:focus { outline: 2px solid var(--positive); }
-.backup-sources { display: flex; flex-wrap: wrap; gap: 10px 16px; border: none; padding: 0; margin: 0; }
-.backup-sources legend { width: 100%; font-size: 12px; }
-.checkbox-label { display: flex; align-items: center; gap: 7px; }
-.checkbox-label input { width: 16px; height: 16px; }
+.backup-sources { display: grid; gap: 10px; border: none; padding: 0; margin: 0; }
+.backup-sources legend { width: 100%; margin-bottom: 8px; font-size: 12px; }
+.backup-sources legend small { margin-left: 6px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.backup-source-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: center; gap: 7px; }
+.backup-priority { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--positive); background: var(--row-hover); font-size: 11px; font-weight: 700; }
+.backup-source-row select { min-width: 0; }
+.backup-source-row .icon-button { width: 30px; height: 30px; }
+.backup-source-row .remove-source { color: var(--negative); }
+.add-source { justify-self: start; }
+.backup-source-empty { color: var(--muted); font-size: 12px; }
 .session { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: end; gap: 9px; }
 form .app-message { margin-top: 14px; }
-footer { justify-content: flex-end; margin: 22px 0 0; }
 </style>

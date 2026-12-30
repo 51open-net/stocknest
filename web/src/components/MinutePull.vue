@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Download, X } from '@lucide/vue'
+import { Download } from '@lucide/vue'
 import { pullMinutes } from '../api/market'
 import DataTable from './DataTable.vue'
+import DialogShell from './DialogShell.vue'
 import { errorMessage } from '../stores/messages'
 import type { MinuteResult } from '../types/market'
 
 type StockOption = { symbol: string; name?: string; status: string }
 const props = defineProps<{ stocks: StockOption[] }>()
 
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof DialogShell>>()
 const selectedSymbols = ref<string[]>(['*'])
 const start = ref('')
 const end = ref('')
@@ -43,7 +44,7 @@ function open(code = '') {
   selectedSymbols.value = code ? [code] : ['*']
   preset(1)
   if (!enabledStocks().length) error.value = '暂无开启采集的股票'
-  dialog.value?.showModal()
+  dialog.value?.open()
 }
 defineExpose({ open })
 function selectAll(checked: boolean) {
@@ -94,11 +95,7 @@ async function pull() {
 
 <template>
   <Teleport to="#app">
-    <dialog ref="dialog" aria-labelledby="pull-title" @cancel="busy && $event.preventDefault()">
-      <header class="panel-heading">
-        <div><h2 id="pull-title">补充历史分钟线</h2><span>最近 5 个交易日内 · 北京时间</span></div>
-        <button class="icon-button" aria-label="关闭" :disabled="busy" @click="dialog?.close()"><X :size="17" /></button>
-      </header>
+    <DialogShell ref="dialog" title="补充历史分钟线" subtitle="最近 5 个交易日内 · 北京时间" labelledby="pull-title" size="lg" :close-disabled="busy">
       <form @submit.prevent="pull">
         <fieldset :disabled="busy || !enabledStocks().length">
           <fieldset class="stock-picker">
@@ -138,13 +135,11 @@ async function pull() {
           <button class="primary-button" :disabled="busy || !enabledStocks().length"><Download :size="15" />{{ busy ? '拉取中…' : '开始拉取' }}</button>
         </footer>
       </form>
-    </dialog>
+    </DialogShell>
   </Teleport>
 </template>
 
 <style scoped>
-dialog { margin: auto; padding: 22px; width: min(540px, calc(100vw - 28px)); max-height: 90dvh; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 13px; }
-dialog::backdrop { background: rgb(12 40 33 / 38%); }
 fieldset { min-width: 0; margin: 20px 0; border: 0; padding: 0; }
 label { display: grid; min-width: 0; gap: 7px; color: var(--muted); font-size: 12px; }
 input { width: 100%; min-width: 0; height: 38px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); padding: 0 8px; }

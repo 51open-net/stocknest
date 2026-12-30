@@ -1,23 +1,44 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ChevronRight, Database, Plus, Trash2, X } from '@lucide/vue'
+import { Check, ChevronRight, Database, Pause, Plus, Trash2 } from '@lucide/vue'
 import { deleteStock, listExchanges, listStocks, setStockCollection } from '../api/market'
 import AddStockDialog from '../components/AddStockDialog.vue'
 import AppMessage from '../components/AppMessage.vue'
+import DialogShell from '../components/DialogShell.vue'
+import PageToolbar from '../components/PageToolbar.vue'
 import { errorMessage, notify } from '../stores/messages'
 import DataTable from '../components/DataTable.vue'
 import type { Exchange, Stock } from '../types/market'
+
+type StockSortKey = 'symbol' | 'market' | 'collection'
+type SortDirection = 'asc' | 'desc'
 
 const stocks = ref<Stock[]>([])
 const exchanges = ref(new Map<string, Exchange>())
 const loadingExchanges = ref(false)
 const exchangeError = ref(false)
-const details = ref<HTMLDialogElement>()
+const details = ref<InstanceType<typeof DialogShell>>()
 const selectedCode = ref('')
 const selected = computed(() => exchanges.value.get(selectedCode.value))
+const sortKey = ref<StockSortKey>('collection')
+const sortDirection = ref<SortDirection>('desc')
+const sortableColumns = ['股票代码', '所属市场', '数据采集'] as const
+const sortColumn = computed(() => ({ symbol: '股票代码', market: '所属市场', collection: '数据采集' })[sortKey.value])
 const rows = computed(() => stocks.value.map(stock => {
   const code = stock.symbol.split('.')[0]
   return { stock, code, market: exchanges.value.get(code)?.name ?? code }
+}).sort((a, b) => {
+  const direction = sortDirection.value === 'asc' ? 1 : -1
+  const primary = sortKey.value === 'symbol'
+    ? a.stock.symbol.localeCompare(b.stock.symbol)
+    : sortKey.value === 'market'
+      ? a.market.localeCompare(b.market)
+      : Number(!!a.stock.collectionEnabled) - Number(!!b.stock.collectionEnabled)
+  if (primary) return primary * direction
+
+  const market = a.market.localeCompare(b.market)
+  if (market) return market
+  return a.stock.symbol.localeCompare(b.stock.symbol)
 }))
 const adding = ref(false)
 const loading = ref(false)
@@ -25,6 +46,42 @@ const loaded = ref(false)
 
 const updating = ref(new Set<string>())
 const deleting = ref(new Set<string>())
+const selectedSymbols = ref(new Set<string>())
+const bulkBusy = ref(false)
+const selectedStocks = computed(() => stocks.value.filter(stock => selectedSymbols.value.has(stock.symbol)))
+const allSelected = computed(() => stocks.value.length > 0 && selectedStocks.value.length === stocks.value.length)
+const someSelected = computed(() => selectedStocks.value.length > 0 && !allSelected.value)
+
+function sortStocks(column: string) {
+  const next: Record<string, StockSortKey> = {
+    股票代码: 'symbol',
+    所属市场: 'market',
+    数据采集: 'collection',
+  }
+  const key = next[column]
+  if (!key) return
+  if (sortKey.value === key) sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+  else {
+    sortKey.value = key
+    sortDirection.value = key === 'collection' ? 'desc' : 'asc'
+  }
+}
+
+function setSelected(symbol: string, checked: boolean) {
+  const next = new Set(selectedSymbols.value)
+  if (checked) next.add(symbol)
+  else next.delete(symbol)
+  selectedSymbols.value = next
+}
+
+function toggleAll(checked: boolean) {
+  selectedSymbols.value = checked ? new Set(stocks.value.map(stock => stock.symbol)) : new Set()
+}
+
+function clearRemovedSelections() {
+  const symbols = new Set(stocks.value.map(stock => stock.symbol))
+  selectedSymbols.value = new Set([...selectedSymbols.value].filter(symbol => symbols.has(symbol)))
+}
 
 async function toggleCollection(stock: Stock) {
   if (updating.value.has(stock.symbol)) return
@@ -46,11 +103,60 @@ async function removeStock(stock: Stock) {
   try {
     await deleteStock(stock.symbol)
     stocks.value = stocks.value.filter(row => row.symbol !== stock.symbol)
+    clearRemovedSelections()
     notify('success', '已删除 ' + stock.name + '（' + stock.symbol + '）')
   } catch (e) {
     notify('error', errorMessage(e, '股票删除失败，请稍后重试'))
   } finally {
     deleting.value.delete(stock.symbol)
+  }
+}
+
+async function setBulkCollection(enabled: boolean) {
+  const targets = selectedStocks.value
+  if (bulkBusy.value || !targets.length) return
+  bulkBusy.value = true
+  try {
+    const results = await Promise.allSettled(targets.map(stock => setStockCollection(stock.symbol, enabled)))
+    let succeeded = 0
+    const failed = new Set<string>()
+    results.forEach((result, index) => {
+      const stock = targets[index]
+      if (result.status === 'fulfilled') {
+        stock.collectionEnabled = !!result.value.collectionEnabled
+        succeeded++
+      } else {
+        failed.add(stock.symbol)
+      }
+    })
+    selectedSymbols.value = failed
+    if (failed.size) notify('error', `${succeeded} 只股票已${enabled ? '开启' : '关闭'}采集，${failed.size} 只操作失败`)
+    else notify('success', `已为 ${succeeded} 只股票${enabled ? '开启' : '关闭'}采集`)
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
+async function removeSelectedStocks() {
+  const targets = selectedStocks.value
+  if (bulkBusy.value || !targets.length || !window.confirm(`确定删除选中的 ${targets.length} 只股票吗？\n股票行情和采集记录也会被删除。`)) return
+  bulkBusy.value = true
+  try {
+    const results = await Promise.allSettled(targets.map(stock => deleteStock(stock.symbol)))
+    const failed = new Set<string>()
+    let succeeded = 0
+    results.forEach((result, index) => {
+      const stock = targets[index]
+      if (result.status === 'fulfilled') succeeded++
+      else failed.add(stock.symbol)
+    })
+    const removed = new Set(targets.filter(stock => !failed.has(stock.symbol)).map(stock => stock.symbol))
+    stocks.value = stocks.value.filter(stock => !removed.has(stock.symbol))
+    selectedSymbols.value = failed
+    if (failed.size) notify('error', `已删除 ${succeeded} 只股票，${failed.size} 只删除失败`)
+    else notify('success', `已删除 ${succeeded} 只股票`)
+  } finally {
+    bulkBusy.value = false
   }
 }
 
@@ -69,7 +175,7 @@ async function loadExchanges() {
 
 function showExchange(code: string) {
   selectedCode.value = code
-  details.value?.showModal()
+  details.value?.open()
 }
 
 async function load() {
@@ -100,10 +206,17 @@ onMounted(() => {
 
 <template>
   <section class="stocks" aria-label="股票库" :aria-busy="loading">
-    <div class="toolbar">
-      <h2>股票列表 <small v-if="loaded">{{ stocks.length }} 只</small></h2>
-      <button class="primary-button" aria-haspopup="dialog" :disabled="!loaded" @click="adding = true"><Plus :size="16" />添加股票</button>
-    </div>
+    <PageToolbar title="股票列表" :count="loaded ? stocks.length + ' 只' : undefined">
+      <div class="toolbar-actions">
+        <template v-if="selectedStocks.length">
+          <span class="selection-count">已选 {{ selectedStocks.length }} 只</span>
+          <button class="secondary-button" :disabled="bulkBusy" @click="setBulkCollection(true)"><Check :size="15" />开启采集</button>
+          <button class="secondary-button" :disabled="bulkBusy" @click="setBulkCollection(false)"><Pause :size="15" />关闭采集</button>
+          <button class="bulk-delete-button" :disabled="bulkBusy" @click="removeSelectedStocks"><Trash2 :size="15" />批量删除</button>
+        </template>
+        <button class="primary-button" aria-haspopup="dialog" :disabled="!loaded || bulkBusy" @click="adding = true"><Plus :size="16" />添加股票</button>
+      </div>
+    </PageToolbar>
     <AddStockDialog v-if="adding" :exchanges="exchanges" @saved="onSaved" @close="adding = false" />
     <div v-if="!loaded" class="empty-table">
       <AppMessage v-if="loading" type="loading">正在加载股票库…</AppMessage>
@@ -112,8 +225,18 @@ onMounted(() => {
     <div v-else-if="!stocks.length" class="empty-table">
       <Database :size="30" /><p>股票库暂无股票</p>
     </div>
-    <DataTable v-else :columns="['股票代码', '名称', '所属市场', '币种', '数据采集', '操作']">
+    <DataTable v-else :columns="['选择', '股票代码', '名称', '所属市场', '币种', '数据采集', '操作']"
+      :sortable-columns="sortableColumns" :sort-column="sortColumn" :sort-direction="sortDirection" @sort="sortStocks">
+      <template #header="{ column }">
+        <input v-if="column === '选择'" type="checkbox" :checked="allSelected" :indeterminate="someSelected" aria-label="选择全部股票"
+          :disabled="bulkBusy" @change="toggleAll(($event.target as HTMLInputElement).checked)" />
+        <template v-else>{{ column }}</template>
+      </template>
       <tr v-for="{ stock, code, market } in rows" :key="stock.symbol">
+        <td class="selection-cell">
+          <input type="checkbox" :checked="selectedSymbols.has(stock.symbol)" :aria-label="'选择 ' + stock.symbol"
+            :disabled="bulkBusy" @change="setSelected(stock.symbol, ($event.target as HTMLInputElement).checked)" />
+        </td>
         <th scope="row">{{ stock.symbol }}</th>
         <td>{{ stock.name }}</td>
         <td>
@@ -124,22 +247,18 @@ onMounted(() => {
         <td>{{ stock.currency }}</td>
         <td>
           <button class="collection" role="switch" :aria-label="stock.symbol + ' 数据采集'"
-            :aria-checked="!!stock.collectionEnabled" :disabled="updating.has(stock.symbol)"
+            :aria-checked="!!stock.collectionEnabled" :disabled="bulkBusy || updating.has(stock.symbol)"
             @click="toggleCollection(stock)">
             <span aria-hidden="true"></span>{{ stock.collectionEnabled ? '开启' : '关闭' }}
           </button>
         </td>
         <td>
           <button class="delete-button" :aria-label="'删除 ' + stock.symbol" title="删除股票"
-            :disabled="deleting.has(stock.symbol)" @click="removeStock(stock)"><Trash2 :size="16" /></button>
+            :disabled="bulkBusy || deleting.has(stock.symbol)" @click="removeStock(stock)"><Trash2 :size="16" /></button>
         </td>
       </tr>
     </DataTable>
-    <dialog ref="details" class="panel" aria-labelledby="market-title">
-      <header>
-        <h2 id="market-title">市场详情</h2>
-        <button class="icon-button" aria-label="关闭" @click="details?.close()"><X :size="18" /></button>
-      </header>
+    <DialogShell ref="details" title="市场详情" labelledby="market-title" size="sm">
       <dl v-if="selected">
         <dt>市场名称</dt><dd>{{ selected.name }}</dd>
         <dt>市场代码</dt><dd>{{ selected.code }}</dd>
@@ -149,16 +268,19 @@ onMounted(() => {
       </dl>
       <AppMessage v-else-if="loadingExchanges" type="loading">正在加载市场详情…</AppMessage>
       <AppMessage v-else type="error" :retry="loadExchanges">{{ exchangeError ? '无法加载市场详情' : '暂无 ' + selectedCode + ' 市场资料' }}</AppMessage>
-    </dialog>
+    </DialogShell>
   </section>
 </template>
 
 <style scoped>
 .stocks { font-size: 13px; }
-.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
+.toolbar-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+.selection-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
 button:disabled { cursor: default; opacity: .55; }
-h2 { font-size: 16px; }
-small { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 12px; }
+input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--positive); vertical-align: middle; }
+.selection-cell { width: 38px; text-align: center; }
+.bulk-delete-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--negative) 36%, var(--line)); border-radius: 7px; color: var(--negative); background: #fffefa; font-size: 12px; font-weight: 600; }
+.bulk-delete-button:hover { background: color-mix(in srgb, var(--negative) 8%, #fffefa); }
 .collection { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: -7px 0; padding: 0; border: 0; background: transparent; font-size: 12px; color: var(--muted); }
 .collection span { width: 30px; padding: 3px; border-radius: 10px; background: var(--muted); }
 .collection span::before { content: ''; display: block; width: 12px; height: 12px; border-radius: 50%; background: white; }
@@ -170,13 +292,12 @@ small { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 12px
 .market-link:hover { text-decoration: underline; }
 .delete-button { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -7px 0; padding: 0; border: 0; color: var(--negative); background: transparent; }
 .delete-button:hover { background: color-mix(in srgb, var(--negative) 10%, transparent); }
-dialog { width: min(380px, calc(100% - 24px)); color: var(--ink); overflow-wrap: anywhere; }
-dialog::backdrop { background: rgba(20,39,35,.42); }
-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin: 0; line-height: 1.7; }
 dt { color: var(--muted); }
 dd { margin: 0; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) {
+  .toolbar-actions { justify-content: flex-start; }
+  .toolbar-actions { width: 100%; justify-content: flex-start; }
   .collection { flex-direction: column; gap: 2px; }
 }
 </style>
