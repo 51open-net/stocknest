@@ -52,7 +52,7 @@ func New(i do.Injector) (market.Service, error) {
 		quotes:    dao.NewQuoteDao(conn),
 		minutes:   dao.NewMinuteKLineDao(conn, KLineAggregator{}),
 		client:    client,
-		providers: []provider.Provider{provider.NewEastmoney(client), provider.NewYahoo(client), provider.NewTencent(client)},
+		providers: []provider.Provider{provider.NewEastmoney(client), provider.NewFutu(client), provider.NewYahoo(client), provider.NewTencent(client)},
 	}, nil
 }
 

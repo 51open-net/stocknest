@@ -127,7 +127,7 @@ async function pull() {
         <p v-if="error" role="alert" class="negative-text">{{ error }}</p>
         <DataTable v-if="results.length" class="results" role="status" :columns="['股票', '拉取结果']">
           <tr v-for="row in results" :key="row.symbol">
-            <th scope="row">{{ row.symbol }}<small v-if="!row.error">{{ row.source === 'tencent' ? (row.symbol.startsWith('US.') ? '腾讯分时 · 最近 1 个交易日' : '腾讯分时') : row.source === 'yahoo' ? '雅虎分时' : '东方财富' }}</small></th>
+            <th scope="row">{{ row.symbol }}<small v-if="!row.error">{{ row.source === 'tencent' ? (row.symbol.startsWith('US.') ? '腾讯分时 · 最近 1 个交易日' : '腾讯分时') : row.source === 'yahoo' ? '雅虎分时' : row.source === 'futu' ? '富途分时' : '东方财富' }}</small></th>
             <td v-if="row.error" class="negative-text">{{ row.error }}</td>
             <td v-else-if="row.count">已同步 {{ row.count }} 条<small>{{ time(row.first) }} 至 {{ time(row.last) }}</small></td>
             <td v-else>区间内无可用数据</td>

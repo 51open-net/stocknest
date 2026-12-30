@@ -18,6 +18,7 @@ const loadFailed = ref(false)
 const zones = ['Asia/Shanghai', 'Asia/Hong_Kong', 'America/New_York', 'Asia/Tokyo', 'Asia/Singapore', 'Europe/London', 'UTC']
 const sources = [
   { value: 'eastmoney', label: '东方财富' },
+  { value: 'futu', label: '富途牛牛' },
   { value: 'yahoo', label: 'Yahoo Finance' },
   { value: 'tencent', label: '腾讯财经' },
 ]
