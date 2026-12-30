@@ -98,7 +98,7 @@ const months = computed(() => monthViews.value.map(first => {
       return {
         value, day: date.getDate(), outside: date.getMonth() !== first.getMonth(), disabled: isDisabled(value),
         selected: value === rangeStart.value || value === rangeEnd.value,
-        inRange: !!rangeStart.value && !!rangeEnd.value && value > rangeStart.value && value < rangeEnd.value,
+        inRange: !!rangeStart.value && !!rangeEnd.value && value >= rangeStart.value && value <= rangeEnd.value,
         preview: !!previewStart.value && !!previewEnd.value && value >= previewStart.value && value <= previewEnd.value,
       }
     }),
@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .date-picker { position: relative; min-width: 0; }
-.date-trigger { min-width: 190px; min-height: 32px; display: inline-flex; align-items: center; gap: 7px; padding: 0 34px 0 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--panel); text-align: left; font-size: 12px; }
+.date-trigger { min-width: 224px; min-height: 32px; display: inline-flex; align-items: center; gap: 7px; padding: 0 34px 0 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--panel); text-align: left; font-size: 12px; }
 .date-trigger:hover, .open .date-trigger { border-color: #91aa9e; }
 .date-trigger span { flex: 1; white-space: nowrap; }
 .date-trigger .placeholder { color: var(--muted); }
@@ -321,15 +321,17 @@ aside button:hover { color: var(--ink); background: #fff3df; }
 .weekdays, .days { display: grid; grid-template-columns: repeat(7, 1fr); }
 .weekdays { padding-bottom: 5px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: center; }
 .days { row-gap: 4px; padding-top: 8px; touch-action: none; }
-.days button { position: relative; width: min(32px, 100%); aspect-ratio: 1; justify-self: center; min-width: 0; padding: 0; border: 0; color: var(--ink); background: transparent; font-size: 12px; font-variant-numeric: tabular-nums; transition: background .12s, color .12s, transform .12s; }
+.days button { position: relative; width: 100%; height: 32px; min-width: 0; padding: 0; border: 0; color: var(--ink); background: transparent; font-size: 12px; font-variant-numeric: tabular-nums; transition: background .12s, color .12s, transform .12s; }
 .days button:hover:not(:disabled) { background: #fff3df; }
 .days button:hover:not(:disabled), .dragging .days button:not(:disabled) { cursor: grab; }
 .dragging .days button:active { cursor: grabbing; }
 .days button.outside { color: #a2afaa; }
 .days button:disabled { color: #ccd4d0; cursor: default; }
-.days button.range { background: #f1f4f2; }
+.days button.range { background: #fff3df; }
 .days button.preview { background: #f8e5d9; }
-.days button.selected { z-index: 1; color: white; background: var(--accent); border-radius: 50%; }
+.days button.selected { z-index: 1; color: white; background: radial-gradient(circle closest-side at center, var(--accent) 99%, transparent 100%); }
+.days button.range.selected { background: radial-gradient(circle closest-side at center, var(--accent) 99%, transparent 100%), #fff3df; }
+.days button.preview.selected { background: radial-gradient(circle closest-side at center, var(--accent) 99%, transparent 100%), #f8e5d9; }
 .days button.today:not(.selected) { color: var(--accent); font-weight: 750; }
 .time-fields { display: flex; gap: 12px; margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); }
 .time-fields label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
