@@ -82,9 +82,11 @@ func TestStockCatalogHTTP(t *testing.T) {
 	session := user.Session{}
 	session.User.ID = 7
 	stock := &model.Stock{Symbol: "US.AAPL", Name: "Apple", Currency: "USD"}
-	for _, method := range []string{"AddStock", "ListStocks", "SetStockCollection"} {
+	for _, method := range []string{"SearchStocks", "PreviewStock", "AddStock", "DeleteStock", "ListStocks", "SetStockCollection"} {
 		body := "{}"
-		if method == "AddStock" {
+		if method == "SearchStocks" {
+			body = `{"name":"苹果"}`
+		} else if method == "PreviewStock" || method == "AddStock" || method == "DeleteStock" {
 			body = `{"symbol":"AAPL"}`
 		} else if method == "SetStockCollection" {
 			body = `{"symbol":"US.AAPL","enabled":false}`
@@ -103,14 +105,21 @@ func TestStockCatalogHTTP(t *testing.T) {
 			t.Fatalf("anonymous %s: %d", method, w.Code)
 		}
 		users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
-		if method == "AddStock" {
+		switch method {
+		case "SearchStocks":
+			markets.EXPECT().SearchStocks(gomock.Any(), "苹果").Return([]market.StockMatch{{Symbol: stock.Symbol, Name: "苹果"}}, nil)
+		case "PreviewStock":
+			markets.EXPECT().PreviewStock(gomock.Any(), "AAPL").Return(stock, nil)
+		case "AddStock":
 			markets.EXPECT().AddStock(gomock.Any(), "AAPL").Return(stock, nil)
-		} else if method == "SetStockCollection" {
+		case "DeleteStock":
+			markets.EXPECT().DeleteStock(gomock.Any(), "AAPL").Return(nil)
+		case "SetStockCollection":
 			markets.EXPECT().SetStockCollection(gomock.Any(), stock.Symbol, false).Return(stock, nil)
-		} else {
+		case "ListStocks":
 			markets.EXPECT().ListStocks(gomock.Any()).Return([]*model.Stock{stock}, nil)
 		}
-		if w := request(true); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "US.AAPL") {
+		if w := request(true); w.Code != http.StatusOK || (method != "DeleteStock" && !strings.Contains(w.Body.String(), "US.AAPL")) {
 			t.Fatalf("%s: %d %s", method, w.Code, w.Body)
 		}
 	}
@@ -131,30 +140,18 @@ func TestQuoteResponses(t *testing.T) {
 	session := user.Session{}
 	session.User.ID = 7
 	const symbol = "US.AAPL"
-	for _, method := range []string{"ListQuotes", "RefreshQuotes"} {
-		t.Run(method, func(t *testing.T) {
-			users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
-			body := "{}"
-			if method == "RefreshQuotes" {
-				markets.EXPECT().Refresh(gomock.Any(), int64(7)).Return([]string{symbol}, nil)
-			}
-			markets.EXPECT().ListQuotes(gomock.Any()).Return([]model.Quote{{Symbol: symbol, Currency: "USD"}}, nil)
-			r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/"+method, strings.NewReader(body))
-			r.Header.Set("Content-Type", "application/json")
-			r.AddCookie(&http.Cookie{Name: "stocknest_session", Value: "session"})
-			w := httptest.NewRecorder()
-			handler.ServeHTTP(w, r)
-			var got struct {
-				Quotes        []struct{ Symbol string } `json:"quotes"`
-				FailedSymbols []string                  `json:"failedSymbols"`
-			}
-			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil || len(got.Quotes) != 1 || got.Quotes[0].Symbol != symbol {
-				t.Fatalf("unexpected response: %d %s", w.Code, w.Body)
-			}
-			if method == "RefreshQuotes" && (len(got.FailedSymbols) != 1 || got.FailedSymbols[0] != symbol) {
-				t.Fatalf("missing failed symbols: %s", w.Body)
-			}
-		})
+	users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
+	markets.EXPECT().ListQuotes(gomock.Any()).Return([]model.Quote{{Symbol: symbol, Currency: "USD"}}, nil)
+	r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/ListQuotes", strings.NewReader("{}"))
+	r.Header.Set("Content-Type", "application/json")
+	r.AddCookie(&http.Cookie{Name: "stocknest_session", Value: "session"})
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	var got struct {
+		Quotes []struct{ Symbol string } `json:"quotes"`
+	}
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil || len(got.Quotes) != 1 || got.Quotes[0].Symbol != symbol {
+		t.Fatalf("unexpected response: %d %s", w.Code, w.Body)
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 	context "context"
 	slog "log/slog"
 	reflect "reflect"
-	time "time"
 
 	model "github.com/51open-net/stocknest/internal/module/market/model"
 	gomock "github.com/golang/mock/gomock"
@@ -119,6 +118,20 @@ func (mr *MockServiceMockRecorder) CollectionOverview(arg0 interface{}) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CollectionOverview", reflect.TypeOf((*MockService)(nil).CollectionOverview), arg0)
 }
 
+// DeleteStock mocks base method.
+func (m *MockService) DeleteStock(ctx context.Context, input string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteStock", ctx, input)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteStock indicates an expected call of DeleteStock.
+func (mr *MockServiceMockRecorder) DeleteStock(ctx, input interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteStock", reflect.TypeOf((*MockService)(nil).DeleteStock), ctx, input)
+}
+
 // GetKLines mocks base method.
 func (m *MockService) GetKLines(ctx context.Context, symbol, date string) (KLines, error) {
 	m.ctrl.T.Helper()
@@ -226,34 +239,19 @@ func (mr *MockServiceMockRecorder) ListTaskRuns(arg0, arg1 interface{}) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTaskRuns", reflect.TypeOf((*MockService)(nil).ListTaskRuns), arg0, arg1)
 }
 
-// PullMinutes mocks base method.
-func (m *MockService) PullMinutes(ctx context.Context, userID int64, input string, start, end time.Time) ([]MinuteResult, error) {
+// PreviewStock mocks base method.
+func (m *MockService) PreviewStock(ctx context.Context, input string) (*model.Stock, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PullMinutes", ctx, userID, input, start, end)
-	ret0, _ := ret[0].([]MinuteResult)
+	ret := m.ctrl.Call(m, "PreviewStock", ctx, input)
+	ret0, _ := ret[0].(*model.Stock)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// PullMinutes indicates an expected call of PullMinutes.
-func (mr *MockServiceMockRecorder) PullMinutes(ctx, userID, input, start, end interface{}) *gomock.Call {
+// PreviewStock indicates an expected call of PreviewStock.
+func (mr *MockServiceMockRecorder) PreviewStock(ctx, input interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PullMinutes", reflect.TypeOf((*MockService)(nil).PullMinutes), ctx, userID, input, start, end)
-}
-
-// Refresh mocks base method.
-func (m *MockService) Refresh(ctx context.Context, userID int64) ([]string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Refresh", ctx, userID)
-	ret0, _ := ret[0].([]string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// Refresh indicates an expected call of Refresh.
-func (mr *MockServiceMockRecorder) Refresh(ctx, userID interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Refresh", reflect.TypeOf((*MockService)(nil).Refresh), ctx, userID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewStock", reflect.TypeOf((*MockService)(nil).PreviewStock), ctx, input)
 }
 
 // RunKLineSync mocks base method.
@@ -290,6 +288,21 @@ func (m *MockService) RunMonitor(arg0 context.Context, arg1 *slog.Logger, arg2 b
 func (mr *MockServiceMockRecorder) RunMonitor(arg0, arg1, arg2 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunMonitor", reflect.TypeOf((*MockService)(nil).RunMonitor), arg0, arg1, arg2)
+}
+
+// SearchStocks mocks base method.
+func (m *MockService) SearchStocks(ctx context.Context, name string) ([]StockMatch, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SearchStocks", ctx, name)
+	ret0, _ := ret[0].([]StockMatch)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SearchStocks indicates an expected call of SearchStocks.
+func (mr *MockServiceMockRecorder) SearchStocks(ctx, name interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchStocks", reflect.TypeOf((*MockService)(nil).SearchStocks), ctx, name)
 }
 
 // SetStockCollection mocks base method.

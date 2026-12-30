@@ -16,5 +16,3 @@ export type Quote = {
   volume?: string
   quotedAt: string
 }
-
-export type MinuteResult = { symbol: string; count?: number; first?: string; last?: string; error?: string; source: string }

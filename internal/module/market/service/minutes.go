@@ -11,31 +11,6 @@ import (
 	"github.com/51open-net/stocknest/pkg/db"
 )
 
-// PullMinutes only accepts stocks with collection enabled.
-func (s *Service) PullMinutes(ctx context.Context, userID int64, input string, start, end time.Time) ([]market.MinuteResult, error) {
-	if start.IsZero() || start.After(end) || end.After(time.Now()) || !start.Equal(start.Truncate(time.Minute)) || !end.Equal(end.Truncate(time.Minute)) {
-		return nil, market.ErrRange
-	}
-	stocks, err := s.collectionStocks(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-	run := s.begin(ctx, "pull", "manual", userID, time.Now())
-	defer run.end(ctx)
-	run.Total = len(stocks)
-	var results []market.MinuteResult
-	for _, stock := range stocks {
-		began := time.Now()
-		result := s.syncMinutes(ctx, stock, start, end, 5)
-		run.add(began, result)
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		results = append(results, result)
-	}
-	return results, nil
-}
-
 func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, end time.Time, days int) market.MinuteResult {
 	symbol := stock.Symbol
 	result := market.MinuteResult{Symbol: symbol, Source: "eastmoney"}
@@ -90,7 +65,7 @@ func (s *Service) RunMinuteSync(ctx context.Context, logger *slog.Logger) {
 func (s *Service) syncEnabledStocks(ctx context.Context, logger *slog.Logger, now, planned time.Time) {
 	run := s.begin(ctx, "minutes", "timer", 0, planned)
 	defer run.end(ctx)
-	stocks, err := s.collectionStocks(ctx, "")
+	stocks, err := s.collectionStocks(ctx)
 	if err != nil {
 		run.Message = "读取股票库失败"
 		logger.Error("list stocks for minute sync", "error", err)

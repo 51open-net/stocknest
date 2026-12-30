@@ -14,11 +14,17 @@ var (
 	ErrExchangeExists = errors.New("exchange already exists")
 	ErrTradingHours   = errors.New("invalid trading hours")
 	ErrSymbol         = errors.New("invalid stock symbol")
+	ErrStockName      = errors.New("invalid stock name")
 	ErrUnavailable    = errors.New("quotes unavailable")
 	ErrRange          = errors.New("invalid minute range")
 )
 
-// MinuteResult reports the outcome of a pull for one enabled stock.
+// StockMatch identifies one listing in a provider search.
+type StockMatch struct {
+	Symbol, Name string
+}
+
+// MinuteResult reports the outcome of one collection attempt.
 type MinuteResult struct {
 	FallbackReason, ErrorStage string
 	Symbol                     string
@@ -57,12 +63,13 @@ type Service interface {
 	ListExchanges(ctx context.Context) ([]*model.Exchange, error)
 	AddExchange(ctx context.Context, exchange model.Exchange) (*model.Exchange, error)
 	SetTradingHours(ctx context.Context, code string, sessions []model.TradingSession) (*model.Exchange, error)
+	PreviewStock(ctx context.Context, input string) (*model.Stock, error)
+	SearchStocks(ctx context.Context, name string) ([]StockMatch, error)
 	AddStock(ctx context.Context, input string) (*model.Stock, error)
+	DeleteStock(ctx context.Context, input string) error
 	ListStocks(ctx context.Context) ([]*model.Stock, error)
 	SetStockCollection(ctx context.Context, symbol string, enabled bool) (*model.Stock, error)
 	ListQuotes(ctx context.Context) ([]model.Quote, error)
-	Refresh(ctx context.Context, userID int64) ([]string, error)
-	PullMinutes(ctx context.Context, userID int64, input string, start, end time.Time) ([]MinuteResult, error)
 	RunMinuteSync(ctx context.Context, logger *slog.Logger)
 	RunKLineSync(ctx context.Context, logger *slog.Logger)
 	GetMinutes(ctx context.Context, symbol, date string) ([]model.MinuteKLine, error)

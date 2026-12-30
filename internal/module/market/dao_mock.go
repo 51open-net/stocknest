@@ -172,6 +172,21 @@ func (mr *MockStockDAOMockRecorder) Create(arg0, arg1 interface{}, arg2 ...inter
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockStockDAO)(nil).Create), varargs...)
 }
 
+// Delete mocks base method.
+func (m *MockStockDAO) Delete(arg0 context.Context, arg1 *model.StockFilter) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Delete", arg0, arg1)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Delete indicates an expected call of Delete.
+func (mr *MockStockDAOMockRecorder) Delete(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockStockDAO)(nil).Delete), arg0, arg1)
+}
+
 // Find mocks base method.
 func (m *MockStockDAO) Find(arg0 context.Context, arg1 *model.StockFilter, arg2 ...db.Option) ([]*model.Stock, error) {
 	m.ctrl.T.Helper()

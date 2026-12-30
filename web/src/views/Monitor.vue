@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { ChevronLeft, ChevronRight, Download, History, RefreshCw, Search, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, History, RefreshCw, RotateCcw, Search, X } from '@lucide/vue'
 import { getCollectionOverview, getTaskRun, listStockCollectionStatus, listTaskRuns } from '../api/monitor'
 import DataTable from '../components/DataTable.vue'
+import DateRangePicker from '../components/DateRangePicker.vue'
+import AppMessage from '../components/AppMessage.vue'
+import { errorMessage, notify } from '../stores/messages'
 import { labels, tasks } from '../constants/monitor'
 import type { Stock, Run, Overview, Detail } from '../types/monitor'
 import { activeSchedules, duration, stamp, taskTimelines } from '../utils/monitor'
 
 defineProps<{ admin: boolean }>()
-const emit = defineEmits<{ pull: [symbol: string]; access: [admin: boolean] }>()
+const emit = defineEmits<{ access: [admin: boolean] }>()
 const route = useRoute()
 const router = useRouter()
 const section = route.path
@@ -30,6 +33,23 @@ const end = ref('')
 const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
+const datePresets = computed(() => {
+  const end = new Date()
+  const format = (date: Date) => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+  return [
+    ['最近一个月', 1],
+    ['最近三个月', 3],
+    ['最近半年', 6],
+    ['最近一年', 12],
+  ].map(([label, months]) => {
+    const start = new Date(end)
+    const day = start.getDate()
+    start.setDate(1)
+    start.setMonth(start.getMonth() - Number(months))
+    start.setDate(Math.min(day, new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate()))
+    return { label: String(label), start: format(start), end: format(end) }
+  })
+})
 const totalPages = computed(() => Math.ceil(total.value / pageSize.value))
 const jumpPage = ref<number | ''>('')
 const canJump = computed(() => typeof jumpPage.value === 'number' && Number.isInteger(jumpPage.value)
@@ -67,6 +87,20 @@ let generation = 0
 function jump() {
   if (canJump.value && !busy.value) load(Number(jumpPage.value))
 }
+function resetFilters() {
+  if (route.query.symbol !== undefined || route.query.filter !== undefined) {
+    // Removing a preset remounts the monitor and loads the unfiltered list.
+    return router.replace({ path: section, query: { ...route.query, symbol: undefined, filter: undefined } })
+  }
+  task.value = ''
+  status.value = ''
+  symbol.value = ''
+  start.value = ''
+  end.value = ''
+  keyword.value = ''
+  filter.value = ''
+  return load(1)
+}
 async function load(target = page.value, size = pageSize.value) {
   const current = ++generation
   busy.value = true
@@ -101,7 +135,7 @@ async function load(target = page.value, size = pageSize.value) {
       }
     }
   } catch (e) {
-    if (current === generation) error.value = e instanceof Error ? e.message : '监控数据加载失败'
+    if (current === generation) error.value = errorMessage(e, '监控数据加载失败，请稍后重试')
   } finally {
     if (current === generation) busy.value = false
   }
@@ -111,7 +145,7 @@ async function open(run: Run) {
   try {
     detail.value = await getTaskRun(run.id)
     drawer.value?.showModal()
-  } catch (e) { error.value = e instanceof Error ? e.message : '详情加载失败' }
+  } catch (e) { notify('error', errorMessage(e, '详情加载失败，请稍后重试')) }
 }
 function tooltip({ run: r, count, missed }: { run: Run; count: number; missed: boolean }) {
   const parts = [stamp(r.scheduled), labels[r.status]]
@@ -133,16 +167,16 @@ onUnmounted(() => { generation++; clearInterval(timer) })
 
 <template>
   <section class="monitor" :aria-busy="busy">
-    <Teleport to="#monitor-actions">
+    <Teleport v-if="section !== '/monitor/runs'" to="#monitor-actions">
       <div class="actions">
-        <small v-if="section !== '/monitor/runs'">每 15 秒更新</small>
+        <small>每 15 秒更新</small>
         <button class="secondary-button" :disabled="busy" @click="load()"><RefreshCw :size="14" />刷新</button>
       </div>
     </Teleport>
-    <p v-if="error" role="alert" class="negative-text">{{ error }}</p>
-    <p v-if="busy && !overview && !stocks.length && !runs.length">正在加载采集状态…</p>
+    <AppMessage v-if="error" type="error">{{ error }}</AppMessage>
+    <AppMessage v-if="busy && !overview && !stocks.length && !runs.length" type="loading">正在加载采集状态…</AppMessage>
     <template v-if="section === '/monitor/overview' && overview">
-      <p v-if="overview.incomplete" class="negative-text" role="alert">近期监控写入异常，记录可能不完整。</p>
+      <AppMessage v-if="overview.incomplete" type="warning">近期监控写入异常，记录可能不完整。</AppMessage>
       <div class="metrics">
         <div>分钟线调度<strong :class="scheduler">{{ labels[scheduler] }}</strong><small>{{ stamp(overview.now, true) }} 更新</small></div>
         <div>今日检查<strong>{{ overview.today ?? 0 }}</strong><small :class="{ failed: overview.missed }">漏执行 {{ overview.missed ?? 0 }} 次</small></div>
@@ -158,8 +192,8 @@ onUnmounted(() => { generation++; clearInterval(timer) })
           <td>{{ stamp(line.lastSuccess) }}</td><td>{{ stamp(line.next, true) }}</td>
         </tr>
       </DataTable>
-      <p v-else-if="schedules.length">暂无活跃实例</p>
-      <p v-else>尚未收到调度心跳，请检查服务和数据库迁移。</p>
+      <AppMessage v-else-if="schedules.length">暂无活跃实例</AppMessage>
+      <AppMessage v-else type="warning">尚未收到调度心跳，请检查服务和数据库迁移。</AppMessage>
       <template v-if="timelines.length">
         <h2>最近 60 分钟</h2>
         <div class="legend"><span v-for="s in ['success','partial','failed','no_data','running','skipped','missed','unknown']" :key="s"><i :class="s" />{{ labels[s] }}</span></div>
@@ -177,15 +211,18 @@ onUnmounted(() => { generation++; clearInterval(timer) })
           <th scope="row">{{ m.code }}</th><td>{{ m.closed ? '休市' : '交易时段' }}</td><td>{{ m.count }}</td><td>{{ m.pending }}</td><td :class="{ failed: m.problems }">{{ m.problems }}</td><td>{{ m.latest === '0' ? '–' : stamp(m.latest) }}</td>
         </tr>
       </DataTable>
-      <p v-if="!markets.length">暂无开启采集的股票</p>
+      <AppMessage v-if="!markets.length">暂无开启采集的股票</AppMessage>
     </template>
     <template v-if="section === '/monitor/runs'">
       <form @submit.prevent="load(1)">
         <select v-model="task" aria-label="任务类型"><option value="">全部任务</option><option v-for="(name,key) in tasks" :key="key" :value="key">{{ name }}</option></select>
         <select v-model="status" aria-label="执行状态"><option value="">全部状态</option><option v-for="s in ['running','success','partial','failed','no_data','skipped','interrupted','cancelled']" :key="s" :value="s">{{ labels[s] }}</option></select>
         <input v-model.trim="symbol" placeholder="股票代码" aria-label="股票代码" maxlength="16" />
-        <input v-model="start" type="date" aria-label="开始日期" />至<input v-model="end" type="date" aria-label="结束日期" />
-        <button class="secondary-button"><Search :size="14"/>查询</button>
+        <DateRangePicker v-model:start="start" v-model:end="end" :presets="datePresets" placeholder="选择日期范围" />
+        <div class="actions">
+          <button type="submit" class="secondary-button" :disabled="busy"><Search :size="14"/>查询</button>
+          <button type="button" class="secondary-button" :disabled="busy" @click="resetFilters"><RotateCcw :size="14"/>重置</button>
+        </div>
       </form>
       <DataTable :columns="['执行时间', '任务 / 实例', '触发方式', '状态', '应处理', '成功', '失败', '无数据', '耗时', '操作']">
         <tr v-for="r in runs" :key="r.id">
@@ -193,7 +230,7 @@ onUnmounted(() => { generation++; clearInterval(timer) })
           <td>{{ r.total ?? 0 }}</td><td>{{ r.succeeded ?? 0 }}</td><td>{{ r.failed ?? 0 }}</td><td>{{ r.empty ?? 0 }}</td><td>{{ duration(r) }}</td><td><button @click="open(r)">详情</button></td>
         </tr>
       </DataTable>
-      <p v-if="!busy && !runs.length">未找到执行记录</p>
+      <AppMessage v-if="!error && !busy && !runs.length">未找到执行记录</AppMessage>
       <footer>
         <div class="page-summary">
           <span>共 {{ total }} 条</span>
@@ -214,31 +251,34 @@ onUnmounted(() => { generation++; clearInterval(timer) })
       </footer>
     </template>
     <template v-if="section === '/monitor/stocks'">
-      <form @submit.prevent>
+      <form @submit.prevent="load()">
         <strong v-if="!admin">股票库</strong>
         <input v-model.trim="keyword" placeholder="股票代码或名称" aria-label="股票代码或名称" />
         <select v-model="filter" aria-label="采集状态">
           <option value="">全部状态</option><option value="issues">仅看异常</option>
           <option v-for="s in ['normal','pending','failed','delayed','stale','closed','disabled']" :key="s" :value="s">{{ labels[s] }}</option>
         </select>
+        <div class="actions">
+          <button type="submit" class="secondary-button" :disabled="busy"><Search :size="14"/>查询</button>
+          <button type="button" class="secondary-button" :disabled="busy" @click="resetFilters"><RotateCcw :size="14"/>重置</button>
+        </div>
         <small>共 {{ visible.length }} 只 · 最近 14 天定时采集</small>
       </form>
       <DataTable :columns="['股票', '采集状态', '最近尝试', '最近成功', '最新分钟', '连续失败', '操作']">
         <tr v-for="s in visible" :key="s.symbol">
           <th scope="row">{{ s.symbol }}<small>{{ s.name }}</small></th><td :class="s.status">{{ labels[s.status] }}</td>
           <td>{{ stamp(s.attempt) }}</td><td>{{ stamp(s.success) }}</td><td>{{ stamp(s.latest) }}</td><td>{{ s.failures ?? 0 }}</td>
-          <td><button v-if="admin" @click="router.push({ path: '/monitor/runs', query: { symbol: s.symbol } })"><History :size="14"/>历史</button>
-            <button v-if="s.status !== 'disabled'" @click="$emit('pull',s.symbol)"><Download :size="14"/>补拉</button></td>
+          <td><button v-if="admin" @click="router.push({ path: '/monitor/runs', query: { symbol: s.symbol } })"><History :size="14"/>历史</button></td>
         </tr>
       </DataTable>
-      <p v-if="!visible.length">暂无符合条件的股票</p>
+      <AppMessage v-if="!error && !busy && !visible.length">暂无符合条件的股票</AppMessage>
     </template>
     <dialog ref="drawer" aria-label="批次详情" @close="detail = undefined">
       <template v-if="detail">
         <header><h2>{{ tasks[detail.run.task] }} · {{ labels[detail.run.status] }}</h2><button class="icon-button" aria-label="关闭详情" @click="drawer?.close()"><X :size="18"/></button></header>
         <p>批次 #{{ detail.run.id }} · 实例 {{ detail.run.instance }} · {{ labels[detail.run.triggerType] }} {{ detail.run.userId ? '用户 #' + detail.run.userId : '' }}</p>
         <p>计划 {{ stamp(detail.run.scheduled) }}　开始 {{ stamp(detail.run.started) }}　结束 {{ stamp(detail.run.finished) }}</p>
-        <p v-if="detail.run.message" class="negative-text">{{ detail.run.message }}</p>
+        <AppMessage v-if="detail.run.message" type="warning">{{ detail.run.message }}</AppMessage>
         <DataTable v-if="detail.items?.length" :columns="['股票', '来源', '结果', '写入', '数据时间', '耗时', '原因']">
           <tr v-for="i in detail.items" :key="i.symbol">
             <th scope="row">{{ i.symbol }}<small>{{ stamp(i.attempt, true) }}</small></th><td>{{ labels[i.source] ?? '–' }}</td>
@@ -247,7 +287,7 @@ onUnmounted(() => { generation++; clearInterval(timer) })
             <td>{{ i.duration ?? 0 }} ms</td><td>{{ i.message }}<small v-if="i.fallback">东方财富 · {{ i.fallback }}</small></td>
           </tr>
         </DataTable>
-        <p v-else>{{ detail.run.status === 'running' ? '任务进行中，结束后生成明细' : '暂无明细，股票明细保留 14 天' }}</p>
+        <AppMessage v-else>{{ detail.run.status === 'running' ? '任务进行中，结束后生成明细' : '暂无明细，股票明细保留 14 天' }}</AppMessage>
       </template>
     </dialog>
   </section>
@@ -273,7 +313,7 @@ td button:hover { text-decoration: underline; }
 .actions small, .metrics small, h2 small, form small, p, footer, .legend { color: #62746f; font-size: 12px; font-weight: 400; }
 h2 { font-size: 15px; margin: 24px 0 12px; }
 h2 small { margin-left: 8px; }
-form, p { margin: 16px 0; }
+form, .app-message { margin: 16px 0; }
 select, input { height: 34px; min-width: 0; max-width: 100%; color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 0 8px; border-radius: 5px; }
 footer { justify-content: flex-end; margin-top: 16px; gap: 12px 20px; }
 footer nav, footer label, .page-summary { display: flex; align-items: center; gap: 8px; white-space: nowrap; }

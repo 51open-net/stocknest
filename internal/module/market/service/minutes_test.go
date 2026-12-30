@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -15,7 +14,7 @@ import (
 	"github.com/51open-net/stocknest/internal/module/market/model"
 )
 
-func TestMinutePull(t *testing.T) {
+func TestMinuteSync(t *testing.T) {
 	s, db := testService(t)
 	ctx := t.Context()
 	stock := testStock(t, db, "SH.600519")
@@ -40,26 +39,14 @@ func TestMinutePull(t *testing.T) {
 	})
 	at := time.Date(2025, 1, 6, 9, 30, 0, 0, beijing)
 	end := at.Add(time.Minute)
-	if _, err := s.PullMinutes(ctx, 1, "AAPL", at, end); !errors.Is(err, market.ErrSymbol) {
-		t.Fatal(err)
-	}
-	if _, err := s.PullMinutes(ctx, 1, "", end, at); !errors.Is(err, market.ErrRange) {
-		t.Fatal(err)
-	}
-	if _, err := s.PullMinutes(ctx, 1, "", at.Add(time.Second), end); !errors.Is(err, market.ErrRange) {
-		t.Fatal(err)
-	}
-	if calls != 0 {
-		t.Fatal("called source for invalid input")
-	}
-	results, err := s.PullMinutes(ctx, 1, "", at, end)
-	if err != nil || len(results) != 1 || results[0].Count != 2 || !results[0].First.Equal(at) || !results[0].Last.Equal(end) {
-		t.Fatalf("%+v %v", results, err)
+	result := s.syncMinutes(ctx, stock, at, end, 5)
+	if result.Err != nil || result.Count != 2 || !result.First.Equal(at) || !result.Last.Equal(end) {
+		t.Fatalf("%+v", result)
 	}
 	reply = strings.Replace(data, "13,13,11,10", "12.5,13,11,11", 1)
-	results, err = s.PullMinutes(ctx, 1, "600519", end, end)
-	if err != nil || results[0].Count != 1 {
-		t.Fatalf("%+v %v", results, err)
+	result = s.syncMinutes(ctx, stock, end, end, 5)
+	if result.Err != nil || result.Count != 1 {
+		t.Fatalf("%+v", result)
 	}
 	var rows []model.MinuteKLine
 	if err := db.Order("open_time").Find(&rows).Error; err != nil || len(rows) != 2 || rows[0].OpenTime != at.UTC() || rows[0].Open != nil || rows[1].Close != "12.5" || rows[1].Volume != 11 {
@@ -70,9 +57,9 @@ func TestMinutePull(t *testing.T) {
 		t.Fatalf("stored open_time = %q, err = %v", stored, err)
 	}
 	reply = strings.Replace(data, "600519", "600000", 1)
-	results, err = s.PullMinutes(ctx, 1, "", at, end)
-	if err != nil || results[0].Err == nil {
-		t.Fatalf("%+v %v", results, err)
+	result = s.syncMinutes(ctx, stock, at, end, 5)
+	if result.Err == nil {
+		t.Fatalf("%+v", result)
 	}
 	reply = data
 	days = "1"

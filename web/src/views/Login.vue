@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 import { ArrowUpRight } from '@lucide/vue'
 import { login } from '../stores/session'
+import AppMessage from '../components/AppMessage.vue'
+import { errorMessage } from '../stores/messages'
 
 const username = ref('')
 const password = ref('')
@@ -18,7 +20,7 @@ async function submit() {
   try {
     await login(username.value.trim(), password.value)
   } catch (error) {
-    loginError.value = error instanceof Error ? error.message : '登录失败'
+    loginError.value = errorMessage(error, '无法连接登录服务，请稍后重试')
   } finally {
     loading.value = false
   }
@@ -31,10 +33,10 @@ async function submit() {
       <div class="brand-mark">SN</div>
       <h1>StockNest</h1>
       <p>股票行情数据服务</p>
-      <form @submit.prevent="submit">
+      <form novalidate @submit.prevent="submit">
         <label for="username">用户名<input id="username" v-model="username" autocomplete="username" required placeholder="输入用户名" /></label>
         <label for="password">密码<input id="password" v-model="password" type="password" autocomplete="current-password" required placeholder="输入密码" /></label>
-        <div v-if="loginError" class="login-error" role="alert">{{ loginError }}</div>
+        <AppMessage v-if="loginError" type="error">{{ loginError }}</AppMessage>
         <button class="primary-button login-button" :disabled="loading">
           {{ loading ? '登录中...' : '登录行情后台' }} <ArrowUpRight :size="16" />
         </button>

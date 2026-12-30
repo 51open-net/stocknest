@@ -11,11 +11,10 @@ import (
 
 func TestTaskRunPagination(t *testing.T) {
 	s, conn := testService(t)
-	rows := make([]model.TaskRun, 41)
+	rows := make([]model.TaskRun, 40)
 	for i := range rows {
 		rows[i] = model.TaskRun{Task: "minutes", Started: time.Unix(1800000000, 0)}
 	}
-	rows[40].Task = "pull"
 	if err := conn.Create(&rows).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +62,7 @@ func TestMonitorRecords(t *testing.T) {
 		at := now.Add(time.Duration(j-3) * time.Minute).Add(123 * time.Millisecond)
 		task, trigger := "minutes", "timer"
 		if j == 2 {
-			task, trigger = "pull", "manual"
+			task = "settlement"
 		}
 		run := s.begin(ctx, task, trigger, 1, at)
 		run.Total = 1

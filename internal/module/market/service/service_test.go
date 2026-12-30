@@ -1,13 +1,11 @@
 package service
 
 import (
-	"context"
 	"errors"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -94,6 +92,16 @@ func TestStockCatalog(t *testing.T) {
 	if _, err := s.AddStock(ctx, "123"); !errors.Is(err, market.ErrSymbol) {
 		t.Fatal(err)
 	}
+	preview, err := s.PreviewStock(ctx, " 00700 ")
+	if err != nil || preview.ID != 0 || preview.Symbol != "HK.00700" || preview.Name != "测试股票" || preview.Currency != "HKD" || pulls != 1 {
+		t.Fatalf("preview: %+v, %v, pulls=%d", preview, err, pulls)
+	}
+	for _, table := range []string{"market_stocks", "market_quotes"} {
+		var count int64
+		if err := conn.Table(table).Count(&count).Error; err != nil || count != 0 {
+			t.Fatalf("after preview %s: count=%d, %v", table, count, err)
+		}
+	}
 	for _, code := range []string{" 00700 ", "hk.00700"} {
 		stock, err := s.AddStock(ctx, code)
 		if err != nil || !stock.CollectionEnabled || stock.ID <= 0 || stock.ExchangeID != testExchangeID(t, conn, "HK") || stock.Symbol != "HK.00700" || stock.Name != "测试股票" || stock.Currency != "HKD" {
@@ -101,8 +109,12 @@ func TestStockCatalog(t *testing.T) {
 		}
 	}
 	rows, err := s.ListStocks(ctx)
-	if err != nil || len(rows) != 1 || rows[0].Symbol != "HK.00700" || pulls != 1 {
+	if err != nil || len(rows) != 1 || rows[0].Symbol != "HK.00700" || pulls != 2 {
 		t.Fatalf("list: %+v, %v, pulls=%d", rows, err, pulls)
+	}
+	existing, err := s.PreviewStock(ctx, "hk.00700")
+	if err != nil || existing.ID != rows[0].ID || pulls != 2 {
+		t.Fatalf("preview duplicate: %+v, %v, pulls=%d", existing, err, pulls)
 	}
 	for table, want := range map[string]int64{"market_stocks": 1, "market_quotes": 0} {
 		var count int64
@@ -131,63 +143,44 @@ func TestStockCollectionSwitch(t *testing.T) {
 		if err != nil || stock.CollectionEnabled != enabled {
 			t.Fatalf("duplicate add: %+v %v", stock, err)
 		}
-		rows, err := s.collectionStocks(ctx, "")
+		rows, err := s.collectionStocks(ctx)
 		if err != nil || (len(rows) == 1) != enabled {
 			t.Fatalf("collection: %v %v", rows, err)
 		}
 	}
 }
 
-func TestSharedQuotes(t *testing.T) {
+func TestDeleteStock(t *testing.T) {
 	ctx := t.Context()
-	s, db := testService(t)
-	sh := fixture("sh600519", "600519", "20261228150000", "12.40")
-	hk := fixture("hk00700", "00700", "2026/12/28 16:08:10", "12.45")
-	body := sh + hk
-	var path string
-	s.client.Transport = transport(func(req *http.Request) (*http.Response, error) {
-		path = req.URL.Path
-		data, err := simplifiedchinese.GBK.NewEncoder().String(body)
-		if err != nil {
-			return nil, err
-		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
-	})
-	testStock(t, db, "SH.600519")
-	testStock(t, db, "HK.00700")
-	if _, err := s.Refresh(ctx, 1); err != nil {
+	s, conn := testService(t)
+	stock := testStock(t, conn, "US.AAPL")
+	at := time.Date(2026, 12, 28, 15, 0, 0, 0, time.UTC)
+	quote := model.Quote{Symbol: stock.Symbol, OpenTime: at, Name: stock.Name, Currency: stock.Currency, Price: "10", PreviousClose: "9", Open: "10", High: "11", Low: "9", ChangePercent: "1", Volume: 1}
+	if err := conn.Create(&quote).Error; err != nil {
 		t.Fatal(err)
 	}
-	check := func(count int, price string) {
-		t.Helper()
-		rows, err := s.ListQuotes(ctx)
-		if err != nil || len(rows) != count {
-			t.Fatalf("list: %v %v", rows, err)
-		}
-		if count > 0 && !slices.ContainsFunc(rows, func(q model.Quote) bool {
-			return q.Symbol == "SH.600519" && q.Name == "测试股票" && q.Price == price && q.Volume == 1234
-		}) {
-			t.Fatalf("unexpected quotes: %+v", rows)
+	for _, row := range []any{
+		&model.MinuteKLine{StockID: stock.ID, OpenTime: at, Source: "test", Close: "10", Volume: 1},
+		&model.HourKLine{StockID: stock.ID, OpenTime: at, Source: "test", Close: "10", Volume: 1},
+		&model.DayKLine{StockID: stock.ID, OpenTime: at, Source: "test", Close: "10", Volume: 1},
+		&model.TaskItem{Symbol: stock.Symbol, Task: "minutes", Attempt: at},
+	} {
+		if err := conn.Create(row).Error; err != nil {
+			t.Fatal(err)
 		}
 	}
-	check(2, "12.4")
-	body = fixture("sh600519", "600519", "20261228150100", "12.55") + fixture("hk00700", "00999", "2026/12/28 16:08:10", "12.45")
-	failed, err := s.Refresh(ctx, 1)
-	if err != nil || path != "/q=hk00700,sh600519" || !slices.Equal(failed, []string{"HK.00700"}) {
-		t.Fatalf("%s %v %v", path, failed, err)
-	}
-	check(2, "12.55")
-	if _, err := s.SetStockCollection(ctx, "00700", false); err != nil {
+
+	if err := s.DeleteStock(ctx, " aapl "); err != nil {
 		t.Fatal(err)
 	}
-	body = sh
-	if _, err := s.Refresh(ctx, 2); err != nil || path != "/q=sh600519" {
-		t.Fatalf("refresh: %s %v", path, err)
+	for _, table := range []string{"market_stocks", "market_quotes", "market_kline_minute", "market_kline_hour", "market_kline_day", "market_task_items"} {
+		var count int64
+		if err := conn.Table(table).Count(&count).Error; err != nil || count != 0 {
+			t.Fatalf("%s count=%d, err=%v", table, count, err)
+		}
 	}
-	check(2, "12.55")
-	var count int64
-	if err := db.Model(&model.Quote{}).Count(&count).Error; err != nil || count != 3 {
-		t.Fatalf("snapshots: %d %v", count, err)
+	if err := s.DeleteStock(ctx, stock.Symbol); !errors.Is(err, market.ErrSymbol) {
+		t.Fatalf("missing stock error = %v", err)
 	}
 }
 
@@ -220,23 +213,6 @@ func TestBadQuotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.AddStock(ctx, "aapl"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Refresh(ctx, 1); err != nil {
-		t.Fatal(err)
-	}
-	status = 503
-	failed, err := s.Refresh(ctx, 1)
-	if err != nil || !slices.Equal(failed, []string{"US.AAPL"}) {
-		t.Fatalf("failed %v %v", failed, err)
-	}
-	rows, err := s.ListQuotes(ctx)
-	if err != nil || len(rows) != 1 || rows[0].OpenTime != time.Date(2026, 7, 7, 17, 0, 1, 0, time.UTC) {
-		t.Fatalf("US quote %+v %v", rows, err)
-	}
-	canceled, cancel := context.WithCancel(ctx)
-	cancel()
-	if _, err := s.Refresh(canceled, 1); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }

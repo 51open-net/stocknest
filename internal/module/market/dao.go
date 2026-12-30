@@ -23,6 +23,7 @@ type StockDAO interface {
 	Find(context.Context, *model.StockFilter, ...db.Option) ([]*model.Stock, error)
 	Create(context.Context, *model.Stock, ...db.Option) error
 	Update(context.Context, *model.StockFilter, map[string]any) (int64, error)
+	Delete(context.Context, *model.StockFilter) (int64, error)
 }
 
 type QuoteDAO interface {

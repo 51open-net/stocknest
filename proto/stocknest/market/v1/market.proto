@@ -10,17 +10,19 @@ service MarketService {
   rpc GetTaskRun(GetTaskRunRequest) returns (GetTaskRunResponse);
   rpc ListStockCollectionStatus(ListStockCollectionStatusRequest) returns (ListStockCollectionStatusResponse);
   rpc AddStock(AddStockRequest) returns (AddStockResponse);
+  rpc DeleteStock(DeleteStockRequest) returns (DeleteStockResponse);
   rpc ListStocks(ListStocksRequest) returns (ListStocksResponse);
   rpc SetStockCollection(SetStockCollectionRequest) returns (Stock);
   rpc ListQuotes(ListQuotesRequest) returns (ListQuotesResponse);
-  rpc RefreshQuotes(RefreshQuotesRequest) returns (RefreshQuotesResponse);
-  rpc PullMinutes(PullMinutesRequest) returns (PullMinutesResponse);
   // Read stored minutes for a stock without contacting providers.
   rpc GetMinutes(GetMinutesRequest) returns (GetMinutesResponse);
   rpc GetKLines(GetKLinesRequest) returns (GetKLinesResponse);
   rpc ListExchanges(ListExchangesRequest) returns (ListExchangesResponse);
   rpc AddExchange(AddExchangeRequest) returns (AddExchangeResponse);
   rpc SetTradingHours(SetTradingHoursRequest) returns (SetTradingHoursResponse);
+  // Resolve a stock from the catalog or provider without saving it.
+  rpc PreviewStock(PreviewStockRequest) returns (PreviewStockResponse);
+  rpc SearchStocks(SearchStocksRequest) returns (SearchStocksResponse);
 }
 
 message AddStockRequest {
@@ -44,6 +46,11 @@ message AddStockResponse {
   string currency = 3;
   bool collection_enabled = 4;
 }
+
+message DeleteStockRequest {
+  string symbol = 1;
+}
+message DeleteStockResponse {}
 
 message GetMinutesRequest {
   string symbol = 1;
@@ -77,27 +84,6 @@ message KLine {
   bool provisional = 8;
 }
 
-message PullMinutesRequest {
-  // Empty selects all stocks with collection enabled.
-  string symbol = 1;
-  // Inclusive, minute-aligned RFC 3339 timestamps.
-  string start = 2;
-  string end = 3;
-}
-
-message PullMinutesResponse {
-  repeated MinuteResult results = 1;
-}
-
-message MinuteResult {
-  string symbol = 1;
-  int32 count = 2;
-  string first = 3;
-  string last = 4;
-  string error = 5;
-  string source = 6;
-}
-
 message SetStockCollectionRequest {
   string symbol = 1;
   optional bool enabled = 2;
@@ -106,12 +92,6 @@ message SetStockCollectionRequest {
 message ListQuotesRequest {}
 message ListQuotesResponse {
   repeated Quote quotes = 1;
-}
-
-message RefreshQuotesRequest {}
-message RefreshQuotesResponse {
-  repeated Quote quotes = 1;
-  repeated string failed_symbols = 2;
 }
 
 message Quote {
@@ -256,4 +236,26 @@ message StockCollectionStatus {
 message SetTradingHoursRequest {
   string code = 1;
   repeated TradingSession sessions = 2;
+}
+
+message PreviewStockRequest {
+  string symbol = 1;
+}
+
+message PreviewStockResponse {
+  Stock stock = 1;
+  bool exists = 2;
+}
+
+message SearchStocksRequest {
+  string name = 1;
+}
+
+message StockMatch {
+  string symbol = 1;
+  string name = 2;
+}
+
+message SearchStocksResponse {
+  repeated StockMatch matches = 1;
 }

@@ -27,6 +27,35 @@ func stockMessage(stock *model.Stock) *marketv1.Stock {
 	return &marketv1.Stock{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency, CollectionEnabled: stock.CollectionEnabled}
 }
 
+func (s *MarketService) SearchStocks(ctx context.Context, req *marketv1.SearchStocksRequest) (*marketv1.SearchStocksResponse, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
+		return nil, err
+	}
+	matches, err := s.market.SearchStocks(ctx, req.GetName())
+	if errors.Is(err, market.ErrStockName) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "请输入 1 至 64 个字符的股票名称")
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, "股票搜索暂不可用，请稍后重试")
+	}
+	out := &marketv1.SearchStocksResponse{}
+	for _, match := range matches {
+		out.Matches = append(out.Matches, &marketv1.StockMatch{Symbol: match.Symbol, Name: match.Name})
+	}
+	return out, nil
+}
+
+func (s *MarketService) PreviewStock(ctx context.Context, req *marketv1.PreviewStockRequest) (*marketv1.PreviewStockResponse, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
+		return nil, err
+	}
+	stock, err := s.market.PreviewStock(ctx, req.GetSymbol())
+	if err != nil {
+		return nil, stockError(err, "无法获取股票信息，请稍后重试")
+	}
+	return &marketv1.PreviewStockResponse{Stock: stockMessage(stock), Exists: stock.ID != 0}, nil
+}
+
 func (s *MarketService) AddStock(ctx context.Context, req *marketv1.AddStockRequest) (*marketv1.AddStockResponse, error) {
 	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
@@ -36,6 +65,19 @@ func (s *MarketService) AddStock(ctx context.Context, req *marketv1.AddStockRequ
 		return nil, stockError(err, "股票保存失败，请稍后重试")
 	}
 	return &marketv1.AddStockResponse{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency, CollectionEnabled: stock.CollectionEnabled}, nil
+}
+
+func (s *MarketService) DeleteStock(ctx context.Context, req *marketv1.DeleteStockRequest) (*marketv1.DeleteStockResponse, error) {
+	if _, err := currentUserID(ctx, s.users); err != nil {
+		return nil, err
+	}
+	if err := s.market.DeleteStock(ctx, req.GetSymbol()); err != nil {
+		if errors.Is(err, market.ErrSymbol) || errors.Is(err, market.ErrStockName) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "请选择股票库中的股票")
+		}
+		return nil, connect.NewError(connect.CodeInternal, "无法删除股票，请稍后重试")
+	}
+	return &marketv1.DeleteStockResponse{}, nil
 }
 
 func (s *MarketService) ListStocks(ctx context.Context, _ *marketv1.ListStocksRequest) (*marketv1.ListStocksResponse, error) {
@@ -79,22 +121,6 @@ func (s *MarketService) ListQuotes(ctx context.Context, _ *marketv1.ListQuotesRe
 		return nil, err
 	}
 	return &marketv1.ListQuotesResponse{Quotes: quotes}, nil
-}
-
-func (s *MarketService) RefreshQuotes(ctx context.Context, _ *marketv1.RefreshQuotesRequest) (*marketv1.RefreshQuotesResponse, error) {
-	id, err := currentUserID(ctx, s.users)
-	if err != nil {
-		return nil, err
-	}
-	failed, err := s.market.Refresh(ctx, id)
-	if err != nil {
-		return nil, stockError(err, "行情刷新失败，请稍后重试")
-	}
-	quotes, err := s.latestQuotes(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return &marketv1.RefreshQuotesResponse{Quotes: quotes, FailedSymbols: failed}, nil
 }
 
 func (s *MarketService) GetMinutes(ctx context.Context, req *marketv1.GetMinutesRequest) (*marketv1.GetMinutesResponse, error) {
@@ -153,39 +179,6 @@ func klineMessage(row model.MinuteKLine) *marketv1.KLine {
 		line.Low = *row.Low
 	}
 	return line
-}
-
-func (s *MarketService) PullMinutes(ctx context.Context, req *marketv1.PullMinutesRequest) (*marketv1.PullMinutesResponse, error) {
-	id, err := currentUserID(ctx, s.users)
-	if err != nil {
-		return nil, err
-	}
-	start, startErr := time.Parse(time.RFC3339, req.GetStart())
-	end, endErr := time.Parse(time.RFC3339, req.GetEnd())
-	if startErr != nil || endErr != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "请填写完整的起止时间")
-	}
-	rows, err := s.market.PullMinutes(ctx, id, req.GetSymbol(), start, end)
-	switch {
-	case errors.Is(err, market.ErrRange):
-		return nil, connect.NewError(connect.CodeInvalidArgument, "请按分钟选择有效区间，结束时间不能晚于当前时间")
-	case errors.Is(err, market.ErrSymbol):
-		return nil, connect.NewError(connect.CodeInvalidArgument, "请选择已开启采集的股票")
-	case err != nil:
-		return nil, connect.NewError(connect.CodeInternal, "无法加载股票库")
-	}
-	resp := &marketv1.PullMinutesResponse{}
-	for _, r := range rows {
-		row := &marketv1.MinuteResult{Symbol: r.Symbol, Count: int32(r.Count), Source: r.Source}
-		if r.Err != nil {
-			row.Error = "拉取或保存失败，请稍后重试"
-		} else if r.Count > 0 {
-			row.First = r.First.Format(time.RFC3339)
-			row.Last = r.Last.Format(time.RFC3339)
-		}
-		resp.Results = append(resp.Results, row)
-	}
-	return resp, nil
 }
 
 func stockError(err error, fallback string) error {

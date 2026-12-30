@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net/http"
-	"slices"
 	"sync/atomic"
 	"time"
 
@@ -57,7 +56,8 @@ func (s *Service) ListStocks(ctx context.Context) ([]*model.Stock, error) {
 	return s.stocks.Find(ctx, nil, db.WithOrder("-created_at,symbol", nil))
 }
 
-func (s *Service) AddStock(ctx context.Context, input string) (*model.Stock, error) {
+// PreviewStock returns the existing stock or an unsaved provider result with ID zero.
+func (s *Service) PreviewStock(ctx context.Context, input string) (*model.Stock, error) {
 	symbol, err := normalize(input)
 	if err != nil {
 		return nil, err
@@ -73,17 +73,36 @@ func (s *Service) AddStock(ctx context.Context, input string) (*model.Stock, err
 	if err != nil {
 		return nil, err
 	}
-	stock, err := s.stockForQuote(ctx, q)
-	if err != nil {
-		return nil, err
+	return s.stockForQuote(ctx, q)
+}
+
+func (s *Service) AddStock(ctx context.Context, input string) (*model.Stock, error) {
+	stock, err := s.PreviewStock(ctx, input)
+	if err != nil || stock.ID != 0 {
+		return stock, err
 	}
 	if err := s.stocks.Create(ctx, stock, db.WithClauses(clause.OnConflict{DoNothing: true})); err != nil {
 		return nil, fmt.Errorf("add stock: %w", err)
 	}
 	if stock.ID == 0 {
-		return s.stocks.FindOne(ctx, &model.StockFilter{Symbol: db.Eq(symbol)})
+		return s.stocks.FindOne(ctx, &model.StockFilter{Symbol: db.Eq(stock.Symbol)})
 	}
 	return stock, nil
+}
+
+func (s *Service) DeleteStock(ctx context.Context, input string) error {
+	symbol, err := normalize(input)
+	if err != nil {
+		return err
+	}
+	deleted, err := s.stocks.Delete(ctx, &model.StockFilter{Symbol: db.Eq(symbol)})
+	if err != nil {
+		return fmt.Errorf("delete stock: %w", err)
+	}
+	if deleted == 0 {
+		return market.ErrSymbol
+	}
+	return nil
 }
 
 func (s *Service) SetStockCollection(ctx context.Context, input string, enabled bool) (*model.Stock, error) {
@@ -133,77 +152,11 @@ func (s *Service) fetchQuote(ctx context.Context, symbol string) (model.Quote, e
 	return q, nil
 }
 
-func (s *Service) collectionStocks(ctx context.Context, input string) ([]*model.Stock, error) {
+func (s *Service) collectionStocks(ctx context.Context) ([]*model.Stock, error) {
 	filter := &model.StockFilter{CollectionEnabled: db.Eq(true)}
-	if input != "" {
-		symbol, err := normalize(input)
-		if err != nil {
-			return nil, err
-		}
-		filter.Symbol = db.Eq(symbol)
-	}
 	stocks, err := s.stocks.Find(ctx, filter, db.WithOrder("symbol", nil))
 	if err != nil {
 		return nil, fmt.Errorf("list enabled stocks: %w", err)
 	}
-	if input != "" && len(stocks) == 0 {
-		return nil, market.ErrSymbol
-	}
 	return stocks, nil
-}
-
-// Refresh keeps the last known price for missing or invalid quotes.
-func (s *Service) Refresh(ctx context.Context, userID int64) ([]string, error) {
-	stocks, err := s.collectionStocks(ctx, "")
-	if err != nil {
-		return nil, err
-	}
-	symbols := make([]string, len(stocks))
-	for i, stock := range stocks {
-		symbols[i] = stock.Symbol
-	}
-	run := s.begin(ctx, "quotes", "manual", userID, time.Now())
-	defer run.end(ctx)
-	run.Total = len(symbols)
-	var failed []string
-	for batch := range slices.Chunk(symbols, 50) {
-		started := time.Now()
-		quotes, err := s.fetch(ctx, batch)
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if err != nil {
-			for _, symbol := range batch {
-				run.add(started, market.MinuteResult{Symbol: symbol, Source: "tencent", Err: err})
-			}
-			failed = append(failed, batch...)
-			continue
-		}
-		var rows []model.Quote
-		for _, symbol := range batch {
-			if q, ok := quotes[symbol]; ok {
-				rows = append(rows, q)
-			} else {
-				run.add(started, market.MinuteResult{Symbol: symbol, Source: "tencent"})
-				failed = append(failed, symbol)
-			}
-		}
-		if len(rows) > 0 {
-			err = s.quotes.SaveQuotes(ctx, rows)
-			for _, row := range rows {
-				result := market.MinuteResult{Symbol: row.Symbol, Source: "tencent", Err: err, ErrorStage: "快照写入失败"}
-				if err == nil {
-					result.Count = 1
-					result.First = row.OpenTime
-					result.Last = row.OpenTime
-				}
-				run.add(started, result)
-			}
-			if err != nil {
-				run.Message = "快照写入失败"
-				return nil, fmt.Errorf("save quotes: %w", err)
-			}
-		}
-	}
-	return failed, nil
 }

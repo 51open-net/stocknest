@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { Download, LogOut, Menu, RefreshCw, X } from '@lucide/vue'
+import { LogOut, Menu, RefreshCw, X } from '@lucide/vue'
 import { listStockCollectionStatus } from '../api/monitor'
 import { pages } from '../router'
 import { logout } from '../stores/session'
+import { errorMessage, notices, notify } from '../stores/messages'
+import AppMessage from '../components/AppMessage.vue'
 import type { User } from '../types/auth'
 import Quotes from '../views/Quotes.vue'
 
@@ -14,8 +16,6 @@ const sidebarOpen = ref(false)
 const router = useRouter()
 const route = useRoute()
 const page = ref<HTMLElement>()
-const quotes = ref<InstanceType<typeof Quotes>>()
-
 const monitorAdmin = ref<boolean>()
 const accessError = ref(false)
 const visiblePages = computed(() => pages.filter(({ meta }) =>
@@ -42,14 +42,14 @@ watch([() => route.meta.admin, monitorAdmin], ([required, admin]) => {
   if (required && admin === false) router.replace('/monitor/stocks')
 })
 
-async function selectAction(action: 'refresh' | 'openMinutes') {
-  sidebarOpen.value = false
-  await router.push('/quotes')
-  quotes.value?.[action]()
-}
-
 async function signOut() {
-  await logout()
+  try {
+    await logout()
+  } catch (error) {
+    notify('error', errorMessage(error, '退出登录失败，请稍后重试'))
+    return
+  }
+  notices.value = []
   await router.replace('/quotes')
 }
 </script>
@@ -74,13 +74,6 @@ async function signOut() {
         <button v-if="accessError" class="nav-item" @click="checkAccess">
           <RefreshCw :size="18" /><span>重新加载采集监控</span>
         </button>
-        <div class="nav-label">数据采集</div>
-        <button class="nav-item" :disabled="!quotes || quotes.actionsDisabled" @click="selectAction('refresh')">
-          <RefreshCw :size="18" /><span>刷新行情</span>
-        </button>
-        <button class="nav-item" :disabled="!quotes || quotes.actionsDisabled" aria-haspopup="dialog" @click="selectAction('openMinutes')">
-          <Download :size="18" /><span>拉取分钟线</span>
-        </button>
       </nav>
       <button class="nav-item logout" @click="signOut"><LogOut :size="18" /><span>退出登录</span></button>
     </aside>
@@ -102,13 +95,11 @@ async function signOut() {
       </header>
       <main ref="page" class="page-wrap">
         <RouterView />
-        <button v-if="route.meta.monitor && accessError" class="secondary-button" @click="checkAccess">
-          <RefreshCw :size="14" />重新加载采集监控
-        </button>
+        <AppMessage v-if="route.meta.monitor && accessError" type="error" :retry="checkAccess">无法加载采集监控</AppMessage>
         <RouterView v-else-if="route.meta.monitor && monitorAdmin !== undefined && (!route.meta.admin || monitorAdmin)"
           :key="route.fullPath" name="monitor" :admin="monitorAdmin"
-          @access="monitorAdmin = $event" @pull="quotes?.openMinutes($event)" />
-        <Quotes v-show="route.name === 'quotes'" ref="quotes" />
+          @access="monitorAdmin = $event" />
+        <Quotes v-show="route.name === 'quotes'" />
       </main>
     </div>
   </div>

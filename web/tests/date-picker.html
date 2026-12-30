@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>DateRangePicker regression</title>
+<div id="app"></div>
+<output>Running</output>
+<script type="module">
+  import { createApp, h, ref, nextTick } from 'vue'
+  import DateRangePicker from '../src/components/DateRangePicker.vue'
+  import '../src/styles/index.css'
+
+  const start = ref('2026-12-30')
+  const end = ref('2026-12-31')
+  const root = document.querySelector('#app')
+  const output = document.querySelector('output')
+  createApp({
+    setup() {
+      return () => h(DateRangePicker, {
+        start: start.value,
+        end: end.value,
+        'onUpdate:start': value => start.value = value,
+        'onUpdate:end': value => end.value = value,
+      })
+    },
+  }).mount(root)
+  const format = date => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+  let step = 'open'
+  try {
+    const trigger = root.querySelector('.date-trigger')
+    trigger.click()
+    await nextTick()
+    const months = root.querySelectorAll('.month')
+    if (!root.querySelector('[role="dialog"]') || months.length !== 2 || root.querySelector('.calendar-toolbar')) throw new Error('Calendar layout')
+    const firstMonth = months[0].getAttribute('aria-label')
+    months[1].querySelector('[aria-label="下个月"]').click()
+    await nextTick()
+    if (months[0].getAttribute('aria-label') !== firstMonth || months[1].getAttribute('aria-label') !== '2027年2月') throw new Error('Independent month navigation')
+    months[1].querySelector('[aria-label="上个月"]').click()
+    await nextTick()
+    step = 'start'
+    root.querySelector('[aria-label="2026-12-30"]').click()
+    await nextTick()
+    root.querySelector('[aria-label="2026-12-31"]').dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
+    await nextTick()
+    if (!root.querySelector('[aria-label="2026-12-31"].preview')) throw new Error('Hover range preview')
+    step = 'end'
+    root.querySelector('[aria-label="2026-12-31"]').click()
+    await nextTick()
+    if (root.querySelector('[role="dialog"]') || start.value !== '2026-12-30' || end.value !== '2026-12-31') throw new Error('Range selection')
+    step = 'reopen'
+    trigger.click()
+    await nextTick()
+    step = 'drag'
+    const dragStart = root.querySelector('[aria-label="2026-12-01"]')
+    const dragEnd = root.querySelector('[aria-label="2026-12-05"]')
+    if (!dragStart || !dragEnd) throw new Error('Drag dates')
+    dragStart.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }))
+    dragEnd.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerId: 1 }))
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))
+    await nextTick()
+    if (start.value !== '2026-12-01' || end.value !== '2026-12-05') throw new Error('Drag selection')
+    step = 'reopen'
+    trigger.click()
+    await nextTick()
+    step = 'clear'
+    root.querySelector('button.clear').click()
+    await nextTick()
+    if (start.value || end.value || root.querySelector('.date-trigger').textContent.includes('2026')) throw new Error('Clear range')
+    output.value = 'PASS'
+  } catch (error) {
+    output.value = 'FAIL ' + step + ' ' + error.message + ' [' + [...root.querySelectorAll('.days button')].slice(0, 5).map(item => item.getAttribute('aria-label')).join(',') + ']'
+  }
+</script>

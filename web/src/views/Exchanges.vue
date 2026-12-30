@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
-import { Clock3, Plus, RefreshCw, Save, Trash2, X } from '@lucide/vue'
+import { Clock3, Plus, Save, Trash2, X } from '@lucide/vue'
 import { addExchange, listExchanges, setTradingHours } from '../api/market'
 import DataTable from '../components/DataTable.vue'
+import AppMessage from '../components/AppMessage.vue'
+import { errorMessage, notify } from '../stores/messages'
 import type { Exchange } from '../types/market'
 
 const exchanges = ref<Exchange[]>([])
@@ -12,7 +14,6 @@ const creating = ref(false)
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
-const status = ref('')
 const loadFailed = ref(false)
 const zones = ['Asia/Shanghai', 'Asia/Hong_Kong', 'America/New_York', 'Asia/Tokyo', 'Asia/Singapore', 'Europe/London', 'UTC']
 
@@ -30,7 +31,7 @@ async function load() {
 }
 
 async function edit(row?: Exchange) {
-  error.value = status.value = ''
+  error.value = ''
   creating.value = !row
   draft.value = row ? { ...row, sessions: row.sessions.map(s => ({ ...s })) }
     : { code: '', name: '', timeZone: 'Asia/Shanghai', sessions: [{ open: '09:30', close: '16:00' }] }
@@ -54,10 +55,10 @@ async function save() {
     const index = exchanges.value.findIndex(e => e.code === saved.code)
     if (index < 0) exchanges.value.push(saved)
     else exchanges.value[index] = saved
-    status.value = saved.name + '交易时段已保存'
     editor.value?.close()
+    notify('success', creating.value ? '已添加市场 ' + saved.name : saved.name + '交易时段已保存')
   } catch (e) {
-    error.value = e instanceof Error && !(e instanceof TypeError || e instanceof SyntaxError) ? e.message : '保存失败，请稍后重试'
+    error.value = errorMessage(e, '保存失败，请稍后重试')
   } finally {
     saving.value = false
   }
@@ -71,12 +72,11 @@ onMounted(load)
       <h2>市场列表 <small>{{ exchanges.length }}</small></h2>
       <button class="primary-button" :disabled="loading || loadFailed" @click="edit()"><Plus :size="16" />新增市场</button>
     </div>
-    <p v-if="status" role="status" class="positive-text">{{ status }}</p>
-    <div v-if="loadFailed" class="empty-table">
-      <p role="alert">无法加载交易市场</p>
-      <button class="secondary-button" @click="load"><RefreshCw :size="14" />重试</button>
+    <div v-if="!exchanges.length" class="empty-table">
+      <AppMessage v-if="loadFailed" type="error" :retry="load">无法加载交易市场</AppMessage>
+      <AppMessage v-else-if="loading" type="loading">正在加载交易市场…</AppMessage>
+      <AppMessage v-else>暂无交易市场</AppMessage>
     </div>
-    <p v-else-if="!exchanges.length" class="empty-table">{{ loading ? '正在加载交易市场…' : '暂无交易市场' }}</p>
     <DataTable v-else :columns="['市场', '时区', '开市 / 闭市', '行情源', '操作']">
       <tr v-for="row in exchanges" :key="row.code">
         <th scope="row">{{ row.name }}<small>{{ row.code }}</small></th>
@@ -113,7 +113,7 @@ onMounted(load)
           </div>
           <button type="button" class="secondary-button" @click="draft.sessions.push({ open: '', close: '' })"><Plus :size="14" />添加时段</button>
         </fieldset>
-        <p v-if="error" role="alert" class="negative-text">{{ error }}</p>
+        <AppMessage v-if="error" type="error">{{ error }}</AppMessage>
         <footer>
           <button type="button" class="secondary-button" :disabled="saving" @click="editor?.close()">取消</button>
           <button class="primary-button" :disabled="saving"><Save :size="14" />{{ saving ? '保存中…' : '保存' }}</button>
@@ -130,7 +130,6 @@ h2 { font-size: 16px; }
 h2 small, .muted { font-weight: 500; color: #60736c; font-size: 12px; }
 h2 small { margin-left: 5px; }
 td div + div { margin-top: 5px; }
-.positive-text[role="status"] { margin-bottom: 12px; }
 dialog { width: min(440px, calc(100% - 24px)); color: var(--ink); }
 dialog::backdrop { background: rgba(20,39,35,.42); }
 fieldset { display: grid; gap: 16px; border: none; padding: 0; margin: 0; min-width: 0; }
@@ -139,6 +138,6 @@ label { display: grid; gap: 7px; font-size: 12px; min-width: 0; }
 input { width: 100%; min-width: 0; height: 38px; padding: 0 8px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; background: white; font-size: 14px; }
 input:focus { outline: 2px solid var(--positive); }
 .session { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: end; gap: 9px; }
-.negative-text { margin-top: 14px; }
+form .app-message { margin-top: 14px; }
 footer { justify-content: flex-end; margin: 22px 0 0; }
 </style>

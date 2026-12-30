@@ -1,4 +1,4 @@
-export const tasks: Record<string, string> = { minutes: '分钟线采集', settlement: 'K 线结算', quotes: '刷新行情', pull: '分钟线补拉' }
+export const tasks: Record<string, string> = { minutes: '分钟线采集', settlement: 'K 线结算' }
 export const labels: Record<string, string> = {
   normal: '正常', success: '成功', fallback_success: '备用源成功', failed: '失败', partial: '部分成功',
   running: '执行中', timeout: '执行超时', interrupted: '已中断', cancelled: '已取消', missed: '漏执行',

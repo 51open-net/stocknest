@@ -86,12 +86,22 @@
       payload = stocks.find(stock => stock.symbol === symbol)
       payload.collectionEnabled = enabled
     }
-    if (method === 'AddStock') {
+    if (method === 'SearchStocks') {
+      const { name } = JSON.parse(options.body)
+      if (name === '腾讯控股') payload = { matches: [{ name, symbol: 'US.TCTZF' }, { name, symbol: 'HK.00700' }] }
+      else if (name === '苹果') payload = { matches: [{ name, symbol: 'US.AAPL' }] }
+      else payload = {}
+    }
+    if (method === 'PreviewStock' || method === 'AddStock') {
       if (options.body === '{"symbol":"00700"}' || options.body === '{"symbol":"HK.00700"}') payload = { symbol: 'HK.00700', name: '腾讯控股', currency: 'HKD' }
-      else if (options.body === '{"symbol":"AAPL"}') payload = { symbol: 'US.AAPL', name: '苹果', currency: 'USD' }
+      else if (['AAPL', 'US.AAPL'].includes(JSON.parse(options.body).symbol)) payload = { symbol: 'US.AAPL', name: '苹果', currency: 'USD' }
       else payload = { message: '请检查股票代码' }
       if (payload.symbol) payload.collectionEnabled = true
-      if (payload.symbol && !stocks.some(s => s.symbol === payload.symbol)) stocks.push(payload)
+      if (payload.symbol) {
+        const exists = stocks.some(s => s.symbol === payload.symbol)
+        if (method === 'PreviewStock') payload = { stock: payload, exists }
+        else if (!exists) stocks.push(payload)
+      }
     }
     return { ok: !payload.message, headers: new Headers({ 'Content-Type': 'application/json' }),
       json: async () => structuredClone(payload) }
@@ -127,9 +137,9 @@
             active.textContent.trim() !== label || topbar.querySelector('h1')?.textContent !== label) {
           throw new Error('Route mismatch for ' + path)
         }
-        const monitor = path.startsWith('/monitor/')
+        const showRefresh = path === '/monitor/overview' || path === '/monitor/stocks'
         if (topbar.scrollWidth > topbar.clientWidth || /年第\s*\d+\s*周/.test(root.textContent) ||
-            !!refresh() !== monitor || topbar.textContent.includes('每 15 秒更新') !== (monitor && path !== '/monitor/runs')) {
+            !!refresh() !== showRefresh || topbar.textContent.includes('每 15 秒更新') !== showRefresh) {
           throw new Error('Incorrect topbar for ' + path)
         }
       }
@@ -146,20 +156,16 @@
       }
       if (visible() === mobile) throw new Error('Incorrect initial layout')
       const menu = () => [...root.querySelectorAll('.main-nav > .nav-item')].map(item => item.textContent.trim()).join(',')
-      if (menu() !== '运行概览,执行记录,股票采集状态,行情快照,添加股票,交易市场,刷新行情,拉取分钟线') throw new Error('Admin menu order')
+      if (menu() !== '运行概览,执行记录,股票采集状态,行情快照,添加股票,交易市场') throw new Error('Admin menu order')
       checkPage('/quotes', '行情快照')
-      const toolbar = root.querySelector('.quotes > .tools')
       const table = root.querySelector('.quotes > .data-table')
-      if (!table || toolbar?.querySelectorAll('button').length !== 2 ||
-          toolbar.getBoundingClientRect().bottom >= table.getBoundingClientRect().top ||
-          table.querySelectorAll('th[scope="col"]').length !== 9) throw new Error('Quote toolbar or columns')
+      if (!table || table.querySelectorAll('th[scope="col"]').length !== 9) throw new Error('Quote table')
       if (mobile) {
         const first = table.querySelector('th[scope="row"]')
         const left = first.getBoundingClientRect().left
-        const toolsLeft = toolbar.getBoundingClientRect().left
         table.scrollLeft = table.scrollWidth
         if (!table.scrollLeft || first.getBoundingClientRect().left !== left ||
-            toolbar.getBoundingClientRect().left !== toolsLeft || document.documentElement.scrollWidth > innerWidth) {
+            document.documentElement.scrollWidth > innerWidth) {
           throw new Error('Quote table horizontal scrolling')
         }
         table.scrollLeft = 0
@@ -174,43 +180,83 @@
       router.forward()
       await tick()
       checkPage('/stocks', '添加股票')
-      if (calls.includes('RefreshQuotes') || calls.filter(m => m === 'ListQuotes').length !== 1) throw new Error('Navigation reloaded quotes')
+      if (calls.filter(m => m === 'ListQuotes').length !== 1) throw new Error('Navigation reloaded quotes')
       await choose('行情快照')
-      const [pullButton, refreshButton] = toolbar.querySelectorAll('button')
-      refreshButton.click()
-      await tick()
-      if (calls.at(-1) !== 'RefreshQuotes') throw new Error('Quote toolbar refresh')
-      pullButton.click()
-      await tick()
-      const pullDialog = root.querySelector('dialog[open]')
-      if (!pullDialog || calls.at(-1) !== 'ListStocks') throw new Error('Quote toolbar minute pull')
-      pullDialog.close()
+      const stack = root.querySelector('.message-stack')
       await choose('添加股票')
-      const input = root.querySelector('.stocks input')
-      if (!mobile && Math.abs(root.querySelector('h1').getBoundingClientRect().left - input.getBoundingClientRect().left) > 1) {
-        throw new Error('Stock heading and input are misaligned')
+      const stockButton = root.querySelector('.stocks > .toolbar .primary-button')
+      if (!mobile && Math.abs(root.querySelector('h1').getBoundingClientRect().left - root.querySelector('.stocks h2').getBoundingClientRect().left) > 1) {
+        throw new Error('Stock headings are misaligned')
       }
-      if (!input?.getClientRects().length || !calls.includes('ListStocks') ||
+      if (!stockButton?.getClientRects().length || root.querySelector('.stocks input') || !calls.includes('ListStocks') ||
           root.querySelector('h1').textContent !== '添加股票' || root.querySelector('.quotes').getClientRects().length) {
         throw new Error('Stock page did not open')
       }
       if (mobile && visible()) throw new Error('Drawer still open after adding')
-      async function add(code) {
-        input.value = code
+      async function openStock() {
+        stockButton.click()
+        await nextTick()
+        const modal = root.querySelector('.stocks dialog[open]')
+        if (!modal || modal.querySelector('input').value || !modal.querySelector('.primary-button').disabled ||
+            modal.scrollWidth > modal.clientWidth) throw new Error('Stock dialog')
+        return modal
+      }
+      async function search(modal, name) {
+        const input = modal.querySelector('input')
+        input.focus()
+        input.value = name
         input.dispatchEvent(new Event('input', { bubbles: true }))
         await nextTick()
-        input.form.querySelector('button').click()
-        await tick()
-        if (calls.at(-1) !== 'AddStock') throw new Error('Wrong stock action')
+        if (!modal.querySelector('.primary-button').disabled) throw new Error('Stale preview can be saved')
+        const deadline = performance.now() + 3000
+        while (modal.querySelector('[role="status"]')?.textContent.includes('正在') && performance.now() < deadline) await tick()
       }
-      await add('123')
-      if (input.value !== '123' || !root.querySelector('[role="alert"]')) throw new Error('Failed add')
-      await add(' 00700 ')
-      if (input.value || !root.querySelector('tbody')?.textContent.includes('腾讯控股')) throw new Error('First stock')
-      await add('hk.00700')
-      if (!root.textContent.includes('已在股票库中')) throw new Error('Duplicate stock')
-      await add('aapl')
+      async function chooseTencent(modal, keyboard = false) {
+        await search(modal, ' 腾讯控股 ')
+        const input = modal.querySelector('[role="combobox"]')
+        const rows = modal.querySelectorAll('[role="option"]')
+        if (calls.at(-1) !== 'SearchStocks' || input.getAttribute('aria-expanded') !== 'true' ||
+            rows.length !== 2 || !rows[0].textContent.includes('US.TCTZF') || !rows[1].textContent.includes('HK.00700') ||
+            !modal.querySelector('.primary-button').disabled) throw new Error('Ambiguous search')
+        if (keyboard) {
+          for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) input.dispatchEvent(new KeyboardEvent('keydown', { key }))
+        } else rows[1].click()
+        await tick()
+        if (calls.at(-1) !== 'PreviewStock' || input.getAttribute('aria-expanded') !== 'false' ||
+            !['HK.00700', '腾讯控股', 'HKD', '港股'].every(text => modal.querySelector('dl').textContent.includes(text))) throw new Error('Stock preview')
+      }
+      async function finishStock(modal, action) {
+        const closed = new Promise(resolve => modal.addEventListener('close', resolve, { once: true }))
+        const button = modal.querySelector('footer .' + action + '-button')
+        if (button.disabled) throw new Error('Disabled stock action')
+        button.click()
+        await closed
+        await tick()
+        if (action === 'primary' && calls.at(-1) !== 'AddStock') throw new Error('Wrong stock action')
+      }
+      let modal = await openStock()
+      await search(modal, '无匹配')
+      if (!modal.textContent.includes('未找到') || !modal.querySelector('.primary-button').disabled) throw new Error('Missing stock')
+      await chooseTencent(modal, true)
+      await finishStock(modal, 'secondary')
+      if (stocks.length || calls.includes('AddStock')) throw new Error('Saved without confirmation')
+      modal = await openStock()
+      await chooseTencent(modal)
+      await finishStock(modal, 'primary')
+      if (!root.querySelector('.stocks tbody')?.textContent.includes('腾讯控股')) throw new Error('First stock')
+      modal = await openStock()
+      await chooseTencent(modal)
+      if (!modal.textContent.includes('已在股票库中') || !modal.querySelector('.primary-button').disabled) throw new Error('Duplicate stock')
+      await search(modal, '苹果')
+      await finishStock(modal, 'primary')
       if (root.querySelectorAll('.stocks tbody tr').length !== 2 || !root.textContent.includes('已添加 苹果')) throw new Error('Second stock')
+      const stockTable = root.querySelector('.stocks .data-table')
+      const top = stockTable.getBoundingClientRect().top
+      const saved = stack.querySelector('.success')
+      if (!saved?.textContent.includes('已添加 苹果') || saved.getBoundingClientRect().right > innerWidth) throw new Error('Stock notification')
+      saved.querySelector('button').click()
+      await tick()
+      if (saved.isConnected || stockTable.getBoundingClientRect().top !== top) throw new Error('Stock table shifted')
       const links = () => root.querySelectorAll('.stocks tbody .market-link')
       const hkSwitch = () => root.querySelector('[role="switch"][aria-label^="HK.00700"]')
       if (hkSwitch().getAttribute('aria-checked') !== 'true') throw new Error('Default collection')
@@ -281,13 +327,6 @@
       await choose('行情快照')
       await choose('交易市场')
       if (!root.querySelector('.exchanges').textContent.includes('15:45') || !root.querySelector('.exchanges').textContent.includes('12:30')) throw new Error('Reload hours')
-      await choose('刷新行情')
-      checkPage('/quotes', '行情快照')
-      if (calls.at(-1) !== 'RefreshQuotes') throw new Error('Refresh')
-      await choose('拉取分钟线')
-      const dialog = root.querySelector('dialog')
-      if (!dialog.open || dialog.querySelector('option[value="HK.00700"]') || !dialog.querySelector('option[value="US.AAPL"]')) throw new Error('Minute pull scope')
-      dialog.close()
       await choose('运行概览')
       checkPage('/monitor/overview', '运行概览')
       if (mobile && visible()) throw new Error('Monitor drawer still open')
@@ -324,7 +363,7 @@
       const gutter = mobile ? 4.25 : innerWidth <= 1120 ? 6.5 : 10.5 + Math.max(0, bounds.width - 1480) / 8
       if (Math.abs(heading.getBoundingClientRect().left - bounds.left - gutter) > 1 ||
           bounds.height < 64 || Math.abs(filters.getBoundingClientRect().left - bounds.left - gutter) > 1 ||
-          filters.getBoundingClientRect().top !== bounds.bottom + 4) {
+          filters.getBoundingClientRect().top !== bounds.bottom + 14) {
         throw new Error('Incorrect dashboard spacing')
       }
       page.scrollTop = page.scrollHeight
@@ -358,26 +397,64 @@
         if (prev.disabled || runCount() !== 10) throw new Error('Second page ' + value)
       }
       if (document.documentElement.scrollWidth > innerWidth) throw new Error('Pagination overflow')
-      const query = root.querySelector('.monitor form')
-      fill(query.querySelector('input'), 'US.NONE')
-      query.requestSubmit()
+      function chooseFilter(select, value) {
+        select.value = value
+        select.dispatchEvent(new Event('change'))
+      }
+      const searchRuns = filters.querySelector('button[type="submit"]')
+      const resetRuns = filters.querySelector('.actions button[type="button"]')
+      chooseFilter(filters.querySelector('[aria-label="任务类型"]'), 'minutes')
+      chooseFilter(filters.querySelector('[aria-label="执行状态"]'), 'failed')
+      fill(filters.querySelector('[aria-label="股票代码"]'), 'US.NONE')
+      const datePicker = filters.querySelector('.date-picker')
+      datePicker.querySelector('.date-trigger').click()
+      await nextTick()
+      const formatDate = date => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+      const firstDate = formatDate(new Date())
+      const secondDate = formatDate(new Date(Date.now() + 86400000))
+      datePicker.querySelector('[aria-label="' + firstDate + '"]').click()
+      await nextTick()
+      datePicker.querySelector('[aria-label="' + secondDate + '"]').click()
+      await nextTick()
+      searchRuns.click()
       await tick()
       if (runCount() || !prev.disabled || !next.disabled || !jump.disabled || !footer.textContent.includes('共 0 页')) throw new Error('Empty pagination')
+      resetRuns.click()
+      await tick()
+      if ([...filters.querySelectorAll('select,input')].some(field => field.value) ||
+          runCount() !== 50 || !prev.disabled || next.disabled) {
+        throw new Error('Reset run filters ' + JSON.stringify({
+          rows: runCount(), calls: calls.slice(-3), date: filters.querySelector('.date-trigger')?.textContent,
+        }))
+      }
       await choose('股票采集状态')
       checkPage('/monitor/stocks', '股票采集状态')
       monitor = root.querySelector('.monitor')
-      monitor.querySelector('td button:last-child').click()
+      const stockForm = monitor.querySelector('form')
+      const [searchStocks, resetStocks] = stockForm.querySelectorAll('button')
+      const keyword = stockForm.querySelector('input')
+      const stockStatus = stockForm.querySelector('select')
+      fill(keyword, 'aapl')
+      chooseFilter(stockStatus, 'issues')
+      const beforeQuery = calls.length
+      searchStocks.click()
       await tick()
-      if (!dialog.open || dialog.querySelector('select').value !== 'US.AAPL') throw new Error('Monitor pull')
-      dialog.close()
+      if (calls[beforeQuery] !== 'ListStockCollectionStatus' || monitor.querySelector('tbody tr')) throw new Error('Query stock status')
+      resetStocks.click()
+      await tick()
+      if (keyword.value || stockStatus.value || !monitor.querySelector('tbody').textContent.includes('US.AAPL')) throw new Error('Reset stock filters')
       monitor.querySelector('td button').click()
       await tick()
       checkPage('/monitor/runs', '执行记录')
       if (calls.at(-1) !== 'ListTaskRuns' || root.querySelector('.monitor form input').value !== 'US.AAPL') throw new Error('Monitor history')
+      root.querySelector('.monitor form .actions button[type="button"]').click()
+      await tick()
+      if (router.currentRoute.value.query.symbol || root.querySelector('.monitor form input').value || runCount() !== 20) throw new Error('Reset history preset')
       router.back()
       await tick()
       checkPage('/monitor/stocks', '股票采集状态')
       await choose('退出登录')
+      if (stack.children.length) throw new Error('Notifications survived logout')
       if (!root.querySelector('.login-shell') || calls.at(-1) !== 'Logout') throw new Error('Logout')
       if (router.currentRoute.value.path !== '/quotes') throw new Error('Logout route')
       await router.push('/monitor')
@@ -395,10 +472,12 @@
       await router.push('/monitor/runs')
       await tick()
       checkPage('/monitor/stocks', '股票采集状态')
-      if (menu() !== '股票采集状态,行情快照,添加股票,交易市场,刷新行情,拉取分钟线') throw new Error('User menu order')
+      if (menu() !== '股票采集状态,行情快照,添加股票,交易市场') throw new Error('User menu order')
       if (calls.filter(m => m === 'ListTaskRuns').length !== count) throw new Error('Monitor access')
       await router.push('/unknown')
       checkPage('/quotes', '行情快照')
+      await new Promise(resolve => setTimeout(resolve, 3800))
+      if (stack.children.length) throw new Error('Notification did not expire')
       result.value = 'PASS ' + (mobile ? 'mobile' : 'desktop')
       result.style = 'position:fixed;top:0;left:0'
     } catch (error) {

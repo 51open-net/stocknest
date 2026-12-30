@@ -19,7 +19,7 @@ export const pages = [
   {
     path: '/quotes',
     name: 'quotes',
-    // 行情页常驻布局，供侧栏操作和监控补拉复用。
+    // 行情页常驻布局，避免切换监控页面时重复加载。
     components: {},
     meta: { title: '行情快照', subtitle: '腾讯行情 · 交易所当地时间 · 报价可能延迟', icon: ChartCandlestick },
   },
