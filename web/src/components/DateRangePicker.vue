@@ -87,6 +87,12 @@ const display = computed(() => {
 const months = computed(() => monthViews.value.map(first => {
   const gridStart = new Date(first)
   gridStart.setDate(1 - first.getDay())
+  const committedStart = rangeStart.value
+  const committedEnd = rangeEnd.value
+  const previewFirst = previewStart.value
+  const previewLast = previewEnd.value
+  const committedRange = !!committedStart && !!committedEnd && committedStart !== committedEnd
+  const previewRange = !!previewFirst && !!previewLast && previewFirst !== previewLast
   return {
     key: first.getFullYear() + '-' + first.getMonth(),
     year: first.getFullYear(),
@@ -99,7 +105,9 @@ const months = computed(() => monthViews.value.map(first => {
         value, day: date.getDate(), outside: date.getMonth() !== first.getMonth(), disabled: isDisabled(value),
         selected: value === rangeStart.value || value === rangeEnd.value,
         inRange: !!rangeStart.value && !!rangeEnd.value && value >= rangeStart.value && value <= rangeEnd.value,
-        preview: !!previewStart.value && !!previewEnd.value && value >= previewStart.value && value <= previewEnd.value,
+        preview: !!previewFirst && !!previewLast && value >= previewFirst && value <= previewLast,
+        edgeStart: (committedRange && value === committedStart) || (previewRange && value === previewFirst),
+        edgeEnd: (committedRange && value === committedEnd) || (previewRange && value === previewLast),
       }
     }),
   }
@@ -283,7 +291,7 @@ onBeforeUnmount(() => {
             <div class="weekdays"><span v-for="weekday in weekdays" :key="weekday">{{ weekday }}</span></div>
             <div class="days" @pointerleave="clearHover">
               <button v-for="day in month.days" :key="day.value" type="button"
-                :class="{ outside: day.outside, selected: day.selected, range: day.inRange, preview: day.preview, today: day.value === dateValue(new Date()) }"
+                :class="{ outside: day.outside, selected: day.selected, range: day.inRange, preview: day.preview, 'range-start': day.edgeStart, 'range-end': day.edgeEnd, today: day.value === dateValue(new Date()) }"
                 :disabled="day.disabled" :aria-label="day.value" @pointerdown="startDrag(day.value, $event)"
                 @pointerenter="previewDate(day.value)" @pointermove="previewDate(day.value)" @click="clickDate(day.value)">{{ day.day }}</button>
             </div>
@@ -329,6 +337,8 @@ aside button:hover { color: var(--ink); background: #fff3df; }
 .days button:disabled { color: #ccd4d0; cursor: default; }
 .days button.range { background: #fff3df; }
 .days button.preview { background: #f8e5d9; }
+.days button.range-start { border-radius: 999px 0 0 999px; }
+.days button.range-end { border-radius: 0 999px 999px 0; }
 .days button.selected { z-index: 1; color: white; background: radial-gradient(circle closest-side at center, var(--accent) 99%, transparent 100%); }
 .days button.range.selected { background: radial-gradient(circle closest-side at center, var(--accent) 99%, transparent 100%), #fff3df; }
 .days button.preview.selected { background: radial-gradient(circle closest-side at center, var(--accent) 99%, transparent 100%), #f8e5d9; }

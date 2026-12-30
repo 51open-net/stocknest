@@ -42,7 +42,9 @@
     await nextTick()
     root.querySelector('[aria-label="2026-12-31"]').dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
     await nextTick()
-    if (!root.querySelector('[aria-label="2026-12-31"].preview')) throw new Error('Hover range preview')
+    if (!root.querySelector('[aria-label="2026-12-31"].preview') ||
+        !root.querySelector('[aria-label="2026-12-30"].range-start') ||
+        !root.querySelector('[aria-label="2026-12-31"].range-end')) throw new Error('Hover range preview')
     step = 'end'
     root.querySelector('[aria-label="2026-12-31"]').click()
     await nextTick()
