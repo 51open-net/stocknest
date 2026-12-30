@@ -135,16 +135,6 @@ func Load(path string) (Config, error) {
 	if err := toml.Unmarshal(contents, &cfg); err != nil {
 		return Config{}, fmt.Errorf("decode config: %w", err)
 	}
-	// Older configurations put the admin listener in [server].
-	if cfg.Admin == (Endpoint{}) {
-		var legacy struct {
-			Server Endpoint `toml:"server"`
-		}
-		if err := toml.Unmarshal(contents, &legacy); err != nil {
-			return Config{}, fmt.Errorf("decode server address: %w", err)
-		}
-		cfg.Admin = legacy.Server
-	}
 	applyDefaults(&cfg)
 
 	environment, err := loadEnvironment(".env")
@@ -214,31 +204,17 @@ func loadEnvironment(dotenvPath string) (map[string]string, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("load dotenv: %w", err)
 	}
-	applyEndpointAliases(dotenv)
 	for _, item := range os.Environ() {
 		key, value, ok := strings.Cut(item, "=")
 		if ok {
 			environment[key] = value
 		}
 	}
-	applyEndpointAliases(environment)
 	if dotenv == nil {
 		return environment, nil
 	}
 	maps.Copy(dotenv, environment)
 	return dotenv, nil
-}
-
-// Resolve aliases within each source so process variables always override .env.
-func applyEndpointAliases(values map[string]string) {
-	for _, field := range []string{"HOST", "PORT"} {
-		admin := envPrefix + "ADMIN_" + field
-		if value, ok := values[envPrefix+"SERVER_"+field]; ok {
-			if _, exists := values[admin]; !exists {
-				values[admin] = value
-			}
-		}
-	}
 }
 
 func (c Config) Validate() error {

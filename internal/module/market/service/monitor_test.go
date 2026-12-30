@@ -22,7 +22,7 @@ func TestTaskRunPagination(t *testing.T) {
 		page, size    int64
 		length, first int
 	}{
-		{0, 0, 25, 39},
+		{0, 0, 20, 39},
 		{2, 10, 10, 29},
 		{2, 20, 20, 19},
 		{3, 20, 0, 0},

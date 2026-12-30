@@ -1,7 +1,6 @@
 package config
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -81,44 +80,6 @@ func TestLoadRequiresConfigPath(t *testing.T) {
 	if _, err := Load(""); err == nil || !strings.Contains(err.Error(), "config path is required") {
 		t.Fatalf("Load() error = %v", err)
 	}
-}
-
-func TestLegacyEndpoint(t *testing.T) {
-	t.Chdir(t.TempDir())
-	for _, key := range []string{"STOCKNEST_ADMIN_HOST", "STOCKNEST_ADMIN_PORT", "STOCKNEST_SERVER_HOST", "STOCKNEST_SERVER_PORT"} {
-		t.Setenv(key, "")
-		if err := os.Unsetenv(key); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile("config.toml", []byte(`[server]
-host = "127.0.0.1"
-port = 8081
-shutdown_timeout = "5s"
-[log]
-level = "info"
-`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	check := func(want string) {
-		t.Helper()
-		cfg, err := Load("config.toml")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := cfg.Admin.Addr(); got != want {
-			t.Fatalf("admin address = %q, want %q", got, want)
-		}
-	}
-	check("127.0.0.1:8081")
-	if err := os.WriteFile(".env", []byte("STOCKNEST_ADMIN_PORT=8082\nSTOCKNEST_SERVER_HOST=localhost\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	check("localhost:8082")
-	t.Setenv("STOCKNEST_SERVER_PORT", "8083")
-	check("localhost:8083")
-	t.Setenv("STOCKNEST_ADMIN_PORT", "8084")
-	check("localhost:8084")
 }
 
 func TestValidateRejectsInvalidEndpoint(t *testing.T) {

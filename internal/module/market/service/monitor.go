@@ -11,7 +11,7 @@ import (
 
 func (s *Service) ListTaskRuns(ctx context.Context, q market.RunQuery) ([]*model.TaskRun, int64, error) {
 	if q.PageSize == 0 {
-		q.PageSize = 25
+		q.PageSize = 20
 	}
 	return s.runs.List(ctx, q)
 }

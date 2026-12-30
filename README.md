@@ -116,7 +116,7 @@ make generate
 
 服务默认监听 `http://127.0.0.1:8080`，健康检查地址是 `GET /healthz`。构建前端后，打开服务地址即可进入后台登录页。
 
-侧栏一级菜单依次为运行概览（`/monitor/overview`）、行情快照（`/quotes`）、添加股票（`/stocks`）、交易市场（`/exchanges`）、执行记录（`/monitor/runs`）和股票采集状态（`/monitor/stocks`）。运行概览和执行记录仅对监控管理员可见。各页面均可直接访问和收藏。访问旧地址 `/monitor` 时，监控管理员进入运行概览，普通账号进入股票采集状态。未登录时会先显示登录页，登录成功后进入原地址。根路径和未知页面默认跳转到行情快照。
+侧栏一级菜单依次为运行概览（`/monitor/overview`）、行情快照（`/quotes`）、添加股票（`/stocks`）、交易市场（`/exchanges`）、执行记录（`/monitor/runs`）和股票采集状态（`/monitor/stocks`）。运行概览和执行记录仅对监控管理员可见。各页面均可直接访问和收藏。未登录时会先显示登录页，登录成功后进入原地址。根路径和未知页面默认跳转到行情快照。
 
 登录接口使用 Connect 协议，服务定义是 `stocknest.auth.v1.AuthService`，包括 `Login`、`Logout` 和 `CurrentSession` 三个 unary RPC。
 
@@ -131,8 +131,6 @@ make generate
 股票库列表中的删除按钮会要求确认。删除会清理该股票的报价快照、分钟线、小时线、日线和采集明细，其他股票不受影响。
 
 在「添加股票」的「数据采集」列切换开关。所有登录账号都可以修改，设置全局生效。关闭后，新的定时同步会跳过这只股票。已保存的快照、分钟线和 K 线仍可查询，库内结算照常进行。接口返回的 `collectionEnabled` 为 `true` 表示开启，值为 `false` 时 JSON 响应可能省略该字段。
-
-升级前备份数据库，停止服务后执行 `go run ./cmd db migrate` 并重新构建前后端。迁移为已有股票添加 `market_stocks.collection_enabled`，默认开启。旧的个人关注表不再读写，迁移不会删除该表。原个人关注接口已移除，客户端请改用股票库接口和 `ListQuotes`。
 
 支持沪深 A 股六位代码（如 `600519`、`000001`）、港股五位代码（如 `00700`）和美股字母代码（如 `AAPL`）。也可以输入带市场前缀的 `SH.600519`、`SZ.000001`、`HK.00700` 或 `US.AAPL`。
 
@@ -190,9 +188,7 @@ MySQL 索引名省略表名，唯一索引使用 `uk_` 前缀，普通索引使�
 
 ### 采集监控
 
-升级前停止所有服务实例并备份数据库，运行 `go run ./cmd db migrate`、`make web-build` 后再启动服务。迁移会创建或升级 `market_task_states`、`market_task_runs`、`market_task_items`。MySQL 会先复制历史记录，再切换表名，旧表保留为原表名加 `_before_datetime` 后缀。请预留复制所需的磁盘空间。
-
-三张监控表的时间点统一使用 UTC `DATETIME(3)`。迁移会转换旧的毫秒时间戳，缺失时间由 `0` 改为 `NULL`。明细的 `duration` 仍以毫秒计。实例状态表使用自增主键 `id` 和唯一索引 `uk_instance`。监控不推断升级前未记录的执行结果。
+三张监控表的时间点统一使用 UTC `DATETIME(3)`。明细的 `duration` 以毫秒计。实例状态表使用自增主键 `id` 和唯一索引 `uk_instance`。
 
 在 `configs/config.toml` 的已有 `[market]` 段里设置以下选项，示例中的 `alice` 请替换为实际登录名。
 
@@ -211,7 +207,7 @@ stale_minutes = 5
 - 「执行记录」保留 90 天的定时检查和启动结算批次，明细保留 14 天，过期后分批清理。按股票筛选依赖明细。点击有记录的时间格可查看执行详情，K 线结算成功表示已检查该股票并完成需要的结算。
 - 「股票采集状态」按市场时区和交易时段判断，默认超过 3 分钟显示延迟，超过 5 分钟显示滞后待确认。午休、休市和延迟采集窗口不累计延迟。连续失败 3 次标记失败。节假日或停牌也可能导致数据滞后。
 - `MarketService` 的 `ListStockCollectionStatus` 返回股票库中所有股票的状态及当前账号的监控权限。`GetCollectionOverview`、`ListTaskRuns`、`GetTaskRun` 仅监控管理员可用。查询不访问行情源。监控接口使用 Unix 毫秒时间戳，执行记录的 `start` 包含起点，`end` 不包含终点。
-- `ListTaskRuns` 的 `page` 从 1 开始，`pageSize` 可选 10、20、50，省略时兼容旧版每页 25 条。响应的 `total` 为符合筛选条件的记录总数。执行记录页面默认每页 20 条，显示总页数，支持输入页码跳转。
+- `ListTaskRuns` 的 `page` 从 1 开始，`pageSize` 可选 10、20、50，省略时每页 20 条。响应的 `total` 为符合筛选条件的记录总数。执行记录页面默认每页 20 条，显示总页数，支持输入页码跳转。
 
 ### 自动建表
 
@@ -221,12 +217,7 @@ stale_minutes = 5
 go run ./cmd db migrate --config configs/config.toml
 ```
 
-首次初始化请使用空数据库。旧版按股票代码保存 K 线的部署需要离线升级。
-
-1. 停止所有写入实例和定时任务，备份数据库，预留可容纳五张表副本的磁盘空间。
-2. 执行上面的迁移命令。迁移会保留交易时段，补齐历史 K 线及快照中缺少的股票，优先采用最近快照的名称和币种。没有快照时以代码作名称，按市场确定币种。
-3. MySQL 在复制并检查行数后一次切换表名。旧表保留为带 `_before_stock_ids` 后缀的备份。核对三张 K 线表的行数、原有 ID、时间及关联股票后，再启动新版服务。迁移中断时先检查原表、备份和 `_next` 暂存表，避免覆盖数据。
-可重复执行，已有表的字段和索引可能会随模型变更而更新。执行时无需启动 HTTP 服务，也不会创建用户。
+首次初始化请使用空数据库。执行上面的迁移命令即可创建全部表和默认交易市场。迁移可重复执行，已有表的字段和索引会按当前模型更新。执行时无需启动 HTTP 服务，也不会创建用户。
 
 ### 新增用户
 
@@ -254,8 +245,7 @@ STOCKNEST_ADMIN_PORT=9080 go run ./cmd serve
 
 管理端的监听地址由 `[admin]` 下的 `host` 和 `port` 设置，对应 `STOCKNEST_ADMIN_HOST` 和
 `STOCKNEST_ADMIN_PORT`。所有端点共用 `[server]` 下的 `shutdown_timeout`。
-旧版 `[server]` 地址配置和 `STOCKNEST_SERVER_HOST`、`STOCKNEST_SERVER_PORT` 仍可使用。
-进程环境变量优先于 `.env`，`.env` 优先于 TOML。同一来源中优先使用管理端的新配置名。
+进程环境变量优先于 `.env`，`.env` 优先于 TOML。
 
 认证配置还支持 `STOCKNEST_AUTH_SESSION_TIMEOUT`，例如 `24h`。也可以设置
 `STOCKNEST_WEB_STATIC_DIR`，让服务提供另一个包含 `index.html` 的前端目录。

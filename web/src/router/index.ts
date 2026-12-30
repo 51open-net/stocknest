@@ -40,7 +40,6 @@ export function createAppRouter(history = createWebHistory()) {
     history,
     routes: [
       ...pages,
-      { path: '/monitor', redirect: '/monitor/overview' },
       { path: '/', redirect: '/quotes' },
       { path: '/:pathMatch(.*)*', redirect: '/quotes' },
     ],

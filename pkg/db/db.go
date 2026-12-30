@@ -8,11 +8,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// HasRecrods is kept for compatibility. Use HasRecords in new code.
-func HasRecrods(total int64, page int64, pageSize int64) bool {
-	return HasRecords(total, page, pageSize)
-}
-
 func HasRecords(total int64, page int64, pageSize int64) bool {
 	if total == 0 {
 		return false
@@ -40,9 +35,4 @@ func IsRecordNotFound(err error) bool {
 
 func IsDBError(err error) bool {
 	return err != nil && !errors.Is(err, gorm.ErrRecordNotFound)
-}
-
-// IsDbError is kept for compatibility. Use IsDBError in new code.
-func IsDbError(err error) bool {
-	return IsDBError(err)
 }

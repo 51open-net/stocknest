@@ -1,8 +1,6 @@
 package dao
 
 import (
-	"fmt"
-
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -11,30 +9,17 @@ import (
 
 // Migrate initializes supported markets without overwriting customized hours.
 func Migrate(conn *gorm.DB) error {
-	if err := renameCommonIndexes(conn); err != nil {
-		return err
-	}
-	if err := upgradeTaskTables(conn); err != nil {
-		return fmt.Errorf("migrate task tables: %w", err)
-	}
-	if err := conn.AutoMigrate(&model.TaskRun{}, &model.TaskItem{}, &model.TaskState{}); err != nil {
-		return err
-	}
-	if err := conn.AutoMigrate(&model.Quote{}); err != nil {
-		return err
-	}
-	return MigrateStockIDs(conn)
-}
-
-// MigrateStockIDs upgrades the stock catalog and its dependent market tables.
-func MigrateStockIDs(conn *gorm.DB) error {
-	if err := upgradeStockIDs(conn); err != nil {
-		return err
-	}
-	if err := renameStockIndexes(conn); err != nil {
-		return err
-	}
-	if err := conn.AutoMigrate(&model.Exchange{}, &model.Stock{}, &model.MinuteKLine{}, &model.HourKLine{}, &model.DayKLine{}); err != nil {
+	if err := conn.AutoMigrate(
+		&model.Exchange{},
+		&model.Stock{},
+		&model.MinuteKLine{},
+		&model.HourKLine{},
+		&model.DayKLine{},
+		&model.Quote{},
+		&model.TaskRun{},
+		&model.TaskItem{},
+		&model.TaskState{},
+	); err != nil {
 		return err
 	}
 	for _, period := range klinePeriods {

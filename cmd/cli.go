@@ -87,10 +87,9 @@ func newUserCommand(open func() (userApp, error)) *cobra.Command {
 	users := &cobra.Command{Use: "user", Short: "Manage StockNest users"}
 	var stdin bool
 	add := &cobra.Command{
-		Use:     "create <username>",
-		Aliases: []string{"add"},
-		Short:   "Create an enabled user and prompt for the password",
-		Args:    cobra.ExactArgs(1),
+		Use:   "create <username>",
+		Short: "Create an enabled user and prompt for the password",
+		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) (err error) {
 			application, err := open()
 			if err != nil {
