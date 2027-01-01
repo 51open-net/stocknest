@@ -14,14 +14,14 @@ StockNest 采集沪深 A 股、港股和美股的行情快照与分钟线，汇�
 | `PreviewStock` | `{"symbol":"00700"}` | 返回股票信息 `stock`，已入库时返回 `exists: true`。新代码从腾讯行情补全，不写库 |
 | `AddStock` | `{"symbol":"00700"}` | 录入共享股票库，返回代码、名称、币种和采集开关 |
 | `DeleteStock` | `{"symbol":"HK.00700"}` | 从共享股票库删除股票，同时删除该股票的行情、K 线和采集明细 |
-| `ListStocks` | `{}` | 读取共享股票库 |
+| `ListStocks` | `{}` | 读取共享股票库。`sortBy` 支持 `symbol`、`market`、`collection`，多个字段用逗号分隔，字段前加 `-` 为倒序，例如 `collection,-market`，排序在服务端完成，不支持的字段会被忽略 |
 | `ListQuotes` | `{}` | 读取股票库中每只已有快照的股票的最新报价 |
 | `PullMinutes` | `{"symbols":["US.AAPL"],"start":"2025-07-07T00:00:00+08:00","end":"2025-07-07T23:59:00+08:00"}` | 调用行情源补充已开启采集股票的历史分钟线，`symbols` 为空时补充全部 |
 | `GetMinutes` | `{"symbol":"US.AAPL","date":"2025-07-07"}` | 按时间升序读取已入库的分钟线 `minutes` |
 | `GetKLines` | `{"symbol":"US.AAPL"}` | 查询小时线 `hours` 和日线 `day` |
 | `SetStockCollection` | `{"symbol":"US.AAPL","enabled":false}` | 关闭该股票的数据采集，传 `true` 开启 |
 
-前三个方法只读库内数据。两种 K 线查询的 `date` 均为交易所当地日期，默认当天。价格和成交量在 JSON 中以字符串表示。无记录时响应可能省略空数组，客户端可按空列表处理。未登录或会话过期返回 HTTP 401。
+前三个方法只读库内数据。`ListStockCollectionStatus` 遇到不支持或重复的排序字段返回 HTTP 400。两种 K 线查询的 `date` 均为交易所当地日期，默认当天。价格和成交量在 JSON 中以字符串表示。无记录时响应可能省略空数组，客户端可按空列表处理。未登录或会话过期返回 HTTP 401。
 
 以下 Python 3 示例仅使用标准库。示例将 `US.AAPL` 加入股票库，读取已有的快照和当日 K 线。新股票可能暂无数据，分钟线由服务自动同步。
 
@@ -210,7 +210,7 @@ stale_minutes = 5
 - 「执行记录」保留 90 天的定时检查和启动结算批次，明细保留 14 天，过期后分批清理。按股票筛选依赖明细。点击有记录的时间格可查看执行详情，K 线结算成功表示已检查该股票并完成需要的结算。
 - 「股票采集状态」按市场时区和交易时段判断，默认超过 3 分钟显示延迟，超过 5 分钟显示滞后待确认。午休、休市和延迟采集窗口不累计延迟。连续失败 3 次标记失败。节假日或停牌也可能导致数据滞后。
 - 「股票采集状态」中可点击“补拉”调用 `PullMinutes`，为单只或全部已开启采集的股票补充最近 5 个交易日内的分钟线。补拉按分钟对齐，结束时间不能晚于当前时间，并写入手动执行记录。
-- `MarketService` 的 `ListStockCollectionStatus` 返回股票库中所有股票的状态及当前账号的监控权限。`GetCollectionOverview`、`ListTaskRuns`、`GetTaskRun` 仅监控管理员可用。查询不访问行情源。监控接口使用 Unix 毫秒时间戳，执行记录的 `start` 包含起点，`end` 不包含终点。
+- `MarketService` 的 `ListStockCollectionStatus` 返回股票库中所有股票的状态及当前账号的监控权限，默认按状态严重程度和股票代码排序，`sortBy` 支持 `symbol`、`status`、`attempt`、`success`、`latest`、`failures`，多个字段用逗号分隔，字段前加 `-` 为倒序，例如 `status,-latest`。`GetCollectionOverview`、`ListTaskRuns`、`GetTaskRun` 仅监控管理员可用。查询不访问行情源。监控接口使用 Unix 毫秒时间戳，执行记录的 `start` 包含起点，`end` 不包含终点。
 - `ListTaskRuns` 的 `page` 从 1 开始，`pageSize` 可选 10、20、50，省略时每页 20 条。响应的 `total` 为符合筛选条件的记录总数。执行记录页面默认每页 20 条，显示总页数，支持输入页码跳转。
 
 ### 自动建表

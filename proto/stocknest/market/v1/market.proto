@@ -29,7 +29,12 @@ service MarketService {
 message AddStockRequest {
   string symbol = 1;
 }
-message ListStocksRequest {}
+message ListStocksRequest {
+  // Comma-separated sort fields, for example "collection,-market". A leading
+  // "-" orders descending. Supported fields: symbol, market, collection.
+  // Empty keeps the default order.
+  string sort_by = 1;
+}
 message ListStocksResponse {
   repeated Stock stocks = 1;
 }
@@ -250,7 +255,12 @@ message TaskItem {
   string fallback = 9;
   int64 attempt = 10;
 }
-message ListStockCollectionStatusRequest {}
+message ListStockCollectionStatusRequest {
+  // Comma-separated sort fields, for example "status,-latest". A leading "-"
+  // orders descending. Supported fields: symbol, status, attempt, success,
+  // latest, failures. Empty orders by status severity.
+  string sort_by = 1;
+}
 message ListStockCollectionStatusResponse {
   bool admin = 1;
   repeated StockCollectionStatus stocks = 2;

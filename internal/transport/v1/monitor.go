@@ -103,12 +103,15 @@ func (s *MarketService) GetTaskRun(ctx context.Context, req *marketv1.GetTaskRun
 	return out, nil
 }
 
-func (s *MarketService) ListStockCollectionStatus(ctx context.Context, _ *marketv1.ListStockCollectionStatusRequest) (*marketv1.ListStockCollectionStatusResponse, error) {
+func (s *MarketService) ListStockCollectionStatus(ctx context.Context, req *marketv1.ListStockCollectionStatusRequest) (*marketv1.ListStockCollectionStatusResponse, error) {
 	_, admin, err := s.monitorUser(ctx, false)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.market.StockStatus(ctx)
+	rows, err := s.market.StockStatus(ctx, req.GetSortBy())
+	if errors.Is(err, market.ErrSort) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "不支持的排序字段")
+	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载股票采集状态")
 	}

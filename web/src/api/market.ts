@@ -12,8 +12,8 @@ export async function marketRequest<T>(method: string, body: object = {}, connec
   return data
 }
 
-export function listStocks() {
-  return marketRequest<{ stocks?: Stock[] }>('ListStocks', {}, '无法连接股票库')
+export function listStocks(sortBy = '') {
+  return marketRequest<{ stocks?: Stock[] }>('ListStocks', { sortBy }, '无法连接股票库')
 }
 
 export function searchStocks(name: string, signal: AbortSignal) {

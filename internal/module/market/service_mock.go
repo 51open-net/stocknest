@@ -210,18 +210,18 @@ func (mr *MockServiceMockRecorder) ListQuotes(ctx interface{}) *gomock.Call {
 }
 
 // ListStocks mocks base method.
-func (m *MockService) ListStocks(ctx context.Context) ([]*model.Stock, error) {
+func (m *MockService) ListStocks(ctx context.Context, req ListStocksRequest) ([]*model.Stock, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListStocks", ctx)
+	ret := m.ctrl.Call(m, "ListStocks", ctx, req)
 	ret0, _ := ret[0].([]*model.Stock)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListStocks indicates an expected call of ListStocks.
-func (mr *MockServiceMockRecorder) ListStocks(ctx interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) ListStocks(ctx, req interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListStocks", reflect.TypeOf((*MockService)(nil).ListStocks), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListStocks", reflect.TypeOf((*MockService)(nil).ListStocks), ctx, req)
 }
 
 // ListTaskRuns mocks base method.
@@ -367,16 +367,16 @@ func (mr *MockServiceMockRecorder) SetTradingHours(ctx, code, sessions interface
 }
 
 // StockStatus mocks base method.
-func (m *MockService) StockStatus(arg0 context.Context) ([]StockStatus, error) {
+func (m *MockService) StockStatus(arg0 context.Context, arg1 string) ([]StockStatus, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StockStatus", arg0)
+	ret := m.ctrl.Call(m, "StockStatus", arg0, arg1)
 	ret0, _ := ret[0].([]StockStatus)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // StockStatus indicates an expected call of StockStatus.
-func (mr *MockServiceMockRecorder) StockStatus(arg0 interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) StockStatus(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StockStatus", reflect.TypeOf((*MockService)(nil).StockStatus), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StockStatus", reflect.TypeOf((*MockService)(nil).StockStatus), arg0, arg1)
 }

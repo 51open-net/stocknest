@@ -55,10 +55,12 @@ func TestMonitorHTTP(t *testing.T) {
 			check("reader", method, 403)
 		}
 	}
-	markets.EXPECT().StockStatus(gomock.Any())
+	markets.EXPECT().StockStatus(gomock.Any(), "")
 	check("reader", "ListStockCollectionStatus", 200)
-	markets.EXPECT().StockStatus(gomock.Any())
+	markets.EXPECT().StockStatus(gomock.Any(), "")
 	check("ops", "ListStockCollectionStatus", 200)
+	markets.EXPECT().StockStatus(gomock.Any(), "-latest").Return(nil, market.ErrSort)
+	request("reader", "ListStockCollectionStatus", `{"sortBy":"-latest"}`, http.StatusBadRequest)
 	markets.EXPECT().CollectionOverview(gomock.Any())
 	check("ops", "GetCollectionOverview", 200)
 	request("ops", "ListTaskRuns", `{"pageSize":12}`, http.StatusBadRequest)

@@ -30,21 +30,12 @@ const sortKey = ref<StockSortKey>('collection')
 const sortDirection = ref<SortDirection>('desc')
 const sortableColumns = ['股票代码', '所属市场', '数据采集'] as const
 const sortColumn = computed(() => ({ symbol: '股票代码', market: '所属市场', collection: '数据采集' })[sortKey.value])
+// The backend sorts by a comma-separated field list, where "-" means descending.
+const sortBy = computed(() => (sortDirection.value === 'desc' ? '-' : '') + sortKey.value)
+// Rows keep the order returned by ListStocks, which sorts on the server.
 const rows = computed(() => stocks.value.map(stock => {
   const code = stock.symbol.split('.')[0]
   return { stock, code, market: exchanges.value.get(code)?.name ?? code }
-}).sort((a, b) => {
-  const direction = sortDirection.value === 'asc' ? 1 : -1
-  const primary = sortKey.value === 'symbol'
-    ? a.stock.symbol.localeCompare(b.stock.symbol)
-    : sortKey.value === 'market'
-      ? a.market.localeCompare(b.market)
-      : Number(!!a.stock.collectionEnabled) - Number(!!b.stock.collectionEnabled)
-  if (primary) return primary * direction
-
-  const market = a.market.localeCompare(b.market)
-  if (market) return market
-  return a.stock.symbol.localeCompare(b.stock.symbol)
 }))
 const adding = ref(false)
 const loading = ref(false)
@@ -75,6 +66,7 @@ function sortStocks(column: string) {
     sortKey.value = key
     sortDirection.value = key === 'collection' ? 'desc' : 'asc'
   }
+  load()
 }
 
 function setSelected(symbol: string, checked: boolean) {
@@ -100,6 +92,8 @@ async function toggleCollection(stock: Stock) {
     const updated = await setStockCollection(stock.symbol, !stock.collectionEnabled)
     stock.collectionEnabled = !!updated.collectionEnabled
     notify('success', stock.name + (stock.collectionEnabled ? '已开启采集' : '已停用采集'))
+    // Reload so the row moves to its place in the server order.
+    await load()
   } catch (e) {
     notify('error', errorMessage(e, '无法更新采集设置，请稍后重试'))
   } finally {
@@ -142,6 +136,7 @@ async function setBulkCollection(enabled: boolean) {
     selectedSymbols.value = failed
     if (failed.size) notify('error', `${succeeded} 只股票已${enabled ? '开启' : '关闭'}采集，${failed.size} 只操作失败`)
     else notify('success', `已为 ${succeeded} 只股票${enabled ? '开启' : '关闭'}采集`)
+    await load()
   } finally {
     bulkBusy.value = false
   }
@@ -188,24 +183,31 @@ function showExchange(code: string) {
   details.value?.open()
 }
 
+let generation = 0
 async function load() {
+  const current = ++generation
   loading.value = true
   try {
-    const data = await listStocks()
+    const data = await listStocks(sortBy.value)
+    if (current !== generation) return
     stocks.value = data.stocks ?? []
     loaded.value = true
+    clearRemovedSelections()
   } catch {
-    loaded.value = false
+    if (current !== generation) return
+    // Keep the visible rows when a later reload fails, such as while sorting.
+    if (loaded.value) notify('error', '无法加载股票库')
+    else loaded.value = false
   } finally {
-    loading.value = false
+    if (current === generation) loading.value = false
   }
 }
 
 function onSaved(stock: Stock) {
   const exists = stocks.value.some(row => row.symbol === stock.symbol)
-  if (!exists) stocks.value.unshift(stock)
   const label = `${stock.name}（${stock.symbol}）`
   notify(exists ? 'info' : 'success', exists ? label + '已在股票库中' : '已添加 ' + label)
+  load()
 }
 
 onMounted(() => {

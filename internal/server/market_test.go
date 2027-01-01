@@ -117,7 +117,7 @@ func TestStockCatalogHTTP(t *testing.T) {
 		case "SetStockCollection":
 			markets.EXPECT().SetStockCollection(gomock.Any(), stock.Symbol, false).Return(stock, nil)
 		case "ListStocks":
-			markets.EXPECT().ListStocks(gomock.Any()).Return([]*model.Stock{stock}, nil)
+			markets.EXPECT().ListStocks(gomock.Any(), market.ListStocksRequest{}).Return([]*model.Stock{stock}, nil)
 		}
 		if w := request(true); w.Code != http.StatusOK || (method != "DeleteStock" && !strings.Contains(w.Body.String(), "US.AAPL")) {
 			t.Fatalf("%s: %d %s", method, w.Code, w.Body)
@@ -253,5 +253,31 @@ func TestPullMinutesHTTP(t *testing.T) {
 	w = request("session", `{"symbols":["SH.600519","US.AAPL"],"start":"2025-01-06T01:30:00Z","end":"2025-01-06T01:31:00Z"}`)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"symbol":"US.AAPL"`) {
 		t.Fatalf("multiple response: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestListStocksSortHTTP(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	users, markets := user.NewMockService(ctrl), market.NewMockService(ctrl)
+	i := do.New()
+	defer i.Shutdown()
+	do.ProvideValue(i, config.Config{})
+	do.ProvideValue[user.Service](i, users)
+	do.ProvideValue[market.Service](i, markets)
+	handler, err := Route(i, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := user.Session{}
+	session.User.ID = 7
+	users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
+	markets.EXPECT().ListStocks(gomock.Any(), market.ListStocksRequest{SortBy: "collection,-market"}).Return(nil, nil)
+	r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/ListStocks", strings.NewReader(`{"sortBy":"collection,-market"}`))
+	r.Header.Set("Content-Type", "application/json")
+	r.AddCookie(&http.Cookie{Name: "stocknest_session", Value: "session"})
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("sorted list: %d %s", w.Code, w.Body)
 	}
 }

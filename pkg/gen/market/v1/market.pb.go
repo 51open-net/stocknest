@@ -66,7 +66,11 @@ func (x *AddStockRequest) GetSymbol() string {
 }
 
 type ListStocksRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Comma-separated sort fields, for example "collection,-market". A leading
+	// "-" orders descending. Supported fields: symbol, market, collection.
+	// Empty keeps the default order.
+	SortBy        string `protobuf:"bytes,1,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -99,6 +103,13 @@ func (x *ListStocksRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListStocksRequest.ProtoReflect.Descriptor instead.
 func (*ListStocksRequest) Descriptor() ([]byte, []int) {
 	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListStocksRequest) GetSortBy() string {
+	if x != nil {
+		return x.SortBy
+	}
+	return ""
 }
 
 type ListStocksResponse struct {
@@ -2330,7 +2341,11 @@ func (x *TaskItem) GetAttempt() int64 {
 }
 
 type ListStockCollectionStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Comma-separated sort fields, for example "status,-latest". A leading "-"
+	// orders descending. Supported fields: symbol, status, attempt, success,
+	// latest, failures. Empty orders by status severity.
+	SortBy        string `protobuf:"bytes,1,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2363,6 +2378,13 @@ func (x *ListStockCollectionStatusRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListStockCollectionStatusRequest.ProtoReflect.Descriptor instead.
 func (*ListStockCollectionStatusRequest) Descriptor() ([]byte, []int) {
 	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ListStockCollectionStatusRequest) GetSortBy() string {
+	if x != nil {
+		return x.SortBy
+	}
+	return ""
 }
 
 type ListStockCollectionStatusResponse struct {
@@ -2819,8 +2841,9 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\n" +
 	" stocknest/market/v1/market.proto\x12\x13stocknest.market.v1\")\n" +
 	"\x0fAddStockRequest\x12\x16\n" +
-	"\x06symbol\x18\x01 \x01(\tR\x06symbol\"\x13\n" +
-	"\x11ListStocksRequest\"H\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\",\n" +
+	"\x11ListStocksRequest\x12\x17\n" +
+	"\asort_by\x18\x01 \x01(\tR\x06sortBy\"H\n" +
 	"\x12ListStocksResponse\x122\n" +
 	"\x06stocks\x18\x01 \x03(\v2\x1a.stocknest.market.v1.StockR\x06stocks\"~\n" +
 	"\x05Stock\x12\x16\n" +
@@ -2989,8 +3012,9 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\amessage\x18\b \x01(\tR\amessage\x12\x1a\n" +
 	"\bfallback\x18\t \x01(\tR\bfallback\x12\x18\n" +
 	"\aattempt\x18\n" +
-	" \x01(\x03R\aattempt\"\"\n" +
-	" ListStockCollectionStatusRequest\"}\n" +
+	" \x01(\x03R\aattempt\";\n" +
+	" ListStockCollectionStatusRequest\x12\x17\n" +
+	"\asort_by\x18\x01 \x01(\tR\x06sortBy\"}\n" +
 	"!ListStockCollectionStatusResponse\x12\x14\n" +
 	"\x05admin\x18\x01 \x01(\bR\x05admin\x12B\n" +
 	"\x06stocks\x18\x02 \x03(\v2*.stocknest.market.v1.StockCollectionStatusR\x06stocks\"\xc3\x01\n" +

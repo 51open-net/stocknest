@@ -9,8 +9,8 @@ export function listTaskRuns(filters: { task: string; status: string; symbol: st
   return query<{ runs?: Run[]; total?: string }>('ListTaskRuns', filters)
 }
 
-export function listStockCollectionStatus() {
-  return query<{ admin?: boolean; stocks?: Stock[] }>('ListStockCollectionStatus')
+export function listStockCollectionStatus(sortBy = '') {
+  return query<{ admin?: boolean; stocks?: Stock[] }>('ListStockCollectionStatus', { sortBy })
 }
 
 export function getCollectionOverview() {

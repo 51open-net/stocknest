@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -77,7 +78,7 @@ func TestMonitorRecords(t *testing.T) {
 	if err != nil || len(items) != 1 || items[0].Status != "fallback_success" || items[0].Fallback == "" {
 		t.Fatalf("items %v %v", items, err)
 	}
-	rows, err := s.StockStatus(ctx)
+	rows, err := s.StockStatus(ctx, "")
 	if err != nil || len(rows) != 1 || !rows[0].CollectionEnabled || rows[0].Status == "disabled" || rows[0].Failures != 1 || rows[0].Latest != now.UnixMilli() ||
 		rows[0].Success != now.Add(-3*time.Minute).UnixMilli()+123 || rows[0].Attempt != now.Add(-2*time.Minute).UnixMilli()+123 {
 		t.Fatalf("stats %+v %v", rows, err)
@@ -85,7 +86,7 @@ func TestMonitorRecords(t *testing.T) {
 	if _, err := s.SetStockCollection(ctx, stock.Symbol, false); err != nil {
 		t.Fatal(err)
 	}
-	if other, err := s.StockStatus(ctx); err != nil || len(other) != 1 || other[0].Status != "disabled" || other[0].Latest != now.UnixMilli() {
+	if other, err := s.StockStatus(ctx, ""); err != nil || len(other) != 1 || other[0].Status != "disabled" || other[0].Latest != now.UnixMilli() {
 		t.Fatalf("other %v %v", other, err)
 	}
 	orphan := &model.TaskRun{Status: "running", Started: now.Add(-5 * time.Minute), Instance: "dead"}
@@ -131,6 +132,52 @@ func TestMonitorFreshness(t *testing.T) {
 		got := h.freshness(now, market.StockStatus{Latest: h.at(now, 570).UnixMilli()}, 3, 5)
 		if got != tc.want {
 			t.Errorf("%v %s", tc, got)
+		}
+	}
+}
+
+func TestStockStatusOrder(t *testing.T) {
+	rows := []market.StockStatus{
+		{Symbol: "US.AAPL", Status: "stale", Attempt: 30, Success: 30, Latest: 30, Failures: 2},
+		{Symbol: "HK.00700", Status: "normal", Attempt: 10, Success: 10, Latest: 10},
+		{Symbol: "SH.600519", Status: "failed", Attempt: 20, Success: 20, Latest: 20, Failures: 5},
+		{Symbol: "SZ.000001", Status: "failed", Attempt: 20, Success: 20, Latest: 20, Failures: 5},
+	}
+	for _, tc := range []struct {
+		name, sortBy string
+		want         []string
+	}{
+		{"default", "", []string{"HK.00700", "SH.600519", "SZ.000001", "US.AAPL"}},
+		{"status", "status", []string{"HK.00700", "SH.600519", "SZ.000001", "US.AAPL"}},
+		{"status desc", "-status", []string{"US.AAPL", "SH.600519", "SZ.000001", "HK.00700"}},
+		{"symbol", "symbol", []string{"HK.00700", "SH.600519", "SZ.000001", "US.AAPL"}},
+		{"attempt", "attempt", []string{"HK.00700", "SH.600519", "SZ.000001", "US.AAPL"}},
+		{"success desc", "-success", []string{"US.AAPL", "SH.600519", "SZ.000001", "HK.00700"}},
+		{"latest", "latest", []string{"HK.00700", "SH.600519", "SZ.000001", "US.AAPL"}},
+		{"failures desc", "-failures", []string{"SH.600519", "SZ.000001", "US.AAPL", "HK.00700"}},
+		{"multiple", "failures,-symbol", []string{"HK.00700", "US.AAPL", "SZ.000001", "SH.600519"}},
+	} {
+		sort, err := market.ParseSort(tc.sortBy, market.SortSymbol, market.SortStatus, market.SortAttempt, market.SortSuccess, market.SortLatest, market.SortFailures)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		got := slices.Clone(rows)
+		sortStockStatus(got, sort)
+		symbols := make([]string, 0, len(got))
+		for _, row := range got {
+			symbols = append(symbols, row.Symbol)
+		}
+		if !slices.Equal(symbols, tc.want) {
+			t.Fatalf("%s: got %v, want %v", tc.name, symbols, tc.want)
+		}
+	}
+}
+
+func TestStockStatusRejectsUnknownSort(t *testing.T) {
+	s, _ := testService(t)
+	for _, invalid := range []string{"price", "symbol,-symbol"} {
+		if _, err := s.StockStatus(t.Context(), invalid); !errors.Is(err, market.ErrSort) {
+			t.Fatalf("accepted %q", invalid)
 		}
 	}
 }

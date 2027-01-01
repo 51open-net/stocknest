@@ -81,11 +81,11 @@ func (s *MarketService) DeleteStock(ctx context.Context, req *marketv1.DeleteSto
 	return &marketv1.DeleteStockResponse{}, nil
 }
 
-func (s *MarketService) ListStocks(ctx context.Context, _ *marketv1.ListStocksRequest) (*marketv1.ListStocksResponse, error) {
+func (s *MarketService) ListStocks(ctx context.Context, req *marketv1.ListStocksRequest) (*marketv1.ListStocksResponse, error) {
 	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	stocks, err := s.market.ListStocks(ctx)
+	stocks, err := s.market.ListStocks(ctx, market.ListStocksRequest{SortBy: req.GetSortBy()})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载股票库，请稍后重试")
 	}

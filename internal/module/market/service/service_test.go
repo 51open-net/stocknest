@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -108,7 +110,7 @@ func TestStockCatalog(t *testing.T) {
 			t.Fatalf("add: %+v, %v", stock, err)
 		}
 	}
-	rows, err := s.ListStocks(ctx)
+	rows, err := s.ListStocks(ctx, market.ListStocksRequest{})
 	if err != nil || len(rows) != 1 || rows[0].Symbol != "HK.00700" || pulls != 2 {
 		t.Fatalf("list: %+v, %v, pulls=%d", rows, err, pulls)
 	}
@@ -203,7 +205,7 @@ func TestBadQuotes(t *testing.T) {
 			t.Errorf("accepted %q", invalid)
 		}
 	}
-	symbols, err := s.ListStocks(ctx)
+	symbols, err := s.ListStocks(ctx, market.ListStocksRequest{})
 	if err != nil || len(symbols) != 0 {
 		t.Fatalf("bad stock %v %v", symbols, err)
 	}
@@ -250,5 +252,112 @@ func TestTencentLive(t *testing.T) {
 	}
 	for _, q := range rows {
 		t.Log(q.Symbol, q.Name, q.Price, q.Currency)
+	}
+}
+
+func TestListStocksOrder(t *testing.T) {
+	ctx := t.Context()
+	s, conn := testService(t)
+	for _, row := range []model.Stock{
+		{Symbol: "US.AAPL", Name: "Apple", CollectionEnabled: true},
+		{Symbol: "SH.600519", Name: "贵州茅台", CollectionEnabled: false},
+		{Symbol: "HK.00700", Name: "腾讯控股", CollectionEnabled: true},
+	} {
+		enabled, symbol := row.CollectionEnabled, row.Symbol
+		row.ExchangeID = testExchangeID(t, conn, symbolExchange(symbol))
+		if err := conn.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		// The column default is true and GORM writes it back after insert, so
+		// store the intended flag explicitly.
+		if err := conn.Model(&model.Stock{}).Where("symbol = ?", symbol).
+			Update("collection_enabled", enabled).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The database orders market names by its own collation, so derive the
+	// expected market order from the stored names instead of hard-coding it.
+	var exchanges []model.Exchange
+	if err := conn.Find(&exchanges).Error; err != nil {
+		t.Fatal(err)
+	}
+	sort.Slice(exchanges, func(a, b int) bool { return exchanges[a].Name < exchanges[b].Name })
+	byCode := map[string]string{"SH": "SH.600519", "HK": "HK.00700", "US": "US.AAPL"}
+	marketOrder := make([]string, 0, len(byCode))
+	for _, e := range exchanges {
+		if symbol, ok := byCode[e.Code]; ok {
+			marketOrder = append(marketOrder, symbol)
+		}
+	}
+	marketDesc := slices.Clone(marketOrder)
+	slices.Reverse(marketDesc)
+	// Only the requested fields order the rows, so rows that tie on all of them
+	// may come back in any order. Each group below must stay contiguous and the
+	// groups must appear in the given order.
+	for _, tc := range []struct {
+		name, sortBy string
+		want         [][]string
+	}{
+		{"symbol", "symbol", [][]string{{"HK.00700"}, {"SH.600519"}, {"US.AAPL"}}},
+		{"symbol desc", "-symbol", [][]string{{"US.AAPL"}, {"SH.600519"}, {"HK.00700"}}},
+		{"collection", "collection", [][]string{{"SH.600519"}, {"HK.00700", "US.AAPL"}}},
+		{"collection desc", "-collection", [][]string{{"HK.00700", "US.AAPL"}, {"SH.600519"}}},
+		{"market", "market", eachSymbol(marketOrder)},
+		{"market desc", "-market", eachSymbol(marketDesc)},
+		{"multiple", "collection,-market", [][]string{{"SH.600519"}, {"US.AAPL"}, {"HK.00700"}}},
+		{"multiple with spaces", " collection , -market ", [][]string{{"SH.600519"}, {"US.AAPL"}, {"HK.00700"}}},
+		{"unsupported field", "symbol,price", [][]string{{"HK.00700"}, {"SH.600519"}, {"US.AAPL"}}},
+		{"unsupported field desc", "-price,-symbol", [][]string{{"US.AAPL"}, {"SH.600519"}, {"HK.00700"}}},
+	} {
+		rows, err := s.ListStocks(ctx, market.ListStocksRequest{SortBy: tc.sortBy})
+		if err != nil || len(rows) != 3 {
+			t.Fatalf("%s: %v %v", tc.name, rows, err)
+		}
+		checkGroups(t, tc.name, stockSymbols(rows), tc.want)
+	}
+	// Without a supported field the database returns the rows in its own order.
+	for _, sortBy := range []string{"", "price"} {
+		if rows, err := s.ListStocks(ctx, market.ListStocksRequest{SortBy: sortBy}); err != nil || len(rows) != 3 {
+			t.Fatalf("%q: %v %v", sortBy, rows, err)
+		}
+	}
+}
+
+func stockSymbols(rows []*model.Stock) []string {
+	symbols := make([]string, 0, len(rows))
+	for _, row := range rows {
+		symbols = append(symbols, row.Symbol)
+	}
+	return symbols
+}
+
+func eachSymbol(symbols []string) [][]string {
+	groups := make([][]string, 0, len(symbols))
+	for _, symbol := range symbols {
+		groups = append(groups, []string{symbol})
+	}
+	return groups
+}
+
+// checkGroups asserts that got holds every group contiguously and in order,
+// without assuming an order inside a group.
+func checkGroups(t *testing.T, name string, got []string, want [][]string) {
+	t.Helper()
+	total := 0
+	for _, group := range want {
+		if len(got[total:]) < len(group) {
+			t.Fatalf("%s: got %v, want groups %v", name, got, want)
+		}
+		segment := slices.Clone(got[total : total+len(group)])
+		expected := slices.Clone(group)
+		slices.Sort(segment)
+		slices.Sort(expected)
+		if !slices.Equal(segment, expected) {
+			t.Fatalf("%s: got %v, want groups %v", name, got, want)
+		}
+		total += len(group)
+	}
+	if total != len(got) {
+		t.Fatalf("%s: got %v, want groups %v", name, got, want)
 	}
 }

@@ -1,7 +1,10 @@
 package service
 
 import (
+	"cmp"
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/51open-net/stocknest/internal/module/market"
@@ -135,7 +138,19 @@ func overview(now time.Time, states []*model.TaskState, runs []*model.TaskRun) m
 	return o
 }
 
-func (s *Service) StockStatus(ctx context.Context) ([]market.StockStatus, error) {
+// statusSeverity ranks collection states from healthy to broken.
+var statusSeverity = map[string]int{
+	"normal": 0, "closed": 1, "pending": 2, "failed": 3,
+	"delayed": 4, "stale": 5, "disabled": 6, "unknown": 7,
+}
+
+// StockStatus returns the collection state of every stock in the order
+// selected by sortBy. The default order lists healthy stocks first.
+func (s *Service) StockStatus(ctx context.Context, sortBy string) ([]market.StockStatus, error) {
+	sort, err := market.ParseSort(sortBy, market.SortSymbol, market.SortStatus, market.SortAttempt, market.SortSuccess, market.SortLatest, market.SortFailures)
+	if err != nil {
+		return nil, err
+	}
 	hours, err := s.schedules(ctx)
 	if err != nil {
 		return nil, err
@@ -157,7 +172,42 @@ func (s *Service) StockStatus(ctx context.Context) ([]market.StockStatus, error)
 			row.Status = h.freshness(now, *row, s.delay, s.stale)
 		}
 	}
+	sortStockStatus(rows, sort)
 	return rows, nil
+}
+
+// sortStockStatus orders rows by the requested fields and breaks ties by symbol.
+func sortStockStatus(rows []market.StockStatus, sort market.Sort) {
+	slices.SortStableFunc(rows, func(a, b market.StockStatus) int {
+		for _, field := range sort {
+			primary := compareStockStatus(a, b, field.Field)
+			if field.Descending {
+				primary = -primary
+			}
+			if primary != 0 {
+				return primary
+			}
+		}
+		return strings.Compare(a.Symbol, b.Symbol)
+	})
+}
+
+// compareStockStatus ranks two rows by one sort field.
+func compareStockStatus(a, b market.StockStatus, field string) int {
+	switch field {
+	case market.SortSymbol:
+		return strings.Compare(a.Symbol, b.Symbol)
+	case market.SortAttempt:
+		return cmp.Compare(a.Attempt, b.Attempt)
+	case market.SortSuccess:
+		return cmp.Compare(a.Success, b.Success)
+	case market.SortLatest:
+		return cmp.Compare(a.Latest, b.Latest)
+	case market.SortFailures:
+		return cmp.Compare(a.Failures, b.Failures)
+	default:
+		return cmp.Compare(statusSeverity[a.Status], statusSeverity[b.Status])
+	}
 }
 
 func (h schedule) freshness(now time.Time, row market.StockStatus, delay, stale int) string {

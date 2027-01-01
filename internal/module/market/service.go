@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/51open-net/stocknest/internal/module/market/model"
@@ -18,7 +20,51 @@ var (
 	ErrStockName      = errors.New("invalid stock name")
 	ErrUnavailable    = errors.New("quotes unavailable")
 	ErrRange          = errors.New("invalid minute range")
+	ErrSort           = errors.New("invalid sort")
 )
+
+// Sort fields accepted by stock list queries.
+const (
+	SortSymbol     = "symbol"
+	SortMarket     = "market"
+	SortCollection = "collection"
+	SortStatus     = "status"
+	SortAttempt    = "attempt"
+	SortSuccess    = "success"
+	SortLatest     = "latest"
+	SortFailures   = "failures"
+)
+
+// SortField selects one field and the direction it orders results in.
+type SortField struct {
+	Field      string
+	Descending bool
+}
+
+// Sort lists the fields that order a result, most significant first.
+type Sort []SortField
+
+// ParseSort reads a comma-separated sort expression such as "collection,-market".
+// A leading "-" orders descending, blank segments are ignored, and an empty
+// expression selects the default order. It returns ErrSort for an unsupported
+// or repeated field.
+func ParseSort(expr string, fields ...string) (Sort, error) {
+	var sort Sort
+	seen := make(map[string]bool, len(fields))
+	for segment := range strings.SplitSeq(expr, ",") {
+		segment = strings.TrimSpace(segment)
+		if segment == "" {
+			continue
+		}
+		field := strings.TrimPrefix(segment, "-")
+		if !slices.Contains(fields, field) || seen[field] {
+			return nil, ErrSort
+		}
+		seen[field] = true
+		sort = append(sort, SortField{Field: field, Descending: segment != field})
+	}
+	return sort, nil
+}
 
 // StockMatch identifies one listing in a provider search.
 type StockMatch struct {
@@ -60,7 +106,7 @@ type Service interface {
 	CollectionOverview(context.Context) (Overview, error)
 	ListTaskRuns(context.Context, RunQuery) ([]*model.TaskRun, int64, error)
 	GetTaskRun(context.Context, int64) (*model.TaskRun, []*model.TaskItem, error)
-	StockStatus(context.Context) ([]StockStatus, error)
+	StockStatus(context.Context, string) ([]StockStatus, error)
 	ListExchanges(ctx context.Context) ([]*model.Exchange, error)
 	AddExchange(ctx context.Context, exchange model.Exchange) (*model.Exchange, error)
 	SetTradingHours(ctx context.Context, code string, sessions []model.TradingSession) (*model.Exchange, error)
@@ -69,7 +115,7 @@ type Service interface {
 	SearchStocks(ctx context.Context, name string) ([]StockMatch, error)
 	AddStock(ctx context.Context, input string) (*model.Stock, error)
 	DeleteStock(ctx context.Context, input string) error
-	ListStocks(ctx context.Context) ([]*model.Stock, error)
+	ListStocks(ctx context.Context, req ListStocksRequest) ([]*model.Stock, error)
 	SetStockCollection(ctx context.Context, symbol string, enabled bool) (*model.Stock, error)
 	ListQuotes(ctx context.Context) ([]model.Quote, error)
 	PullMinutes(ctx context.Context, userID int64, input string, start, end time.Time) ([]MinuteResult, error)
@@ -77,6 +123,13 @@ type Service interface {
 	RunKLineSync(ctx context.Context, logger *slog.Logger)
 	GetMinutes(ctx context.Context, symbol, date string) ([]model.MinuteKLine, error)
 	GetKLines(ctx context.Context, symbol, date string) (KLines, error)
+}
+
+// ListStocksRequest selects the order of the shared stock catalog.
+type ListStocksRequest struct {
+	// SortBy is a comma-separated field list such as "collection,-market".
+	// A leading "-" orders descending and unsupported fields are ignored.
+	SortBy string
 }
 
 type RunQuery struct {
