@@ -66,16 +66,12 @@ func New(i do.Injector) (market.Service, error) {
 	}, nil
 }
 
-// stockSortFields lists the sortable columns. market and collection are select
-// aliases, so requests can name them without knowing the schema.
-var stockSortFields = []string{"symbol", "market", "collection"}
-
 // ListStocks returns the shared catalog in the order selected by the request.
 func (s *Service) ListStocks(ctx context.Context, req market.ListStocksRequest) ([]*model.Stock, error) {
 	return s.stocks.Find(ctx, nil,
 		db.WithField("market_stocks.*, market_exchanges.name AS market, market_stocks.collection_enabled AS collection"),
 		db.WithJoin("LEFT JOIN market_exchanges ON market_exchanges.id = market_stocks.exchange_id"),
-		db.WithOrder(req.SortBy, stockSortFields),
+		db.WithOrder(req.SortBy, model.StockSortFields),
 	)
 }
 

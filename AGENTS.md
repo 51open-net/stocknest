@@ -48,9 +48,10 @@ as in `user` and `market`.
   Keep migration and initialization entry points in `dao/dao.go`.
 - Embed `*db.BaseDAO[model.<Model>, model.<Filter>]` and define typed
   `db.F[T]` filters beside the models. Reuse common CRUD methods and
-  `db.Option` helpers. Keep custom joins, upserts, and multi-table operations
-  in the owning DAO. Use `BaseDAO.Transaction` for atomic writes and pass
-  the transaction connection to every participating DAO.
+  `db.Option` helpers. Keep multi-table writes, upserts, and transactions in
+  the owning DAO, and compose read-time joins with `db.WithJoin` in the
+  service. Use `BaseDAO.Transaction` for atomic writes and pass the
+  transaction connection to every participating DAO.
 - Put business logic and external provider clients in `service/`. Define the
   implementation and `New(do.Injector) (<name>.Service, error)` in
   `service/service.go`. Resolve dependencies there and use DAO interfaces for
@@ -62,6 +63,48 @@ as in `user` and `market`.
   a contract, run `go generate ./internal/module/<name>` with `mockgen` on
   PATH. Include the generated `service_mock.go` and `dao_mock.go` in the
   module root and never edit them by hand.
+
+## Data Access And Sorting
+
+- Read through the `db.BaseDAO` CRUD methods instead of adding DAO methods that
+  only forward arguments. `Find`, `FindOne`, `Count`, `Create`, `Update`, and
+  `Delete` already cover most reads, and `db.Option` helpers compose the rest.
+- Keep filters in `model/` as typed `db.F[T]` values. Build the query options in
+  the service layer and pass them to the DAO call. Do not add pass-through
+  methods such as `List` to a DAO interface only to forward an order string.
+- Add a DAO method only when the operation needs the DAO's own connection:
+  multi-table writes, upserts, transactions, or queries `BaseDAO` cannot
+  express.
+- Sort on the server. The request carries the order and the response rows are
+  returned in that order, so the frontend must not re-sort the list.
+
+```go
+func (s *Service) ListStocks(ctx context.Context, req market.ListStocksRequest) ([]*model.Stock, error) {
+	return s.stocks.Find(ctx, nil,
+		db.WithField("market_stocks.*, market_exchanges.name AS market, market_stocks.collection_enabled AS collection"),
+		db.WithJoin("LEFT JOIN market_exchanges ON market_exchanges.id = market_stocks.exchange_id"),
+		db.WithOrder(req.SortBy, model.StockSortFields),
+	)
+}
+```
+
+## Sorting Contract
+
+- List requests take a `sortBy` string: a comma-separated field list such as
+  `collection,-market`. A leading `-` orders the field descending, and the
+  fields apply in the order they are listed.
+- Pass the client value straight to `db.WithOrder` and constrain it with
+  `allowFields`. `db.WithOrder` drops unsupported fields, so a request never
+  reaches SQL with an unknown column.
+- List the sortable fields in `model/` beside the model, for example
+  `model.StockSortFields`. Use a select alias when a client-facing name differs
+  from a column, so requests can name the alias directly.
+- Only the requested fields order the result. Rows that tie on every requested
+  field keep the database order, so list the extra fields explicitly instead of
+  relying on an implicit tie-breaker.
+- When the service computes the sort value, such as a collection status,
+  validate the expression in the service, order the rows there, and return
+  `market.ErrSort` for unsupported or repeated fields.
 
 ## Development Commands
 

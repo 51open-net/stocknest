@@ -20,6 +20,11 @@ type Stock struct {
 
 func (Stock) TableName() string { return "market_stocks" }
 
+// StockSortFields lists the columns stock lists can order by. market and
+// collection are select aliases, so requests can name them without knowing the
+// schema.
+var StockSortFields = []string{"symbol", "market", "collection"}
+
 type StockFilter struct {
 	ID                db.F[int64]
 	ExchangeID        db.F[int64]
