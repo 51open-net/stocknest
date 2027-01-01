@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net"
 	"sync"
 	"time"
@@ -12,15 +11,17 @@ import (
 	"github.com/51open-net/stocknest/internal/module/market/model"
 )
 
-func (s *Service) monitorError(err error) {
+// monitorError records a monitoring failure and marks the collection state as
+// incomplete so that the overview reports it.
+func (s *Service) monitorError(ctx context.Context, err error, stage string) {
 	if err != nil {
 		s.recordError.Store(time.Now().UnixMilli())
-		slog.Error("collection monitoring incomplete", "instance", s.instance, "error", err)
+		s.log().ErrorContext(ctx, "collection monitoring incomplete", "instance", s.instance, "stage", stage, "error", err)
 	}
 }
 
 // Keep heartbeats independent of provider latency and of the acquisition transaction.
-func (s *Service) RunMonitor(ctx context.Context, logger *slog.Logger, enabled bool) {
+func (s *Service) RunMonitor(ctx context.Context, enabled bool) {
 	state := &model.TaskState{Instance: s.instance, Enabled: enabled, Boot: time.Now()}
 	beat := func(stopped bool) {
 		write, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
@@ -30,11 +31,11 @@ func (s *Service) RunMonitor(ctx context.Context, logger *slog.Logger, enabled b
 		if last := s.recordError.Load(); last != 0 {
 			state.LastError = time.UnixMilli(last)
 		}
-		s.monitorError(s.states.Save(write, state))
+		s.monitorError(ctx, s.states.Save(write, state), "save task state")
 	}
 	beat(false)
 	defer beat(true)
-	logger.Info("collection monitor started", "instance", s.instance, "minute_sync", enabled)
+	s.log().InfoContext(ctx, "collection monitor started", "instance", s.instance, "minute_sync", enabled)
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	var cleanup sync.WaitGroup
@@ -43,7 +44,7 @@ func (s *Service) RunMonitor(ctx context.Context, logger *slog.Logger, enabled b
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
 		for ctx.Err() == nil {
-			s.monitorError(s.runs.Maintain(ctx, time.Now().UnixMilli()))
+			s.monitorError(ctx, s.runs.Maintain(ctx, time.Now().UnixMilli()), "maintain task runs")
 			select {
 			case <-ctx.Done():
 				return
@@ -72,7 +73,7 @@ func (s *Service) begin(ctx context.Context, task, trigger string, userID int64,
 	write, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	if err := s.runs.Create(write, r.TaskRun); err != nil {
-		s.monitorError(err)
+		s.monitorError(ctx, err, "create task run")
 		r.ID = 0
 	}
 	return r
@@ -147,10 +148,10 @@ func (r *recording) end(ctx context.Context) {
 	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 	defer cancel()
 	if err := r.s.runs.Finish(write, r.TaskRun, r.items); err != nil {
-		r.s.monitorError(err)
+		r.s.monitorError(ctx, err, "finish task run")
 		if write.Err() == nil && len(r.items) > 0 {
 			r.Message += " 股票明细保存失败"
-			r.s.monitorError(r.s.runs.Finish(write, r.TaskRun, nil))
+			r.s.monitorError(ctx, r.s.runs.Finish(write, r.TaskRun, nil), "save task items")
 		}
 	}
 }

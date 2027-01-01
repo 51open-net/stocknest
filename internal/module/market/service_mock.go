@@ -6,7 +6,6 @@ package market
 
 import (
 	context "context"
-	slog "log/slog"
 	reflect "reflect"
 	time "time"
 
@@ -274,39 +273,39 @@ func (mr *MockServiceMockRecorder) PullMinutes(ctx, userID, input, start, end in
 }
 
 // RunKLineSync mocks base method.
-func (m *MockService) RunKLineSync(ctx context.Context, logger *slog.Logger) {
+func (m *MockService) RunKLineSync(ctx context.Context) {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "RunKLineSync", ctx, logger)
+	m.ctrl.Call(m, "RunKLineSync", ctx)
 }
 
 // RunKLineSync indicates an expected call of RunKLineSync.
-func (mr *MockServiceMockRecorder) RunKLineSync(ctx, logger interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) RunKLineSync(ctx interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunKLineSync", reflect.TypeOf((*MockService)(nil).RunKLineSync), ctx, logger)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunKLineSync", reflect.TypeOf((*MockService)(nil).RunKLineSync), ctx)
 }
 
 // RunMinuteSync mocks base method.
-func (m *MockService) RunMinuteSync(ctx context.Context, logger *slog.Logger) {
+func (m *MockService) RunMinuteSync(ctx context.Context) {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "RunMinuteSync", ctx, logger)
+	m.ctrl.Call(m, "RunMinuteSync", ctx)
 }
 
 // RunMinuteSync indicates an expected call of RunMinuteSync.
-func (mr *MockServiceMockRecorder) RunMinuteSync(ctx, logger interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) RunMinuteSync(ctx interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunMinuteSync", reflect.TypeOf((*MockService)(nil).RunMinuteSync), ctx, logger)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunMinuteSync", reflect.TypeOf((*MockService)(nil).RunMinuteSync), ctx)
 }
 
 // RunMonitor mocks base method.
-func (m *MockService) RunMonitor(arg0 context.Context, arg1 *slog.Logger, arg2 bool) {
+func (m *MockService) RunMonitor(arg0 context.Context, arg1 bool) {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "RunMonitor", arg0, arg1, arg2)
+	m.ctrl.Call(m, "RunMonitor", arg0, arg1)
 }
 
 // RunMonitor indicates an expected call of RunMonitor.
-func (mr *MockServiceMockRecorder) RunMonitor(arg0, arg1, arg2 interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) RunMonitor(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunMonitor", reflect.TypeOf((*MockService)(nil).RunMonitor), arg0, arg1, arg2)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunMonitor", reflect.TypeOf((*MockService)(nil).RunMonitor), arg0, arg1)
 }
 
 // SearchStocks mocks base method.

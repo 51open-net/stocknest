@@ -39,6 +39,9 @@ func New(cfg config.Config, _ BuildInfo, logger *slog.Logger) (app *App, err err
 	}()
 
 	cfg.Init(injector)
+	// Services resolve the logger from the injector so that every layer writes
+	// to the same configured handler and level.
+	do.ProvideValue(injector, logger)
 	err = cfg.CheckReady(injector)
 	if err != nil {
 		return
@@ -59,10 +62,10 @@ func New(cfg config.Config, _ BuildInfo, logger *slog.Logger) (app *App, err err
 		}, cfg.Server.ShutdownTimeout, logger),
 	}
 	markets := do.MustInvoke[market.Service](injector)
-	app.monitor = func(ctx context.Context) { markets.RunMonitor(ctx, logger, cfg.Market.MinuteSync) }
-	app.syncKLines = func(ctx context.Context) { markets.RunKLineSync(ctx, logger) }
+	app.monitor = func(ctx context.Context) { markets.RunMonitor(ctx, cfg.Market.MinuteSync) }
+	app.syncKLines = func(ctx context.Context) { markets.RunKLineSync(ctx) }
 	if cfg.Market.MinuteSync {
-		app.syncMinutes = func(ctx context.Context) { markets.RunMinuteSync(ctx, logger) }
+		app.syncMinutes = func(ctx context.Context) { markets.RunMinuteSync(ctx) }
 	}
 	return
 }

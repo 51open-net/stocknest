@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"slices"
@@ -14,7 +15,7 @@ import (
 
 func TestSearchStocks(t *testing.T) {
 	const response = `v_hint="sh~601988~\u4e2d\u56fd\u94f6\u884c~zgyh~GP-A^hk~03988~中国银行~zgyh~GP^hk~03988~重复~zgyh~GP^us~bachy.ps~中国银行~zgyh~GP^sh~000001~上证指数~sz~ZS^hk~13005~权证~qz~QZ^sz~601988~错误市场~x~GP";`
-	s := &Service{client: &http.Client{Transport: transport(func(req *http.Request) (*http.Response, error) {
+	s := &Service{logger: slog.New(slog.DiscardHandler), client: &http.Client{Transport: transport(func(req *http.Request) (*http.Response, error) {
 		if req.URL.Query().Get("q") != "中国银行" || req.URL.Query().Get("t") != "all" {
 			t.Fatalf("unexpected search %s", req.URL)
 		}

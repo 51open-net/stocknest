@@ -3,7 +3,6 @@ package market
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -93,7 +92,7 @@ type KLines struct {
 
 // Service manages the stock catalog and synchronizes shared market data.
 type Service interface {
-	RunMonitor(context.Context, *slog.Logger, bool)
+	RunMonitor(context.Context, bool)
 	CollectionOverview(context.Context) (Overview, error)
 	ListTaskRuns(context.Context, *model.ListTaskRunsRequest) ([]*model.TaskRun, int, error)
 	GetTaskRun(context.Context, int64) (*model.TaskRun, []*model.TaskItem, error)
@@ -110,8 +109,8 @@ type Service interface {
 	SetStockCollection(ctx context.Context, symbol string, enabled bool) (*model.Stock, error)
 	ListQuotes(ctx context.Context, req *model.ListQuotesRequest) ([]*model.Quote, int, error)
 	PullMinutes(ctx context.Context, userID int64, input string, start, end time.Time) ([]MinuteResult, error)
-	RunMinuteSync(ctx context.Context, logger *slog.Logger)
-	RunKLineSync(ctx context.Context, logger *slog.Logger)
+	RunMinuteSync(ctx context.Context)
+	RunKLineSync(ctx context.Context)
 	GetMinutes(ctx context.Context, symbol, date string) ([]*model.MinuteKLine, error)
 	GetKLines(ctx context.Context, symbol, date string) (KLines, error)
 }

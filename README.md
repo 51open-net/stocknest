@@ -63,6 +63,7 @@ proto/              Protobuf 协议定义
 pkg/gen/            Protobuf 和 Connect 生成代码
 internal/app/       应用装配
 internal/config/    配置加载与校验
+internal/logging/   服务层错误日志与已记录标记
 internal/module/    领域模块和业务服务
 internal/server/    HTTP 路由、静态文件与优雅关闭
 internal/transport/v1/    认证和行情 Connect RPC v1 接口
@@ -262,6 +263,15 @@ STOCKNEST_ADMIN_PORT=9080 go run ./cmd serve
 `STOCKNEST_MARKET_FUTU_API_KEY=...` 与 `STOCKNEST_MARKET_FUTU_PRIVATE_KEY_FILE=/path/to/private.pem`。
 也可以直接设置 `STOCKNEST_MARKET_FUTU_PRIVATE_KEY`。私钥支持文档中的 Ed25519 和 RSA-SHA256 PEM 格式。
 未配置完整凭据时，富途源会跳过并继续使用其他备用行情源。
+
+### 运行日志
+
+服务以 JSON 输出结构化日志，`[log]` 下的 `level` 控制级别（`debug`、`info`、`warn`、`error`），
+也支持 `STOCKNEST_LOG_LEVEL` 环境变量。
+
+业务层的数据库、行情源和写入失败会记录一条 `error` 日志，字段包含 `module`（`market` 或 `user`）、
+`error` 以及相关的业务字段，例如 `symbol`、`code`、`provider`、`stage` 和 `user_id`。
+股票代码、交易日时段等可预期的业务错误不会记录错误日志，只通过接口返回对应的错误码。
 
 ## Docker Compose
 

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/51open-net/stocknest/internal/logging"
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
 	"github.com/51open-net/stocknest/pkg/db"
@@ -32,7 +33,7 @@ func (s *Service) ListTaskRuns(ctx context.Context, req *model.ListTaskRunsReque
 	if req.Count {
 		count, err := s.runs.Count(ctx, filter, opts...)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, logging.Error(ctx, s.log(), "count task runs failed", err)
 		}
 		total = int(count)
 	}
@@ -40,17 +41,20 @@ func (s *Service) ListTaskRuns(ctx context.Context, req *model.ListTaskRunsReque
 	opts = append(opts, listPaging(req.Page, req.PageSize)...)
 	runs, err := s.runs.Find(ctx, filter, opts...)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, logging.Error(ctx, s.log(), "list task runs failed", err, "task", req.Task, "status", req.Status)
 	}
 	return runs, total, nil
 }
 func (s *Service) GetTaskRun(ctx context.Context, id int64) (*model.TaskRun, []*model.TaskItem, error) {
 	row, err := s.runs.FindOneByID(ctx, id)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, logging.Error(ctx, s.log(), "read task run failed", err, "run_id", id)
 	}
 	items, err := s.items.Find(ctx, &model.TaskItemFilter{RunID: db.Eq(id)}, db.WithOrder("id", nil))
-	return row, items, err
+	if err != nil {
+		return nil, nil, logging.Error(ctx, s.log(), "list task run items failed", err, "run_id", id)
+	}
+	return row, items, nil
 }
 
 func (s *Service) CollectionOverview(ctx context.Context) (market.Overview, error) {
@@ -58,11 +62,11 @@ func (s *Service) CollectionOverview(ctx context.Context) (market.Overview, erro
 	since := model.TaskDateTime(now.Add(-24 * time.Hour))
 	states, err := s.states.Find(ctx, &model.TaskStateFilter{Heartbeat: db.Gte(since)}, db.WithOrder("-heartbeat", nil))
 	if err != nil {
-		return market.Overview{}, err
+		return market.Overview{}, logging.Error(ctx, s.log(), "list task states failed", err)
 	}
 	runs, err := s.runs.Find(ctx, &model.TaskRunFilter{Started: db.Gte(since)}, db.WithWhere("trigger_type <> ?", "manual"), db.WithOrder("scheduled", nil))
 	if err != nil {
-		return market.Overview{}, err
+		return market.Overview{}, logging.Error(ctx, s.log(), "list collection runs failed", err)
 	}
 	return overview(now, states, runs), nil
 }
@@ -183,7 +187,7 @@ func (s *Service) StockStatus(ctx context.Context, req *model.ListStockCollectio
 	}
 	rows, err := s.items.StockStats(ctx)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, logging.Error(ctx, s.log(), "read collection statistics failed", err)
 	}
 	now := time.Now()
 	for i := range rows {

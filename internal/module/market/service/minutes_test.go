@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"os"
 	"slices"
@@ -102,7 +101,7 @@ func TestMinuteSync(t *testing.T) {
 	reply = data
 	days = "1"
 	calls = 0
-	s.syncEnabledStocks(ctx, slog.Default(), at.Add(3*time.Minute), at.Add(3*time.Minute))
+	s.syncEnabledStocks(ctx, at.Add(3*time.Minute), at.Add(3*time.Minute))
 	last, err := s.lastMinute(ctx, stock.ID)
 	if err != nil || calls != 1 || !last.Equal(at.Add(2*time.Minute)) {
 		t.Fatalf("%v calls=%d err=%v", last, calls, err)
@@ -110,13 +109,13 @@ func TestMinuteSync(t *testing.T) {
 	if _, err := s.SetStockCollection(ctx, stock.Symbol, false); err != nil {
 		t.Fatal(err)
 	}
-	s.syncEnabledStocks(ctx, slog.Default(), at, at)
+	s.syncEnabledStocks(ctx, at, at)
 	if calls != 1 {
 		t.Fatal("scheduled disabled stock")
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	cancel()
-	s.RunMinuteSync(ctx, slog.Default())
+	s.RunMinuteSync(ctx)
 }
 
 func TestPullMinutesUsesEnabledStocks(t *testing.T) {

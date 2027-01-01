@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -43,6 +44,7 @@ func testService(t *testing.T) (*Service, *gorm.DB) {
 	i := do.New()
 	t.Cleanup(func() { i.Shutdown() })
 	do.ProvideValue(i, db)
+	do.ProvideValue(i, slog.New(slog.DiscardHandler))
 	do.Provide(i, New)
 	s, err := do.Invoke[market.Service](i)
 	if err != nil {

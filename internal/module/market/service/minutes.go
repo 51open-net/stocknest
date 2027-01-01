@@ -2,11 +2,10 @@ package service
 
 import (
 	"context"
-	"fmt"
-	"log/slog"
 	"strings"
 	"time"
 
+	"github.com/51open-net/stocknest/internal/logging"
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
 	"github.com/51open-net/stocknest/internal/module/market/service/provider"
@@ -67,7 +66,7 @@ func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, en
 	result := market.MinuteResult{Symbol: symbol}
 	exchange, err := s.exchanges.FindOneByID(ctx, stock.ExchangeID)
 	if err != nil {
-		result.Err = fmt.Errorf("find exchange for %s: %w", symbol, err)
+		result.Err = logging.Error(ctx, s.log(), "find exchange failed", err, "symbol", symbol)
 		return result
 	}
 	primary, backups := exchange.PrimarySource, exchange.BackupSources
@@ -92,6 +91,9 @@ func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, en
 		if (err == nil && len(rows) > 0) || ctx.Err() != nil || i == len(order)-1 {
 			break
 		}
+		if err != nil {
+			logging.Warn(ctx, s.log(), "minute provider failed", "symbol", symbol, "provider", name, "error", err)
+		}
 		if result.FallbackReason == "" {
 			if err == nil {
 				result.FallbackReason = "无数据"
@@ -101,12 +103,14 @@ func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, en
 		}
 	}
 	if err != nil || len(rows) == 0 {
-		result.Err = err
+		if err != nil {
+			result.Err = logging.Error(ctx, s.log(), "fetch minutes failed", err, "symbol", symbol, "provider", result.Source)
+		}
 		return result
 	}
 	if err := s.minutes.SaveMinutes(ctx, rows); err != nil {
 		result.ErrorStage = "分钟线写入失败"
-		result.Err = fmt.Errorf("save minute data: %w", err)
+		result.Err = logging.Error(ctx, s.log(), "save minutes failed", err, "symbol", symbol, "stage", "write")
 		return result
 	}
 	result.Count = len(rows)
@@ -134,7 +138,7 @@ func (s *Service) lastMinute(ctx context.Context, stockID int64) (time.Time, err
 }
 
 // RunMinuteSync serializes ticks and stops before the database is closed.
-func (s *Service) RunMinuteSync(ctx context.Context, logger *slog.Logger) {
+func (s *Service) RunMinuteSync(ctx context.Context) {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for {
@@ -142,24 +146,22 @@ func (s *Service) RunMinuteSync(ctx context.Context, logger *slog.Logger) {
 		case <-ctx.Done():
 			return
 		case planned := <-ticker.C:
-			s.syncEnabledStocks(ctx, logger, time.Now(), planned)
+			s.syncEnabledStocks(ctx, time.Now(), planned)
 		}
 	}
 }
 
-func (s *Service) syncEnabledStocks(ctx context.Context, logger *slog.Logger, now, planned time.Time) {
+func (s *Service) syncEnabledStocks(ctx context.Context, now, planned time.Time) {
 	run := s.begin(ctx, "minutes", "timer", 0, planned)
 	defer run.end(ctx)
 	stocks, err := s.collectionStocks(ctx)
 	if err != nil {
 		run.Message = "读取股票库失败"
-		logger.Error("list stocks for minute sync", "error", err)
 		return
 	}
 	hours, err := s.schedules(ctx)
 	if err != nil {
 		run.Message = "读取交易时段失败"
-		logger.Error("load trading hours for minute sync", "error", err)
 		return
 	}
 	for _, stock := range stocks {
@@ -179,7 +181,7 @@ func (s *Service) syncEnabledStocks(ctx context.Context, logger *slog.Logger, no
 		last, err := s.lastMinute(ctx, stock.ID)
 		if err != nil {
 			run.add(began, market.MinuteResult{Symbol: symbol, Err: err, ErrorStage: "读取最新分钟失败"})
-			logger.Error("read last minute", "symbol", symbol, "error", err)
+			logging.Record(ctx, s.log(), "read last minute failed", err, "symbol", symbol)
 			continue
 		}
 		if last.After(start) {
@@ -187,8 +189,8 @@ func (s *Service) syncEnabledStocks(ctx context.Context, logger *slog.Logger, no
 		}
 		result := s.syncMinutes(ctx, stock, start, now, 1)
 		run.add(began, result)
-		if result.Err != nil && ctx.Err() == nil {
-			logger.Warn("minute sync failed", "symbol", symbol, "error", result.Err)
+		if result.Err != nil && ctx.Err() == nil && !logging.IsLogged(result.Err) {
+			logging.Warn(ctx, s.log(), "minute sync failed", "symbol", symbol, "error", result.Err)
 		}
 	}
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/51open-net/stocknest/internal/logging"
 	"github.com/51open-net/stocknest/internal/module/market"
 )
 
@@ -21,25 +23,29 @@ func (s *Service) SearchStocks(ctx context.Context, name string) ([]market.Stock
 	endpoint := "https://smartbox.gtimg.cn/s3/?t=all&q=" + url.QueryEscape(name)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, fmt.Errorf("create stock search: %w", err)
+		return nil, logging.Error(ctx, s.log(), "create stock search request failed", err, "name", name)
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("search stocks: %w", err)
+		return nil, logging.Error(ctx, s.log(), "search stocks failed", fmt.Errorf("search stocks: %w", err), "name", name)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("stock search HTTP status %d", resp.StatusCode)
+		return nil, logging.Error(ctx, s.log(), "stock search rejected", fmt.Errorf("stock search HTTP status %d", resp.StatusCode), "status", resp.StatusCode, "name", name)
 	}
 	const limit = 64 << 10
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, fmt.Errorf("read stock search: %w", err)
+		return nil, logging.Error(ctx, s.log(), "read stock search failed", fmt.Errorf("read stock search: %w", err), "name", name)
 	}
 	if len(body) > limit {
-		return nil, fmt.Errorf("stock search response too large")
+		return nil, logging.Error(ctx, s.log(), "stock search response too large", errors.New("stock search response too large"), "name", name)
 	}
-	return parseStockMatches(string(body))
+	matches, err := parseStockMatches(string(body))
+	if err != nil {
+		return nil, logging.Error(ctx, s.log(), "parse stock search failed", err, "name", name)
+	}
+	return matches, nil
 }
 
 func parseStockMatches(body string) ([]market.StockMatch, error) {

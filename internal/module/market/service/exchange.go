@@ -11,6 +11,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/51open-net/stocknest/internal/logging"
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
 	"github.com/51open-net/stocknest/pkg/db"
@@ -24,13 +25,13 @@ func (s *Service) ListExchanges(ctx context.Context, req *model.ListExchangesReq
 	opts = append(opts, listPaging(req.Page, req.PageSize)...)
 	rows, err := s.exchanges.Find(ctx, nil, opts...)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, logging.Error(ctx, s.log(), "list exchanges failed", err)
 	}
 	total := 0
 	if req.Count {
 		count, err := s.exchanges.Count(ctx, nil)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, logging.Error(ctx, s.log(), "count exchanges failed", err)
 		}
 		total = int(count)
 	}
@@ -59,13 +60,13 @@ func (s *Service) AddExchange(ctx context.Context, e model.Exchange) (*model.Exc
 	e.SourcesConfigured = sourcesConfigured
 	existing, err := s.exchanges.Find(ctx, &model.ExchangeFilter{Code: db.Eq(e.Code)})
 	if err != nil {
-		return nil, fmt.Errorf("check exchange: %w", err)
+		return nil, logging.Error(ctx, s.log(), "check exchange failed", err, "code", e.Code)
 	}
 	if len(existing) > 0 {
 		return nil, market.ErrExchangeExists
 	}
 	if err := s.exchanges.Create(ctx, &e); err != nil {
-		return nil, fmt.Errorf("create exchange: %w", err)
+		return nil, logging.Error(ctx, s.log(), "create exchange failed", err, "code", e.Code)
 	}
 	return &e, nil
 }
@@ -83,7 +84,7 @@ func (s *Service) SetTradingHours(ctx context.Context, code string, sessions []m
 		return nil, market.ErrExchange
 	}
 	if err != nil {
-		return nil, fmt.Errorf("find exchange: %w", err)
+		return nil, logging.Error(ctx, s.log(), "find exchange failed", err, "code", code)
 	}
 	return s.saveExchangeSettings(ctx, e, sessions, e.PrimarySource, e.BackupSources)
 }
@@ -103,7 +104,7 @@ func (s *Service) SetExchangeSettings(ctx context.Context, code string, sessions
 		return nil, market.ErrExchange
 	}
 	if err != nil {
-		return nil, fmt.Errorf("find exchange: %w", err)
+		return nil, logging.Error(ctx, s.log(), "find exchange failed", err, "code", code)
 	}
 	e.SourcesConfigured = true
 	return s.saveExchangeSettings(ctx, e, sessions, primarySource, backupSources)
@@ -118,7 +119,7 @@ func (s *Service) saveExchangeSettings(ctx context.Context, e *model.Exchange, s
 	e.PrimarySource = primarySource
 	e.BackupSources = backupSources
 	if err := s.exchanges.Save(ctx, e); err != nil {
-		return nil, fmt.Errorf("save exchange settings: %w", err)
+		return nil, logging.Error(ctx, s.log(), "save exchange settings failed", err, "code", e.Code)
 	}
 	return e, nil
 }
@@ -216,7 +217,7 @@ func (s *Service) schedules(ctx context.Context) (schedules, error) {
 	for _, e := range rows {
 		hours, err := tradingHours(e)
 		if err != nil {
-			return nil, err
+			return nil, logging.Error(ctx, s.log(), "load exchange trading hours failed", err, "code", e.Code)
 		}
 		result[e.ID] = hours
 	}
