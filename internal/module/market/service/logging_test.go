@@ -181,7 +181,7 @@ func TestServiceWritesToTheInjectedLogger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc.(*Service).log().ErrorContext(t.Context(), "probe", "error", errors.New("boom"))
+	svc.(*Service).log(t.Context()).ErrorContext(t.Context(), "probe", "error", errors.New("boom"))
 	record := buf.String()
 	if !strings.Contains(record, "probe") || !strings.Contains(record, `"module":"market"`) {
 		t.Fatalf("log record = %q", record)

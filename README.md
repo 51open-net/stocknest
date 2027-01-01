@@ -266,12 +266,25 @@ STOCKNEST_ADMIN_PORT=9080 go run ./cmd serve
 
 ### 运行日志
 
-服务以 JSON 输出结构化日志，`[log]` 下的 `level` 控制级别（`debug`、`info`、`warn`、`error`），
-也支持 `STOCKNEST_LOG_LEVEL` 环境变量。
+服务以结构化日志输出运行记录，`[log]` 下的配置控制格式和级别：
+
+| 配置项 | 环境变量 | 说明 |
+| --- | --- | --- |
+| `log.level` | `STOCKNEST_LOG_LEVEL` | 日志级别：`debug`、`info`、`warn`、`error` |
+| `log.format` | `STOCKNEST_LOG_FORMAT` | 日志格式：`json`（默认）或 `text` |
+| `log.slow_threshold` | `STOCKNEST_LOG_SLOW_THRESHOLD` | 慢查询阈值，默认 `500ms`，设为 `0` 关闭慢查询日志 |
 
 业务层的数据库、行情源和写入失败会记录一条 `error` 日志，字段包含 `module`（`market` 或 `user`）、
 `error` 以及相关的业务字段，例如 `symbol`、`code`、`provider`、`stage` 和 `user_id`。
 股票代码、交易日时段等可预期的业务错误不会记录错误日志，只通过接口返回对应的错误码。
+同一个错误只会记录一次：已经由业务层记录的错误不会在接口层重复记录。
+
+每个请求都会带上请求标识。服务端读取 `X-Request-Id` 请求头，没有时生成一个，并在响应头返回同一个值。
+请求日志记录 `method`、`path`、`status`、`duration_ms`、`request_id` 和 `user_id`，
+业务层和接口层的日志都带上同样的 `request_id` 与 `user_id`，可以据此还原一次请求的完整过程。
+
+数据库日志记录失败查询和慢查询，包含耗时和影响行数。慢查询只在语句是只读语句时保留 SQL 文本，
+写入语句不会把参数带进日志。
 
 ## Docker Compose
 

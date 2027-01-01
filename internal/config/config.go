@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net"
 	"os"
@@ -46,7 +47,8 @@ type Market struct {
 func (c Config) Init(i do.Injector) {
 	do.ProvideValue(i, c)
 
-	dbClient, _ := NewDatabaseClient(c.Database)
+	logger, _ := do.Invoke[*slog.Logger](i)
+	dbClient, _ := NewDatabaseClient(c.Database, logger, c.Log.SlowThresholdDuration)
 	do.Provide(i, func(i do.Injector) (*DatabaseClient, error) {
 		return dbClient, nil
 	})
@@ -91,7 +93,10 @@ type Web struct {
 }
 
 type Log struct {
-	Level string `toml:"level" env:"LEVEL"`
+	Level                 string        `toml:"level" env:"LEVEL"`
+	Format                string        `toml:"format" env:"FORMAT"`
+	SlowThreshold         string        `toml:"slow_threshold" env:"SLOW_THRESHOLD"`
+	SlowThresholdDuration time.Duration `toml:"-"`
 }
 
 type Auth struct {
@@ -165,6 +170,12 @@ func Load(path string) (Config, error) {
 			return Config{}, fmt.Errorf("parse database.conn_max_lifetime: %w", err)
 		}
 	}
+	if cfg.Log.SlowThreshold != "" {
+		cfg.Log.SlowThresholdDuration, err = time.ParseDuration(cfg.Log.SlowThreshold)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse log.slow_threshold: %w", err)
+		}
+	}
 	if cfg.Market.DelayMinutes < 1 || cfg.Market.StaleMinutes <= cfg.Market.DelayMinutes {
 		return Config{}, errors.New("market.stale_minutes must exceed positive market.delay_minutes")
 	}
@@ -177,6 +188,12 @@ func Load(path string) (Config, error) {
 func applyDefaults(cfg *Config) {
 	if cfg.Auth.Session == "" {
 		cfg.Auth.Session = "12h"
+	}
+	if cfg.Log.Format == "" {
+		cfg.Log.Format = "json"
+	}
+	if cfg.Log.SlowThreshold == "" {
+		cfg.Log.SlowThreshold = "500ms"
 	}
 	if cfg.Database.Host == "" {
 		cfg.Database.Host = "127.0.0.1"
@@ -234,6 +251,14 @@ func (c Config) Validate() error {
 	case "debug", "info", "warn", "error":
 	default:
 		return fmt.Errorf("unsupported log.level %q", c.Log.Level)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Log.Format)) {
+	case "", "json", "text":
+	default:
+		return fmt.Errorf("unsupported log.format %q", c.Log.Format)
+	}
+	if c.Log.SlowThresholdDuration < 0 {
+		return errors.New("log.slow_threshold must not be negative")
 	}
 	if c.Auth.SessionTTL <= 0 {
 		return errors.New("auth.session_timeout must be positive")

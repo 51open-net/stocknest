@@ -27,7 +27,7 @@ func (s *Service) RunKLineSync(ctx context.Context) {
 		}
 		run.end(ctx)
 		if err != nil && ctx.Err() == nil && !logging.IsLogged(err) {
-			logging.Record(ctx, s.log(), "settle K lines failed", err)
+			logging.Record(ctx, s.log(ctx), "settle K lines failed", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -66,7 +66,7 @@ func (s *Service) settleBatch(ctx context.Context, last *settlement, now time.Ti
 	}
 	stocks, err := s.stocks.Find(ctx, nil, db.WithWhere("id IN (SELECT stock_id FROM market_kline_minute)"))
 	if err != nil {
-		return logging.Error(ctx, s.log(), "list settlement stocks failed", err)
+		return logging.Error(ctx, s.log(ctx), "list settlement stocks failed", err)
 	}
 
 	if run != nil {
@@ -116,7 +116,7 @@ func (s *Service) settleBatch(ctx context.Context, last *settlement, now time.Ti
 			return nil
 		}()
 		if err != nil {
-			err = logging.Error(ctx, s.log(), "settle K lines failed", err, "symbol", symbol, "stage", "settle")
+			err = logging.Error(ctx, s.log(ctx), "settle K lines failed", err, "symbol", symbol, "stage", "settle")
 		}
 		if run != nil {
 			run.add(began, market.MinuteResult{Symbol: symbol, Source: "local", Err: err, ErrorStage: "K 线结算失败"})
@@ -140,11 +140,11 @@ func (s *Service) stockDay(ctx context.Context, input, date string, now time.Tim
 	}
 	e, err := s.exchanges.FindOneByID(ctx, stock.ExchangeID)
 	if err != nil {
-		return market.TradingDay{}, logging.Error(ctx, s.log(), "find stock exchange failed", err, "symbol", symbol)
+		return market.TradingDay{}, logging.Error(ctx, s.log(ctx), "find stock exchange failed", err, "symbol", symbol)
 	}
 	zone, err := time.LoadLocation(e.TimeZone)
 	if err != nil {
-		return market.TradingDay{}, logging.Error(ctx, s.log(), "load exchange time zone failed", err, "symbol", symbol, "time_zone", e.TimeZone)
+		return market.TradingDay{}, logging.Error(ctx, s.log(ctx), "load exchange time zone failed", err, "symbol", symbol, "time_zone", e.TimeZone)
 	}
 	at := now
 	if date != "" {
@@ -169,7 +169,7 @@ func (s *Service) GetMinutes(ctx context.Context, input, date string) ([]*model.
 		return err
 	})
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "read minutes failed", err, "stock_id", day.StockID, "date", date)
+		return nil, logging.Error(ctx, s.log(ctx), "read minutes failed", err, "stock_id", day.StockID, "date", date)
 	}
 	return rows, nil
 }
@@ -188,7 +188,7 @@ func (s *Service) GetKLines(ctx context.Context, input, date string) (market.KLi
 		return err
 	})
 	if err != nil {
-		return result, logging.Error(ctx, s.log(), "read K lines failed", err, "stock_id", day.StockID, "date", date)
+		return result, logging.Error(ctx, s.log(ctx), "read K lines failed", err, "stock_id", day.StockID, "date", date)
 	}
 	return result, nil
 }

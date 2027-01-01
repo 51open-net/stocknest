@@ -125,3 +125,29 @@ level = "info"
 	}
 	return path
 }
+
+func TestLogSettings(t *testing.T) {
+	path := writeConfig(t)
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Log.Format != "json" || cfg.Log.SlowThresholdDuration != 500*time.Millisecond {
+		t.Fatalf("log = %#v", cfg.Log)
+	}
+
+	t.Setenv("STOCKNEST_LOG_FORMAT", "text")
+	t.Setenv("STOCKNEST_LOG_SLOW_THRESHOLD", "2s")
+	cfg, err = Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Log.Format != "text" || cfg.Log.SlowThresholdDuration != 2*time.Second {
+		t.Fatalf("log = %#v", cfg.Log)
+	}
+
+	t.Setenv("STOCKNEST_LOG_FORMAT", "xml")
+	if _, err := Load(path); err == nil {
+		t.Fatal("accepted an unsupported log format")
+	}
+}

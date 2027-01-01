@@ -64,27 +64,27 @@ func (s *Service) fetch(ctx context.Context, symbols []string) (map[string]model
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://qt.gtimg.cn/q="+strings.Join(keys, ","), nil)
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "create quote request failed", err, "symbols", len(symbols))
+		return nil, logging.Error(ctx, s.log(ctx), "create quote request failed", err, "symbols", len(symbols))
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "fetch quotes failed", fmt.Errorf("fetch quotes: %w", err), "symbols", len(symbols))
+		return nil, logging.Error(ctx, s.log(ctx), "fetch quotes failed", fmt.Errorf("fetch quotes: %w", err), "symbols", len(symbols))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, logging.Error(ctx, s.log(), "quote request rejected", fmt.Errorf("quote HTTP status %d", resp.StatusCode), "status", resp.StatusCode, "symbols", len(symbols))
+		return nil, logging.Error(ctx, s.log(ctx), "quote request rejected", fmt.Errorf("quote HTTP status %d", resp.StatusCode), "status", resp.StatusCode, "symbols", len(symbols))
 	}
 	const limit = 1 << 20
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "read quotes failed", fmt.Errorf("read quotes: %w", err), "symbols", len(symbols))
+		return nil, logging.Error(ctx, s.log(ctx), "read quotes failed", fmt.Errorf("read quotes: %w", err), "symbols", len(symbols))
 	}
 	if len(body) > limit {
-		return nil, logging.Error(ctx, s.log(), "quote response too large", errors.New("quote response too large"), "symbols", len(symbols))
+		return nil, logging.Error(ctx, s.log(ctx), "quote response too large", errors.New("quote response too large"), "symbols", len(symbols))
 	}
 	decoded, err := simplifiedchinese.GBK.NewDecoder().Bytes(body)
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "decode quotes failed", fmt.Errorf("decode quotes: %w", err), "symbols", len(symbols))
+		return nil, logging.Error(ctx, s.log(ctx), "decode quotes failed", fmt.Errorf("decode quotes: %w", err), "symbols", len(symbols))
 	}
 	quotes := make(map[string]model.Quote)
 	for line := range strings.SplitSeq(string(decoded), ";") {

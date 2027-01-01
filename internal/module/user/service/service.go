@@ -28,13 +28,19 @@ type Service struct {
 	logger     *slog.Logger
 }
 
-// log returns the service logger, or the default logger when the service was
-// built without one.
-func (s *Service) log() *slog.Logger {
+// baseLogger returns the service logger, or the default logger when the
+// service was built without one.
+func (s *Service) baseLogger() *slog.Logger {
 	if s.logger == nil {
 		return slog.Default()
 	}
 	return s.logger
+}
+
+// log returns the service logger with the attributes of the current request,
+// so that a service record links to the request that caused it.
+func (s *Service) log(ctx context.Context) *slog.Logger {
+	return s.baseLogger().With(logging.ContextAttrs(ctx)...)
 }
 
 var _ user.Service = (*Service)(nil)
@@ -68,7 +74,7 @@ func (s *Service) Login(ctx context.Context, username, password string) (user.Se
 	}
 	stored, err := s.users.FindOne(ctx, &model.UserFilter{Username: db.Eq(username), Status: db.Eq("enabled")})
 	if err != nil && !db.IsRecordNotFound(err) {
-		logging.Record(ctx, s.log(), "load account failed", err, "stage", "login")
+		logging.Record(ctx, s.log(ctx), "load account failed", err, "stage", "login")
 		return user.Session{}, user.ErrInvalidCredentials
 	}
 	if stored == nil || stored.Status != "enabled" || bcrypt.CompareHashAndPassword(stored.PasswordHash, []byte(password)) != nil {
@@ -76,11 +82,11 @@ func (s *Service) Login(ctx context.Context, username, password string) (user.Se
 	}
 	token, err := newSessionToken()
 	if err != nil {
-		return user.Session{}, logging.Error(ctx, s.log(), "create session token failed", err, "stage", "login")
+		return user.Session{}, logging.Error(ctx, s.log(ctx), "create session token failed", err, "stage", "login")
 	}
 	expiresAt := time.Now().Add(s.sessionTTL)
 	if err := s.sessions.Create(ctx, &model.Session{UserID: stored.ID, SessionID: token, ExpiresAt: expiresAt}); err != nil {
-		return user.Session{}, logging.Error(ctx, s.log(), "store session failed", err, "stage", "login", "user_id", stored.ID)
+		return user.Session{}, logging.Error(ctx, s.log(ctx), "store session failed", err, "stage", "login", "user_id", stored.ID)
 	}
 	return user.Session{ID: token, User: stored, ExpiresAt: expiresAt}, nil
 }
@@ -95,7 +101,7 @@ func (s *Service) Current(ctx context.Context, sessionID string) (user.Session, 
 		RevokedAt: db.EqOrNull(sql.NullTime{}),
 	})
 	if err != nil && !db.IsRecordNotFound(err) {
-		logging.Record(ctx, s.log(), "load session failed", err, "stage", "current")
+		logging.Record(ctx, s.log(ctx), "load session failed", err, "stage", "current")
 		return user.Session{}, user.ErrInvalidSession
 	}
 	if stored == nil {
@@ -103,7 +109,7 @@ func (s *Service) Current(ctx context.Context, sessionID string) (user.Session, 
 	}
 	account, err := s.users.FindOneByID(ctx, stored.UserID)
 	if err != nil && !db.IsRecordNotFound(err) {
-		logging.Record(ctx, s.log(), "load account failed", err, "stage", "current", "user_id", stored.UserID)
+		logging.Record(ctx, s.log(ctx), "load account failed", err, "stage", "current", "user_id", stored.UserID)
 		return user.Session{}, user.ErrInvalidSession
 	}
 	if account == nil || account.Status != "enabled" {
@@ -121,7 +127,7 @@ func (s *Service) Logout(ctx context.Context, sessionID string) error {
 	}
 	_, err := s.sessions.Update(ctx, &model.SessionFilter{SessionID: db.Eq(sessionID)}, map[string]any{"revoked_at": sql.NullTime{Time: time.Now(), Valid: true}})
 	if err != nil {
-		return logging.Error(ctx, s.log(), "revoke session failed", err, "stage", "logout")
+		return logging.Error(ctx, s.log(ctx), "revoke session failed", err, "stage", "logout")
 	}
 	return nil
 }

@@ -3,11 +3,13 @@ package v1
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"connectrpc.com/connect/v2"
 
+	"github.com/51open-net/stocknest/internal/logging"
 	"github.com/51open-net/stocknest/internal/module/user"
 	authv1 "github.com/51open-net/stocknest/pkg/gen/auth/v1"
 	authv1connect "github.com/51open-net/stocknest/pkg/gen/auth/v1/authv1connect"
@@ -17,10 +19,11 @@ const sessionCookieName = "stocknest_session"
 
 type AuthService struct {
 	userService user.Service
+	logger      *slog.Logger
 }
 
-func NewAuthService(userService user.Service) *AuthService {
-	return &AuthService{userService: userService}
+func NewAuthService(userService user.Service, logger *slog.Logger) *AuthService {
+	return &AuthService{userService: userService, logger: logger}
 }
 
 func (s *AuthService) Login(ctx context.Context, request *authv1.LoginRequest) (*authv1.LoginResponse, error) {
@@ -29,6 +32,7 @@ func (s *AuthService) Login(ctx context.Context, request *authv1.LoginRequest) (
 		return nil, connect.NewError(connect.CodeUnauthenticated, "invalid username or password")
 	}
 	if err != nil {
+		logFailure(ctx, s.logger, err, "Login")
 		return nil, connect.NewError(connect.CodeInternal, "login failed")
 	}
 	setSessionCookie(ctx, session)
@@ -41,6 +45,7 @@ func (s *AuthService) CurrentSession(ctx context.Context, _ *authv1.CurrentSessi
 		return nil, connect.NewError(connect.CodeUnauthenticated, "not authenticated")
 	}
 	if err != nil {
+		logFailure(ctx, s.logger, err, "CurrentSession")
 		return nil, connect.NewError(connect.CodeInternal, "session lookup failed")
 	}
 	return &authv1.CurrentSessionResponse{User: &authv1.User{Username: sessionUsername(session)}}, nil
@@ -48,6 +53,7 @@ func (s *AuthService) CurrentSession(ctx context.Context, _ *authv1.CurrentSessi
 
 func (s *AuthService) Logout(ctx context.Context, _ *authv1.LogoutRequest) (*authv1.LogoutResponse, error) {
 	if err := s.userService.Logout(ctx, requestCookie(ctx)); err != nil {
+		logFailure(ctx, s.logger, err, "Logout")
 		return nil, connect.NewError(connect.CodeInternal, "logout failed")
 	}
 	clearSessionCookie(ctx)
@@ -92,7 +98,11 @@ func currentUserID(ctx context.Context, users user.Service) (int64, error) {
 	if err != nil {
 		return 0, connect.NewError(connect.CodeUnauthenticated, "登录已失效，请重新登录")
 	}
-	return sessionUserID(session), nil
+	id := sessionUserID(session)
+	if info := logging.Info(ctx); info != nil {
+		info.SetUserID(id)
+	}
+	return id, nil
 }
 
 // sessionUserID returns the account ID carried by a session.

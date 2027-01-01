@@ -23,27 +23,27 @@ func (s *Service) SearchStocks(ctx context.Context, name string) ([]market.Stock
 	endpoint := "https://smartbox.gtimg.cn/s3/?t=all&q=" + url.QueryEscape(name)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "create stock search request failed", err, "name", name)
+		return nil, logging.Error(ctx, s.log(ctx), "create stock search request failed", err, "name", name)
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "search stocks failed", fmt.Errorf("search stocks: %w", err), "name", name)
+		return nil, logging.Error(ctx, s.log(ctx), "search stocks failed", fmt.Errorf("search stocks: %w", err), "name", name)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, logging.Error(ctx, s.log(), "stock search rejected", fmt.Errorf("stock search HTTP status %d", resp.StatusCode), "status", resp.StatusCode, "name", name)
+		return nil, logging.Error(ctx, s.log(ctx), "stock search rejected", fmt.Errorf("stock search HTTP status %d", resp.StatusCode), "status", resp.StatusCode, "name", name)
 	}
 	const limit = 64 << 10
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "read stock search failed", fmt.Errorf("read stock search: %w", err), "name", name)
+		return nil, logging.Error(ctx, s.log(ctx), "read stock search failed", fmt.Errorf("read stock search: %w", err), "name", name)
 	}
 	if len(body) > limit {
-		return nil, logging.Error(ctx, s.log(), "stock search response too large", errors.New("stock search response too large"), "name", name)
+		return nil, logging.Error(ctx, s.log(ctx), "stock search response too large", errors.New("stock search response too large"), "name", name)
 	}
 	matches, err := parseStockMatches(string(body))
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "parse stock search failed", err, "name", name)
+		return nil, logging.Error(ctx, s.log(ctx), "parse stock search failed", err, "name", name)
 	}
 	return matches, nil
 }

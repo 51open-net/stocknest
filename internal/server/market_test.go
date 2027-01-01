@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -274,5 +275,42 @@ func TestListStocksSortHTTP(t *testing.T) {
 	handler.ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
 		t.Fatalf("sorted list: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestRequestLogLinksTheRequestToTheAccount(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	users, markets := user.NewMockService(ctrl), market.NewMockService(ctrl)
+	i := do.New()
+	defer i.Shutdown()
+	do.ProvideValue(i, config.Config{})
+	do.ProvideValue[user.Service](i, users)
+	do.ProvideValue[market.Service](i, markets)
+	var logs bytes.Buffer
+	handler, err := Route(i, slog.New(slog.NewJSONHandler(&logs, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	users.EXPECT().Current(gomock.Any(), "session").Return(user.Session{User: &usermodel.User{ID: 7}}, nil)
+	markets.EXPECT().ListExchanges(gomock.Any(), &model.ListExchangesRequest{}).Return([]*model.Exchange{}, 0, nil)
+
+	request := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/ListExchanges", strings.NewReader("{}"))
+	request.Header.Set("Content-Type", "application/json")
+	request.AddCookie(&http.Cookie{Name: "stocknest_session", Value: "session"})
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", response.Code, response.Body.String())
+	}
+	id := response.Header().Get("X-Request-Id")
+	if id == "" {
+		t.Fatal("the response carries no request identifier")
+	}
+	record := logs.String()
+	for _, want := range []string{`"request_id":"` + id + `"`, `"user_id":7`, `"status":200`, `"duration_ms"`} {
+		if !strings.Contains(record, want) {
+			t.Fatalf("logs miss %q: %s", want, record)
+		}
 	}
 }

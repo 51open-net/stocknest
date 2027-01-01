@@ -159,7 +159,7 @@ type cliApp struct {
 }
 
 func newCLI(cfg config.Config) (*cliApp, error) {
-	client, err := config.NewDatabaseClient(cfg.Database)
+	client, err := config.NewDatabaseClient(cfg.Database, nil, 0)
 	if err != nil {
 		return nil, err
 	}

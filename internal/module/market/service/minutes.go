@@ -66,7 +66,7 @@ func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, en
 	result := market.MinuteResult{Symbol: symbol}
 	exchange, err := s.exchanges.FindOneByID(ctx, stock.ExchangeID)
 	if err != nil {
-		result.Err = logging.Error(ctx, s.log(), "find exchange failed", err, "symbol", symbol)
+		result.Err = logging.Error(ctx, s.log(ctx), "find exchange failed", err, "symbol", symbol)
 		return result
 	}
 	primary, backups := exchange.PrimarySource, exchange.BackupSources
@@ -92,7 +92,7 @@ func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, en
 			break
 		}
 		if err != nil {
-			logging.Warn(ctx, s.log(), "minute provider failed", "symbol", symbol, "provider", name, "error", err)
+			logging.Warn(ctx, s.log(ctx), "minute provider failed", "symbol", symbol, "provider", name, "error", err)
 		}
 		if result.FallbackReason == "" {
 			if err == nil {
@@ -104,13 +104,13 @@ func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, en
 	}
 	if err != nil || len(rows) == 0 {
 		if err != nil {
-			result.Err = logging.Error(ctx, s.log(), "fetch minutes failed", err, "symbol", symbol, "provider", result.Source)
+			result.Err = logging.Error(ctx, s.log(ctx), "fetch minutes failed", err, "symbol", symbol, "provider", result.Source)
 		}
 		return result
 	}
 	if err := s.minutes.SaveMinutes(ctx, rows); err != nil {
 		result.ErrorStage = "分钟线写入失败"
-		result.Err = logging.Error(ctx, s.log(), "save minutes failed", err, "symbol", symbol, "stage", "write")
+		result.Err = logging.Error(ctx, s.log(ctx), "save minutes failed", err, "symbol", symbol, "stage", "write")
 		return result
 	}
 	result.Count = len(rows)
@@ -181,7 +181,7 @@ func (s *Service) syncEnabledStocks(ctx context.Context, now, planned time.Time)
 		last, err := s.lastMinute(ctx, stock.ID)
 		if err != nil {
 			run.add(began, market.MinuteResult{Symbol: symbol, Err: err, ErrorStage: "读取最新分钟失败"})
-			logging.Record(ctx, s.log(), "read last minute failed", err, "symbol", symbol)
+			logging.Record(ctx, s.log(ctx), "read last minute failed", err, "symbol", symbol)
 			continue
 		}
 		if last.After(start) {
@@ -190,7 +190,7 @@ func (s *Service) syncEnabledStocks(ctx context.Context, now, planned time.Time)
 		result := s.syncMinutes(ctx, stock, start, now, 1)
 		run.add(began, result)
 		if result.Err != nil && ctx.Err() == nil && !logging.IsLogged(result.Err) {
-			logging.Warn(ctx, s.log(), "minute sync failed", "symbol", symbol, "error", result.Err)
+			logging.Warn(ctx, s.log(ctx), "minute sync failed", "symbol", symbol, "error", result.Err)
 		}
 	}
 }

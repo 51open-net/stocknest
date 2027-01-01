@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync/atomic"
 )
 
 // Error records err at error level and returns an error that marks the failure
@@ -57,3 +58,51 @@ func resolve(logger *slog.Logger) *slog.Logger {
 	}
 	return logger
 }
+
+// RequestInfo carries the identifiers that one request shares between the
+// HTTP layer, the transport layer and the services. The transport layer fills
+// in the account identifier once the session is known.
+type RequestInfo struct {
+	RequestID string
+	userID    atomic.Int64
+}
+
+// UserID returns the account identifier recorded for the request.
+func (i *RequestInfo) UserID() int64 { return i.userID.Load() }
+
+// SetUserID records the account identifier for the request.
+func (i *RequestInfo) SetUserID(id int64) { i.userID.Store(id) }
+
+// WithInfo returns a context that carries info.
+func WithInfo(ctx context.Context, info *RequestInfo) context.Context {
+	return context.WithValue(ctx, requestInfoKey, info)
+}
+
+// Info returns the request information carried by ctx.
+func Info(ctx context.Context) *RequestInfo {
+	info, _ := ctx.Value(requestInfoKey).(*RequestInfo)
+	return info
+}
+
+// ContextAttrs returns the log attributes that ctx carries. It returns no
+// attributes outside a request, so a background job logs without them.
+func ContextAttrs(ctx context.Context) []any {
+	info := Info(ctx)
+	if info == nil {
+		return nil
+	}
+	attrs := make([]any, 0, 4)
+	if info.RequestID != "" {
+		attrs = append(attrs, "request_id", info.RequestID)
+	}
+	if id := info.UserID(); id != 0 {
+		attrs = append(attrs, "user_id", id)
+	}
+	return attrs
+}
+
+// infoKey addresses the request information in a context.
+type infoKey struct{}
+
+// requestInfoKey is the context key of the request information.
+var requestInfoKey = &infoKey{}

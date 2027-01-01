@@ -50,7 +50,7 @@ func runServe(ctx context.Context, configPath string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	logger := newLogger(stdout, cfg.Log.Level)
+	logger := newLogger(stdout, cfg.Log.Level, cfg.Log.Format)
 	logger.Info("starting stocknest", "version", version, "build_time", buildTime, "git_commit", gitCommit)
 	application, err := app.New(cfg, app.BuildInfo{Version: version, BuildTime: buildTime, GitCommit: gitCommit}, logger)
 	if err != nil {
@@ -59,7 +59,9 @@ func runServe(ctx context.Context, configPath string, stdout io.Writer) error {
 	return application.Run(ctx)
 }
 
-func newLogger(output io.Writer, level string) *slog.Logger {
+// newLogger returns the structured logger of the service. The text format
+// keeps the records readable while an operator debugs.
+func newLogger(output io.Writer, level, format string) *slog.Logger {
 	var slogLevel slog.Level
 	switch strings.ToLower(level) {
 	case "debug":
@@ -71,5 +73,9 @@ func newLogger(output io.Writer, level string) *slog.Logger {
 	default:
 		slogLevel = slog.LevelInfo
 	}
-	return slog.New(slog.NewJSONHandler(output, &slog.HandlerOptions{Level: slogLevel}))
+	options := &slog.HandlerOptions{Level: slogLevel}
+	if strings.EqualFold(strings.TrimSpace(format), "text") {
+		return slog.New(slog.NewTextHandler(output, options))
+	}
+	return slog.New(slog.NewJSONHandler(output, options))
 }

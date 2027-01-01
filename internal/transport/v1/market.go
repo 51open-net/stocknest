@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -18,10 +19,11 @@ type MarketService struct {
 	monitorAdmins []string
 	users         user.Service
 	market        market.Service
+	logger        *slog.Logger
 }
 
-func NewMarketService(users user.Service, svc market.Service, admins ...string) *MarketService {
-	return &MarketService{users: users, market: svc, monitorAdmins: admins}
+func NewMarketService(users user.Service, svc market.Service, logger *slog.Logger, admins ...string) *MarketService {
+	return &MarketService{users: users, market: svc, logger: logger, monitorAdmins: admins}
 }
 
 func stockMessage(stock *model.Stock) *marketv1.Stock {
@@ -37,6 +39,7 @@ func (s *MarketService) SearchStocks(ctx context.Context, req *marketv1.SearchSt
 		return nil, connect.NewError(connect.CodeInvalidArgument, "请输入 1 至 64 个字符的股票名称")
 	}
 	if err != nil {
+		logFailure(ctx, s.logger, err, "SearchStocks", "name", req.GetName())
 		return nil, connect.NewError(connect.CodeUnavailable, "股票搜索暂不可用，请稍后重试")
 	}
 	out := &marketv1.SearchStocksResponse{}
@@ -52,6 +55,7 @@ func (s *MarketService) PreviewStock(ctx context.Context, req *marketv1.PreviewS
 	}
 	stock, err := s.market.PreviewStock(ctx, req.GetSymbol())
 	if err != nil {
+		logFailure(ctx, s.logger, err, "PreviewStock", "symbol", req.GetSymbol())
 		return nil, stockError(err, "无法获取股票信息，请稍后重试")
 	}
 	return &marketv1.PreviewStockResponse{Stock: stockMessage(stock), Exists: stock.ID != 0}, nil
@@ -63,6 +67,7 @@ func (s *MarketService) AddStock(ctx context.Context, req *marketv1.AddStockRequ
 	}
 	stock, err := s.market.AddStock(ctx, req.GetSymbol())
 	if err != nil {
+		logFailure(ctx, s.logger, err, "AddStock", "symbol", req.GetSymbol())
 		return nil, stockError(err, "股票保存失败，请稍后重试")
 	}
 	return &marketv1.AddStockResponse{Symbol: stock.Symbol, Name: stock.Name, Currency: stock.Currency, CollectionEnabled: stock.CollectionEnabled}, nil
@@ -76,6 +81,7 @@ func (s *MarketService) DeleteStock(ctx context.Context, req *marketv1.DeleteSto
 		if errors.Is(err, market.ErrSymbol) || errors.Is(err, market.ErrStockName) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "请选择股票库中的股票")
 		}
+		logFailure(ctx, s.logger, err, "DeleteStock", "symbol", req.GetSymbol())
 		return nil, connect.NewError(connect.CodeInternal, "无法删除股票，请稍后重试")
 	}
 	return &marketv1.DeleteStockResponse{}, nil
@@ -87,6 +93,7 @@ func (s *MarketService) ListStocks(ctx context.Context, req *marketv1.ListStocks
 	}
 	stocks, total, err := s.market.ListStocks(ctx, &model.ListStocksRequest{SortBy: req.GetSortBy(), Count: req.GetCount()})
 	if err != nil {
+		logFailure(ctx, s.logger, err, "ListStocks", "sort_by", req.GetSortBy())
 		return nil, connect.NewError(connect.CodeInternal, "无法加载股票库，请稍后重试")
 	}
 	out := &marketv1.ListStocksResponse{Total: int32(total)}
@@ -108,6 +115,7 @@ func (s *MarketService) SetStockCollection(ctx context.Context, req *marketv1.Se
 		return nil, connect.NewError(connect.CodeInvalidArgument, "请选择股票库中的股票")
 	}
 	if err != nil {
+		logFailure(ctx, s.logger, err, "SetStockCollection", "symbol", req.GetSymbol())
 		return nil, connect.NewError(connect.CodeInternal, "无法更新采集设置")
 	}
 	return stockMessage(stock), nil
@@ -119,7 +127,8 @@ func (s *MarketService) ListQuotes(ctx context.Context, req *marketv1.ListQuotes
 	}
 	quotes, total, err := s.latestQuotes(ctx, req.GetCount())
 	if err != nil {
-		return nil, err
+		logFailure(ctx, s.logger, err, "ListQuotes")
+		return nil, connect.NewError(connect.CodeInternal, "无法加载行情，请稍后重试")
 	}
 	return &marketv1.ListQuotesResponse{Quotes: quotes, Total: int32(total)}, nil
 }
@@ -130,6 +139,7 @@ func (s *MarketService) GetMinutes(ctx context.Context, req *marketv1.GetMinutes
 	}
 	rows, err := s.market.GetMinutes(ctx, req.GetSymbol(), req.GetDate())
 	if err != nil {
+		logFailure(ctx, s.logger, err, "GetMinutes", "symbol", req.GetSymbol())
 		return nil, klineError(err)
 	}
 	out := &marketv1.GetMinutesResponse{}
@@ -145,6 +155,7 @@ func (s *MarketService) GetKLines(ctx context.Context, req *marketv1.GetKLinesRe
 	}
 	lines, err := s.market.GetKLines(ctx, req.GetSymbol(), req.GetDate())
 	if err != nil {
+		logFailure(ctx, s.logger, err, "GetKLines", "symbol", req.GetSymbol())
 		return nil, klineError(err)
 	}
 	out := &marketv1.GetKLinesResponse{}
@@ -180,6 +191,7 @@ func (s *MarketService) PullMinutes(ctx context.Context, req *marketv1.PullMinut
 	case errors.Is(err, market.ErrSymbol):
 		return nil, connect.NewError(connect.CodeInvalidArgument, "请选择已开启采集的股票")
 	case err != nil:
+		logFailure(ctx, s.logger, err, "PullMinutes")
 		return nil, connect.NewError(connect.CodeInternal, "无法加载股票库")
 	}
 	out := &marketv1.PullMinutesResponse{}
@@ -235,7 +247,7 @@ func stockError(err error, fallback string) error {
 func (s *MarketService) latestQuotes(ctx context.Context, count bool) ([]*marketv1.Quote, int, error) {
 	rows, total, err := s.market.ListQuotes(ctx, &model.ListQuotesRequest{Count: count})
 	if err != nil {
-		return nil, 0, connect.NewError(connect.CodeInternal, "无法加载行情，请稍后重试")
+		return nil, 0, err
 	}
 	result := make([]*marketv1.Quote, 0, len(rows))
 	for _, q := range rows {

@@ -16,7 +16,7 @@ import (
 func (s *Service) monitorError(ctx context.Context, err error, stage string) {
 	if err != nil {
 		s.recordError.Store(time.Now().UnixMilli())
-		s.log().ErrorContext(ctx, "collection monitoring incomplete", "instance", s.instance, "stage", stage, "error", err)
+		s.log(ctx).ErrorContext(ctx, "collection monitoring incomplete", "instance", s.instance, "stage", stage, "error", err)
 	}
 }
 
@@ -35,7 +35,7 @@ func (s *Service) RunMonitor(ctx context.Context, enabled bool) {
 	}
 	beat(false)
 	defer beat(true)
-	s.log().InfoContext(ctx, "collection monitor started", "instance", s.instance, "minute_sync", enabled)
+	s.log(ctx).InfoContext(ctx, "collection monitor started", "instance", s.instance, "minute_sync", enabled)
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	var cleanup sync.WaitGroup

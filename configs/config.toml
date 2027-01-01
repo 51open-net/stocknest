@@ -29,3 +29,5 @@ conn_max_lifetime = "30m"
 
 [log]
 level = "info"
+format = "json"
+slow_threshold = "500ms"

@@ -4,11 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/samber/do/v2"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+
+	"github.com/51open-net/stocknest/pkg/db"
 )
 
 type DatabaseClient struct {
@@ -16,11 +19,13 @@ type DatabaseClient struct {
 	sqlDB *sql.DB
 }
 
-func NewDatabaseClient(cfg Database) (*DatabaseClient, error) {
+// NewDatabaseClient opens the database. A logger records failed and slow
+// queries; without one the database keeps its own logging.
+func NewDatabaseClient(cfg Database, logger *slog.Logger, slow time.Duration) (*DatabaseClient, error) {
 	dbConn, err := gorm.Open(mysql.New(mysql.Config{
 		DSN:                       cfg.DSN(),
 		SkipInitializeWithVersion: true,
-	}), &gorm.Config{DisableAutomaticPing: true})
+	}), &gorm.Config{DisableAutomaticPing: true, Logger: db.NewLogger(logger, slow)})
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}

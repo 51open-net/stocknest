@@ -38,10 +38,10 @@ func New(cfg config.Config, _ BuildInfo, logger *slog.Logger) (app *App, err err
 		}
 	}()
 
-	cfg.Init(injector)
-	// Services resolve the logger from the injector so that every layer writes
-	// to the same configured handler and level.
+	// Services and the database resolve the logger from the injector so that
+	// every layer writes to the same configured handler and level.
 	do.ProvideValue(injector, logger)
+	cfg.Init(injector)
 	err = cfg.CheckReady(injector)
 	if err != nil {
 		return

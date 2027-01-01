@@ -40,13 +40,19 @@ type Service struct {
 	logger       *slog.Logger
 }
 
-// log returns the service logger, or the default logger when the service was
-// built without one.
-func (s *Service) log() *slog.Logger {
+// baseLogger returns the service logger, or the default logger when the
+// service was built without one.
+func (s *Service) baseLogger() *slog.Logger {
 	if s.logger == nil {
 		return slog.Default()
 	}
 	return s.logger
+}
+
+// log returns the service logger with the attributes of the current request,
+// so that a service record links to the request that caused it.
+func (s *Service) log(ctx context.Context) *slog.Logger {
+	return s.baseLogger().With(logging.ContextAttrs(ctx)...)
 }
 
 var _ market.Service = (*Service)(nil)
@@ -93,13 +99,13 @@ func (s *Service) ListStocks(ctx context.Context, req *model.ListStocksRequest) 
 	opts = append(opts, listPaging(req.Page, req.PageSize)...)
 	rows, err := s.stocks.Find(ctx, nil, opts...)
 	if err != nil {
-		return nil, 0, logging.Error(ctx, s.log(), "list stocks failed", err, "sort_by", req.SortBy)
+		return nil, 0, logging.Error(ctx, s.log(ctx), "list stocks failed", err, "sort_by", req.SortBy)
 	}
 	total := 0
 	if req.Count {
 		count, err := s.stocks.Count(ctx, nil)
 		if err != nil {
-			return nil, 0, logging.Error(ctx, s.log(), "count stocks failed", err)
+			return nil, 0, logging.Error(ctx, s.log(ctx), "count stocks failed", err)
 		}
 		total = int(count)
 	}
@@ -114,7 +120,7 @@ func (s *Service) PreviewStock(ctx context.Context, input string) (*model.Stock,
 	}
 	existing, err := s.stocks.Find(ctx, &model.StockFilter{Symbol: db.Eq(symbol)})
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "look up stock failed", err, "symbol", symbol)
+		return nil, logging.Error(ctx, s.log(ctx), "look up stock failed", err, "symbol", symbol)
 	}
 	if len(existing) > 0 {
 		return existing[0], nil
@@ -132,12 +138,12 @@ func (s *Service) AddStock(ctx context.Context, input string) (*model.Stock, err
 		return stock, err
 	}
 	if err := s.stocks.Create(ctx, stock, db.WithClauses(clause.OnConflict{DoNothing: true})); err != nil {
-		return nil, logging.Error(ctx, s.log(), "add stock failed", err, "symbol", stock.Symbol)
+		return nil, logging.Error(ctx, s.log(ctx), "add stock failed", err, "symbol", stock.Symbol)
 	}
 	if stock.ID == 0 {
 		row, err := s.stocks.FindOne(ctx, &model.StockFilter{Symbol: db.Eq(stock.Symbol)})
 		if err != nil {
-			return nil, logging.Error(ctx, s.log(), "read added stock failed", err, "symbol", stock.Symbol)
+			return nil, logging.Error(ctx, s.log(ctx), "read added stock failed", err, "symbol", stock.Symbol)
 		}
 		return row, nil
 	}
@@ -151,7 +157,7 @@ func (s *Service) DeleteStock(ctx context.Context, input string) error {
 	}
 	deleted, err := s.stocks.Delete(ctx, &model.StockFilter{Symbol: db.Eq(symbol)})
 	if err != nil {
-		return logging.Error(ctx, s.log(), "delete stock failed", err, "symbol", symbol)
+		return logging.Error(ctx, s.log(ctx), "delete stock failed", err, "symbol", symbol)
 	}
 	if deleted == 0 {
 		return market.ErrSymbol
@@ -166,7 +172,7 @@ func (s *Service) SetStockCollection(ctx context.Context, input string, enabled 
 	}
 	filter := &model.StockFilter{Symbol: db.Eq(symbol)}
 	if _, err := s.stocks.Update(ctx, filter, map[string]any{"collection_enabled": enabled}); err != nil {
-		return nil, logging.Error(ctx, s.log(), "update stock collection failed", err, "symbol", symbol)
+		return nil, logging.Error(ctx, s.log(ctx), "update stock collection failed", err, "symbol", symbol)
 	}
 	return s.findStock(ctx, symbol)
 }
@@ -177,7 +183,7 @@ func (s *Service) findStock(ctx context.Context, symbol string) (*model.Stock, e
 		return nil, market.ErrSymbol
 	}
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "find stock failed", err, "symbol", symbol)
+		return nil, logging.Error(ctx, s.log(ctx), "find stock failed", err, "symbol", symbol)
 	}
 	return stock, nil
 }
@@ -194,13 +200,13 @@ func (s *Service) ListQuotes(ctx context.Context, req *model.ListQuotesRequest) 
 	opts = append(opts, listPaging(req.Page, req.PageSize)...)
 	rows, err := s.quotes.Find(ctx, nil, opts...)
 	if err != nil {
-		return nil, 0, logging.Error(ctx, s.log(), "list quotes failed", err)
+		return nil, 0, logging.Error(ctx, s.log(ctx), "list quotes failed", err)
 	}
 	total := 0
 	if req.Count {
 		count, err := s.quotes.Count(ctx, nil, db.WithTable("market_stocks AS s"), join)
 		if err != nil {
-			return nil, 0, logging.Error(ctx, s.log(), "count quotes failed", err)
+			return nil, 0, logging.Error(ctx, s.log(ctx), "count quotes failed", err)
 		}
 		total = int(count)
 	}
@@ -210,7 +216,7 @@ func (s *Service) ListQuotes(ctx context.Context, req *model.ListQuotesRequest) 
 func (s *Service) stockForQuote(ctx context.Context, q model.Quote) (*model.Stock, error) {
 	e, err := s.exchanges.FindOne(ctx, &model.ExchangeFilter{Code: db.Eq(symbolExchange(q.Symbol))})
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "find exchange failed", err, "symbol", q.Symbol)
+		return nil, logging.Error(ctx, s.log(ctx), "find exchange failed", err, "symbol", q.Symbol)
 	}
 	return &model.Stock{CollectionEnabled: true, ExchangeID: e.ID, Symbol: q.Symbol, Name: q.Name, Currency: q.Currency}, nil
 }
@@ -231,7 +237,7 @@ func (s *Service) collectionStocks(ctx context.Context) ([]*model.Stock, error) 
 	filter := &model.StockFilter{CollectionEnabled: db.Eq(true)}
 	stocks, err := s.stocks.Find(ctx, filter, db.WithOrder("symbol", nil))
 	if err != nil {
-		return nil, logging.Error(ctx, s.log(), "list collection stocks failed", err)
+		return nil, logging.Error(ctx, s.log(ctx), "list collection stocks failed", err)
 	}
 	return stocks, nil
 }
