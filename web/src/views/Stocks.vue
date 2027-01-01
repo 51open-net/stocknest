@@ -12,6 +12,12 @@ import type { Exchange, Stock } from '../types/market'
 
 type StockSortKey = 'symbol' | 'market' | 'collection'
 type SortDirection = 'asc' | 'desc'
+const sourceLabels: Record<string, string> = {
+  eastmoney: '东方财富',
+  futu: '富途牛牛',
+  yahoo: 'Yahoo Finance',
+  tencent: '腾讯财经',
+}
 
 const stocks = ref<Stock[]>([])
 const exchanges = ref(new Map<string, Exchange>())
@@ -51,6 +57,10 @@ const bulkBusy = ref(false)
 const selectedStocks = computed(() => stocks.value.filter(stock => selectedSymbols.value.has(stock.symbol)))
 const allSelected = computed(() => stocks.value.length > 0 && selectedStocks.value.length === stocks.value.length)
 const someSelected = computed(() => selectedStocks.value.length > 0 && !allSelected.value)
+
+function sourceLabel(value: string) {
+  return sourceLabels[value] ?? value
+}
 
 function sortStocks(column: string) {
   const next: Record<string, StockSortKey> = {
@@ -265,6 +275,8 @@ onMounted(() => {
         <dt>当地时区</dt><dd>{{ selected.timeZone }}</dd>
         <dt>交易时段（当地）</dt>
         <dd><div v-for="s in selected.sessions" :key="s.open">{{ s.open }} – {{ s.close }}</div></dd>
+        <dt>主数据源</dt><dd>{{ sourceLabel(selected.primarySource || 'eastmoney') }}</dd>
+        <dt>备用数据源</dt><dd>{{ selected.backupSources?.length ? selected.backupSources.map(sourceLabel).join('、') : '未设置' }}</dd>
       </dl>
       <AppMessage v-else-if="loadingExchanges" type="loading">正在加载市场详情…</AppMessage>
       <AppMessage v-else type="error" :retry="loadExchanges">{{ exchangeError ? '无法加载市场详情' : '暂无 ' + selectedCode + ' 市场资料' }}</AppMessage>

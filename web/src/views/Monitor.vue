@@ -58,10 +58,21 @@ const jumpPage = ref<number | ''>('')
 const canJump = computed(() => typeof jumpPage.value === 'number' && Number.isInteger(jumpPage.value)
   && jumpPage.value >= 1 && jumpPage.value <= totalPages.value && jumpPage.value !== page.value)
 const failures = ['failed','stale','delayed']
+const stockStatusOrder: Record<string, number> = {
+  normal: 0,
+  closed: 1,
+  pending: 2,
+  failed: 3,
+  delayed: 4,
+  stale: 5,
+  disabled: 6,
+}
 const abnormal = computed(() => stocks.value.filter(s => failures.includes(s.status)))
 const visible = computed(() => stocks.value.filter(s =>
   (!filter.value || (filter.value === 'issues' ? failures.includes(s.status) : filter.value === s.status)) &&
-  (s.symbol + s.name).toUpperCase().includes(keyword.value.toUpperCase())))
+  (s.symbol + s.name).toUpperCase().includes(keyword.value.toUpperCase()))
+  .sort((a, b) => (stockStatusOrder[a.status] ?? stockStatusOrder.disabled - 1)
+    - (stockStatusOrder[b.status] ?? stockStatusOrder.disabled - 1) || a.symbol.localeCompare(b.symbol)))
 const schedules = computed(() => overview.value?.schedules ?? [])
 const active = computed(() => activeSchedules(schedules.value))
 const timelines = computed(() => taskTimelines(schedules.value))
@@ -131,7 +142,7 @@ async function load(target = page.value, size = pageSize.value) {
       const data = await listStockCollectionStatus()
       if (current !== generation) return
       emit('access', !!data.admin)
-      stocks.value = (data.stocks ?? []).sort((a,b) => Number(failures.includes(b.status)) - Number(failures.includes(a.status)) || a.symbol.localeCompare(b.symbol))
+      stocks.value = data.stocks ?? []
       if (section === '/monitor/overview' && data.admin) {
         const summary = await getCollectionOverview()
         if (current === generation) overview.value = summary
