@@ -6,7 +6,7 @@ function query<T>(method: string, body: object = {}) {
 }
 
 export function listTaskRuns(filters: { task: string; status: string; symbol: string; page: number; pageSize: number; start: number; end: number }) {
-  return query<{ runs?: Run[]; total?: string }>('ListTaskRuns', filters)
+  return query<{ runs?: Run[]; total?: string }>('ListTaskRuns', { ...filters, count: true })
 }
 
 export function listStockCollectionStatus(sortBy = '') {

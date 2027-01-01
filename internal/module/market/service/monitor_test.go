@@ -20,16 +20,16 @@ func TestTaskRunPagination(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		page, size    int64
+		page, size    int
 		length, first int
 	}{
-		{0, 0, 20, 39},
+		{0, 0, 40, 39},
 		{2, 10, 10, 29},
 		{2, 20, 20, 19},
 		{3, 20, 0, 0},
 		{1, 50, 40, 39},
 	} {
-		q := market.RunQuery{Task: "minutes", Page: tc.page, PageSize: tc.size}
+		q := &model.ListTaskRunsRequest{Task: "minutes", Page: tc.page, PageSize: tc.size, Count: true}
 		runs, total, err := s.ListTaskRuns(t.Context(), q)
 		if err != nil || total != 40 || len(runs) != tc.length {
 			t.Fatalf("%+v: got %d of %d, err %v", q, len(runs), total, err)
@@ -70,7 +70,7 @@ func TestMonitorRecords(t *testing.T) {
 		run.add(at, m)
 		run.end(ctx)
 	}
-	runs, total, err := s.ListTaskRuns(ctx, market.RunQuery{Task: "minutes", Symbol: stock.Symbol, Status: "success"})
+	runs, total, err := s.ListTaskRuns(ctx, &model.ListTaskRunsRequest{Task: "minutes", Symbol: stock.Symbol, Status: "success", Count: true})
 	if err != nil || len(runs) != 1 || total != 1 {
 		t.Fatalf("runs %v total %d %v", runs, total, err)
 	}
@@ -78,7 +78,7 @@ func TestMonitorRecords(t *testing.T) {
 	if err != nil || len(items) != 1 || items[0].Status != "fallback_success" || items[0].Fallback == "" {
 		t.Fatalf("items %v %v", items, err)
 	}
-	rows, err := s.StockStatus(ctx, "")
+	rows, _, err := s.StockStatus(ctx, &model.ListStockCollectionStatusRequest{})
 	if err != nil || len(rows) != 1 || !rows[0].CollectionEnabled || rows[0].Status == "disabled" || rows[0].Failures != 1 || rows[0].Latest != now.UnixMilli() ||
 		rows[0].Success != now.Add(-3*time.Minute).UnixMilli()+123 || rows[0].Attempt != now.Add(-2*time.Minute).UnixMilli()+123 {
 		t.Fatalf("stats %+v %v", rows, err)
@@ -86,7 +86,7 @@ func TestMonitorRecords(t *testing.T) {
 	if _, err := s.SetStockCollection(ctx, stock.Symbol, false); err != nil {
 		t.Fatal(err)
 	}
-	if other, err := s.StockStatus(ctx, ""); err != nil || len(other) != 1 || other[0].Status != "disabled" || other[0].Latest != now.UnixMilli() {
+	if other, _, err := s.StockStatus(ctx, &model.ListStockCollectionStatusRequest{}); err != nil || len(other) != 1 || other[0].Status != "disabled" || other[0].Latest != now.UnixMilli() {
 		t.Fatalf("other %v %v", other, err)
 	}
 	orphan := &model.TaskRun{Status: "running", Started: now.Add(-5 * time.Minute), Instance: "dead"}
@@ -157,7 +157,7 @@ func TestStockStatusOrder(t *testing.T) {
 		{"failures desc", "-failures", []string{"SH.600519", "SZ.000001", "US.AAPL", "HK.00700"}},
 		{"multiple", "failures,-symbol", []string{"HK.00700", "US.AAPL", "SZ.000001", "SH.600519"}},
 	} {
-		sort, err := market.ParseSort(tc.sortBy, market.SortSymbol, market.SortStatus, market.SortAttempt, market.SortSuccess, market.SortLatest, market.SortFailures)
+		sort, err := market.ParseSort(tc.sortBy, market.StatusSortFields...)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
@@ -176,7 +176,7 @@ func TestStockStatusOrder(t *testing.T) {
 func TestStockStatusRejectsUnknownSort(t *testing.T) {
 	s, _ := testService(t)
 	for _, invalid := range []string{"price", "symbol,-symbol"} {
-		if _, err := s.StockStatus(t.Context(), invalid); !errors.Is(err, market.ErrSort) {
+		if _, _, err := s.StockStatus(t.Context(), &model.ListStockCollectionStatusRequest{SortBy: invalid}); !errors.Is(err, market.ErrSort) {
 			t.Fatalf("accepted %q", invalid)
 		}
 	}

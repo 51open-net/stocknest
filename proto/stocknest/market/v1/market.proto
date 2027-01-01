@@ -34,9 +34,13 @@ message ListStocksRequest {
   // "-" orders descending. Supported fields: symbol, market, collection.
   // Empty keeps the default order.
   string sort_by = 1;
+  // Count asks the service to report the total number of matching rows.
+  bool count = 2;
 }
 message ListStocksResponse {
   repeated Stock stocks = 1;
+  // Total is the number of matching rows, reported when the request asks for it.
+  int32 total = 2;
 }
 
 message Stock {
@@ -118,9 +122,14 @@ message SetStockCollectionRequest {
   optional bool enabled = 2;
 }
 
-message ListQuotesRequest {}
+message ListQuotesRequest {
+  // Count asks the service to report the total number of matching rows.
+  bool count = 1;
+}
 message ListQuotesResponse {
   repeated Quote quotes = 1;
+  // Total is the number of matching rows, reported when the request asks for it.
+  int32 total = 2;
 }
 
 message Quote {
@@ -171,9 +180,14 @@ message SetTradingHoursResponse {
   repeated string backup_sources = 6;
 }
 
-message ListExchangesRequest {}
+message ListExchangesRequest {
+  // Count asks the service to report the total number of matching rows.
+  bool count = 1;
+}
 message ListExchangesResponse {
   repeated Exchange exchanges = 1;
+  // Total is the number of matching rows, reported when the request asks for it.
+  int32 total = 2;
 }
 
 message AddExchangeRequest {
@@ -214,6 +228,8 @@ message ListTaskRunsRequest {
   int64 end = 5;
   int32 page = 6;
   int32 page_size = 7;
+  // Count asks the service to report the total number of matching rows.
+  bool count = 8;
 }
 message ListTaskRunsResponse {
   repeated TaskRun runs = 1;
@@ -260,10 +276,14 @@ message ListStockCollectionStatusRequest {
   // orders descending. Supported fields: symbol, status, attempt, success,
   // latest, failures. Empty orders by status severity.
   string sort_by = 1;
+  // Count asks the service to report the total number of matching rows.
+  bool count = 2;
 }
 message ListStockCollectionStatusResponse {
   bool admin = 1;
   repeated StockCollectionStatus stocks = 2;
+  // Total is the number of matching rows, reported when the request asks for it.
+  int32 total = 3;
 }
 message StockCollectionStatus {
   string symbol = 1;

@@ -71,7 +71,7 @@ func settleDay(tx market.KLineTx, day market.TradingDay, touched map[time.Time]b
 	if err != nil {
 		return err
 	}
-	hours := make(map[time.Time]model.HourKLine, len(existing))
+	hours := make(map[time.Time]*model.HourKLine, len(existing))
 	for _, h := range existing {
 		h.ID = 0
 		hours[h.OpenTime] = h
@@ -90,8 +90,8 @@ func settleDay(tx market.KLineTx, day market.TradingDay, touched map[time.Time]b
 		return nil
 	}
 
-	var changed []model.HourKLine
-	add := func(h model.HourKLine) {
+	var changed []*model.HourKLine
+	add := func(h *model.HourKLine) {
 		if old, ok := hours[h.OpenTime]; ok && reflect.DeepEqual(old, h) {
 			return
 		}
@@ -124,7 +124,7 @@ func settleDay(tx market.KLineTx, day market.TradingDay, touched map[time.Time]b
 			if err != nil {
 				return err
 			}
-			add(model.HourKLine(line))
+			add((*model.HourKLine)(line))
 		}
 	}
 	if len(changed) > 0 {
@@ -141,32 +141,33 @@ func settleDay(tx market.KLineTx, day market.TradingDay, touched map[time.Time]b
 	if err != nil {
 		return err
 	}
-	daily := model.DayKLine(line)
+	daily := model.DayKLine(*line)
 	return tx.SaveDay(&daily)
 }
 
-func sortHours(hours []model.HourKLine) {
-	slices.SortFunc(hours, func(a, b model.HourKLine) int { return a.OpenTime.Compare(b.OpenTime) })
+func sortHours(hours []*model.HourKLine) {
+	slices.SortFunc(hours, func(a, b *model.HourKLine) int { return a.OpenTime.Compare(b.OpenTime) })
 }
 
 // Aggregate expects one trading day's minutes in ascending time order.
-func (KLineAggregator) Aggregate(day market.TradingDay, minutes []model.MinuteKLine) ([]model.HourKLine, model.DayKLine, error) {
+func (KLineAggregator) Aggregate(day market.TradingDay, minutes []*model.MinuteKLine) ([]*model.HourKLine, *model.DayKLine, error) {
 	if len(minutes) == 0 {
-		return nil, model.DayKLine{}, fmt.Errorf("missing minutes for stock %d starting at %s", day.StockID, day.Start)
+		return nil, nil, fmt.Errorf("missing minutes for stock %d starting at %s", day.StockID, day.Start)
 	}
 	hours, err := hourlyLines(minutes)
 	if err != nil {
-		return nil, model.DayKLine{}, err
+		return nil, nil, err
 	}
 	daily, err := aggregate(hours, day.Start)
 	if err != nil {
-		return nil, model.DayKLine{}, err
+		return nil, nil, err
 	}
-	return hours, model.DayKLine(daily), nil
+	line := model.DayKLine(*daily)
+	return hours, &line, nil
 }
 
-func hourlyLines(minutes []model.MinuteKLine) ([]model.HourKLine, error) {
-	var hours []model.HourKLine
+func hourlyLines(minutes []*model.MinuteKLine) ([]*model.HourKLine, error) {
+	var hours []*model.HourKLine
 	for len(minutes) > 0 {
 		start := minutes[0].OpenTime.Truncate(time.Hour)
 		next := start.Add(time.Hour)
@@ -178,7 +179,7 @@ func hourlyLines(minutes []model.MinuteKLine) ([]model.HourKLine, error) {
 		if err != nil {
 			return nil, err
 		}
-		hours = append(hours, model.HourKLine(line))
+		hours = append(hours, (*model.HourKLine)(line))
 		minutes = minutes[n:]
 	}
 	return hours, nil
@@ -186,15 +187,15 @@ func hourlyLines(minutes []model.MinuteKLine) ([]model.HourKLine, error) {
 
 // Rows are nonempty and ordered. Unknown extrema stay unknown when a minute
 // only has a close price.
-func aggregate[T model.MinuteKLine | model.HourKLine](rows []T, start time.Time) (model.MinuteKLine, error) {
-	line := model.MinuteKLine(rows[0])
+func aggregate[T model.MinuteKLine | model.HourKLine](rows []*T, start time.Time) (*model.MinuteKLine, error) {
+	line := model.MinuteKLine(*rows[0])
 	line.ID = 0
 	line.OpenTime = start
 	for _, raw := range rows[1:] {
-		row := model.MinuteKLine(raw)
+		row := model.MinuteKLine(*raw)
 		line.Close = row.Close
 		if row.Volume > math.MaxInt64-line.Volume {
-			return line, fmt.Errorf("volume overflow for stock %d at %s", line.StockID, start)
+			return &line, fmt.Errorf("volume overflow for stock %d at %s", line.StockID, start)
 		}
 		line.Volume += row.Volume
 		if line.Source != row.Source {
@@ -203,7 +204,7 @@ func aggregate[T model.MinuteKLine | model.HourKLine](rows []T, start time.Time)
 		line.High = extreme(line.High, row.High, 1)
 		line.Low = extreme(line.Low, row.Low, -1)
 	}
-	return line, nil
+	return &line, nil
 }
 
 func extreme(a, b *string, direction int) *string {

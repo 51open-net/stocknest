@@ -12,11 +12,37 @@ import (
 	"github.com/51open-net/stocknest/pkg/db"
 )
 
-func (s *Service) ListTaskRuns(ctx context.Context, q market.RunQuery) ([]*model.TaskRun, int64, error) {
-	if q.PageSize == 0 {
-		q.PageSize = 20
+// ListTaskRuns returns the execution records that match the request.
+func (s *Service) ListTaskRuns(ctx context.Context, req *model.ListTaskRunsRequest) ([]*model.TaskRun, int, error) {
+	filter := &model.TaskRunFilter{
+		Task:   db.Eq(req.Task, db.OmitIfZero[string]()),
+		Status: db.Eq(req.Status, db.OmitIfZero[string]()),
 	}
-	return s.runs.List(ctx, q)
+	var opts []db.Option
+	if req.Start > 0 {
+		filter.Started = db.Gte(model.TaskDateTime(time.UnixMilli(req.Start)))
+	}
+	if req.End > 0 {
+		opts = append(opts, db.WithWhere("started < ?", model.TaskDateTime(time.UnixMilli(req.End))))
+	}
+	if req.Symbol != "" {
+		opts = append(opts, db.WithWhere("EXISTS (SELECT 1 FROM market_task_items i WHERE i.run_id = market_task_runs.id AND i.symbol = ?)", req.Symbol))
+	}
+	total := 0
+	if req.Count {
+		count, err := s.runs.Count(ctx, filter, opts...)
+		if err != nil {
+			return nil, 0, err
+		}
+		total = int(count)
+	}
+	opts = append(opts, db.WithOrder("-started,-id", nil))
+	opts = append(opts, listPaging(req.Page, req.PageSize)...)
+	runs, err := s.runs.Find(ctx, filter, opts...)
+	if err != nil {
+		return nil, 0, err
+	}
+	return runs, total, nil
 }
 func (s *Service) GetTaskRun(ctx context.Context, id int64) (*model.TaskRun, []*model.TaskItem, error) {
 	row, err := s.runs.FindOneByID(ctx, id)
@@ -145,19 +171,19 @@ var statusSeverity = map[string]int{
 }
 
 // StockStatus returns the collection state of every stock in the order
-// selected by sortBy. The default order lists healthy stocks first.
-func (s *Service) StockStatus(ctx context.Context, sortBy string) ([]market.StockStatus, error) {
-	sort, err := market.ParseSort(sortBy, market.SortSymbol, market.SortStatus, market.SortAttempt, market.SortSuccess, market.SortLatest, market.SortFailures)
+// selected by the request. The default order lists healthy stocks first.
+func (s *Service) StockStatus(ctx context.Context, req *model.ListStockCollectionStatusRequest) ([]market.StockStatus, int, error) {
+	sort, err := market.ParseSort(req.SortBy, market.StatusSortFields...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	hours, err := s.schedules(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	rows, err := s.items.StockStats(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	now := time.Now()
 	for i := range rows {
@@ -173,7 +199,8 @@ func (s *Service) StockStatus(ctx context.Context, sortBy string) ([]market.Stoc
 		}
 	}
 	sortStockStatus(rows, sort)
-	return rows, nil
+	total := len(rows)
+	return pageRows(rows, req.Page, req.PageSize), total, nil
 }
 
 // sortStockStatus orders rows by the requested fields and breaks ties by symbol.
@@ -192,22 +219,25 @@ func sortStockStatus(rows []market.StockStatus, sort market.Sort) {
 	})
 }
 
+// statusComparators ranks two rows for each sortable collection status field.
+var statusComparators = map[string]func(a, b market.StockStatus) int{
+	"symbol":   func(a, b market.StockStatus) int { return strings.Compare(a.Symbol, b.Symbol) },
+	"attempt":  func(a, b market.StockStatus) int { return cmp.Compare(a.Attempt, b.Attempt) },
+	"success":  func(a, b market.StockStatus) int { return cmp.Compare(a.Success, b.Success) },
+	"latest":   func(a, b market.StockStatus) int { return cmp.Compare(a.Latest, b.Latest) },
+	"failures": func(a, b market.StockStatus) int { return cmp.Compare(a.Failures, b.Failures) },
+	"status": func(a, b market.StockStatus) int {
+		return cmp.Compare(statusSeverity[a.Status], statusSeverity[b.Status])
+	},
+}
+
 // compareStockStatus ranks two rows by one sort field.
 func compareStockStatus(a, b market.StockStatus, field string) int {
-	switch field {
-	case market.SortSymbol:
-		return strings.Compare(a.Symbol, b.Symbol)
-	case market.SortAttempt:
-		return cmp.Compare(a.Attempt, b.Attempt)
-	case market.SortSuccess:
-		return cmp.Compare(a.Success, b.Success)
-	case market.SortLatest:
-		return cmp.Compare(a.Latest, b.Latest)
-	case market.SortFailures:
-		return cmp.Compare(a.Failures, b.Failures)
-	default:
-		return cmp.Compare(statusSeverity[a.Status], statusSeverity[b.Status])
+	compare, ok := statusComparators[field]
+	if !ok {
+		compare = statusComparators["status"]
 	}
+	return compare(a, b)
 }
 
 func (h schedule) freshness(now time.Time, row market.StockStatus, delay, stale int) string {

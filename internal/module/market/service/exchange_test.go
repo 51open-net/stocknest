@@ -39,7 +39,7 @@ func TestExchangeSettings(t *testing.T) {
 	if _, err := s.SetExchangeSettings(ctx, "SH", sessions, "tencent", []string{"eastmoney", "yahoo"}); err != nil {
 		t.Fatal(err)
 	}
-	configured, err := s.ListExchanges(ctx)
+	configured, _, err := s.ListExchanges(ctx, &model.ListExchangesRequest{})
 	var sh *model.Exchange
 	for _, row := range configured {
 		if row.Code == "SH" {
@@ -67,7 +67,7 @@ func TestExchangeSettings(t *testing.T) {
 	if err := dao.Migrate(conn); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := s.ListExchanges(ctx)
+	rows, _, err := s.ListExchanges(ctx, &model.ListExchangesRequest{})
 	if err != nil || len(rows) != 5 {
 		t.Fatalf("exchanges: %v %v", rows, err)
 	}

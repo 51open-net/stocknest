@@ -62,7 +62,7 @@ func (s *Service) Login(ctx context.Context, username, password string) (user.Se
 	if err := s.sessions.Create(ctx, &model.Session{UserID: stored.ID, SessionID: token, ExpiresAt: expiresAt}); err != nil {
 		return user.Session{}, fmt.Errorf("store session: %w", err)
 	}
-	return user.Session{ID: token, User: *stored, ExpiresAt: expiresAt}, nil
+	return user.Session{ID: token, User: stored, ExpiresAt: expiresAt}, nil
 }
 
 func (s *Service) Current(ctx context.Context, sessionID string) (user.Session, error) {
@@ -81,7 +81,7 @@ func (s *Service) Current(ctx context.Context, sessionID string) (user.Session, 
 	if err != nil || account == nil || account.Status != "enabled" {
 		return user.Session{}, user.ErrInvalidSession
 	}
-	return user.Session{ID: stored.SessionID, User: *account, ExpiresAt: stored.ExpiresAt}, nil
+	return user.Session{ID: stored.SessionID, User: account, ExpiresAt: stored.ExpiresAt}, nil
 }
 
 func (s *Service) Logout(ctx context.Context, sessionID string) error {

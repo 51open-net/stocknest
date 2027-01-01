@@ -31,15 +31,15 @@ func tradingSessions(rows []*marketv1.TradingSession) []model.TradingSession {
 	return sessions
 }
 
-func (s *MarketService) ListExchanges(ctx context.Context, _ *marketv1.ListExchangesRequest) (*marketv1.ListExchangesResponse, error) {
+func (s *MarketService) ListExchanges(ctx context.Context, req *marketv1.ListExchangesRequest) (*marketv1.ListExchangesResponse, error) {
 	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	rows, err := s.market.ListExchanges(ctx)
+	rows, total, err := s.market.ListExchanges(ctx, &model.ListExchangesRequest{Count: req.GetCount()})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载交易市场，请稍后重试")
 	}
-	out := &marketv1.ListExchangesResponse{}
+	out := &marketv1.ListExchangesResponse{Total: int32(total)}
 	for _, e := range rows {
 		out.Exchanges = append(out.Exchanges, exchangeMessage(e))
 	}

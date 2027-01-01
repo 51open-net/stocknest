@@ -3,7 +3,6 @@ package dao
 import (
 	"context"
 
-	"github.com/samber/lo"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -28,13 +27,3 @@ func (d *quoteDAO) SaveQuotes(ctx context.Context, quotes []model.Quote) error {
 }
 
 func omitID(tx *gorm.DB) *gorm.DB { return tx.Omit("ID") }
-
-func (d *quoteDAO) Latest(ctx context.Context) ([]model.Quote, error) {
-	rows, err := d.Find(ctx, nil,
-		db.WithTable("market_stocks AS s"), db.WithField("q.*"),
-		db.WithJoin(`JOIN market_quotes AS q ON q.symbol = s.symbol AND q.open_time = (
-			SELECT MAX(h.open_time) FROM market_quotes AS h WHERE h.symbol = s.symbol
-		)`),
-		db.WithOrder("-s.created_at,s.symbol", nil))
-	return lo.FromSlicePtr(rows), err
-}

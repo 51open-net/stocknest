@@ -9,7 +9,7 @@ import (
 
 func TestAggregateUSMinutes(t *testing.T) {
 	aggregator := KLineAggregator{}
-	rows := []model.MinuteKLine{
+	rows := []*model.MinuteKLine{
 		{ID: 1, StockID: 7, OpenTime: time.Date(2025, 7, 7, 23, 59, 0, 0, beijing), Close: "120", Volume: 3},
 		{ID: 2, StockID: 7, OpenTime: time.Date(2025, 7, 8, 0, 0, 0, 0, beijing), Close: "121", Volume: 4},
 	}

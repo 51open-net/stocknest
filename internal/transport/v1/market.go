@@ -85,11 +85,11 @@ func (s *MarketService) ListStocks(ctx context.Context, req *marketv1.ListStocks
 	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	stocks, err := s.market.ListStocks(ctx, market.ListStocksRequest{SortBy: req.GetSortBy()})
+	stocks, total, err := s.market.ListStocks(ctx, &model.ListStocksRequest{SortBy: req.GetSortBy(), Count: req.GetCount()})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载股票库，请稍后重试")
 	}
-	out := &marketv1.ListStocksResponse{}
+	out := &marketv1.ListStocksResponse{Total: int32(total)}
 	for _, stock := range stocks {
 		out.Stocks = append(out.Stocks, stockMessage(stock))
 	}
@@ -113,15 +113,15 @@ func (s *MarketService) SetStockCollection(ctx context.Context, req *marketv1.Se
 	return stockMessage(stock), nil
 }
 
-func (s *MarketService) ListQuotes(ctx context.Context, _ *marketv1.ListQuotesRequest) (*marketv1.ListQuotesResponse, error) {
+func (s *MarketService) ListQuotes(ctx context.Context, req *marketv1.ListQuotesRequest) (*marketv1.ListQuotesResponse, error) {
 	if _, err := currentUserID(ctx, s.users); err != nil {
 		return nil, err
 	}
-	quotes, err := s.latestQuotes(ctx)
+	quotes, total, err := s.latestQuotes(ctx, req.GetCount())
 	if err != nil {
 		return nil, err
 	}
-	return &marketv1.ListQuotesResponse{Quotes: quotes}, nil
+	return &marketv1.ListQuotesResponse{Quotes: quotes, Total: int32(total)}, nil
 }
 
 func (s *MarketService) GetMinutes(ctx context.Context, req *marketv1.GetMinutesRequest) (*marketv1.GetMinutesResponse, error) {
@@ -149,10 +149,12 @@ func (s *MarketService) GetKLines(ctx context.Context, req *marketv1.GetKLinesRe
 	}
 	out := &marketv1.GetKLinesResponse{}
 	for _, h := range lines.Hours {
-		out.Hours = append(out.Hours, klineMessage(model.MinuteKLine(h)))
+		line := model.MinuteKLine(*h)
+		out.Hours = append(out.Hours, klineMessage(&line))
 	}
 	if lines.Day != nil {
-		out.Day = klineMessage(model.MinuteKLine(*lines.Day))
+		line := model.MinuteKLine(*lines.Day)
+		out.Day = klineMessage(&line)
 	}
 	return out, nil
 }
@@ -205,7 +207,7 @@ func klineError(err error) error {
 	}
 }
 
-func klineMessage(row model.MinuteKLine) *marketv1.KLine {
+func klineMessage(row *model.MinuteKLine) *marketv1.KLine {
 	line := &marketv1.KLine{OpenTime: row.OpenTime.UTC().Format(time.RFC3339), Close: row.Close, Volume: row.Volume, Source: row.Source, Provisional: row.ID == 0}
 	if row.Open != nil {
 		line.Open = *row.Open
@@ -230,10 +232,10 @@ func stockError(err error, fallback string) error {
 	}
 }
 
-func (s *MarketService) latestQuotes(ctx context.Context) ([]*marketv1.Quote, error) {
-	rows, err := s.market.ListQuotes(ctx)
+func (s *MarketService) latestQuotes(ctx context.Context, count bool) ([]*marketv1.Quote, int, error) {
+	rows, total, err := s.market.ListQuotes(ctx, &model.ListQuotesRequest{Count: count})
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "无法加载行情，请稍后重试")
+		return nil, 0, connect.NewError(connect.CodeInternal, "无法加载行情，请稍后重试")
 	}
 	result := make([]*marketv1.Quote, 0, len(rows))
 	for _, q := range rows {
@@ -244,5 +246,5 @@ func (s *MarketService) latestQuotes(ctx context.Context) ([]*marketv1.Quote, er
 			QuotedAt: q.OpenTime.In(model.ExchangeZone(q.Currency)).Format(time.RFC3339),
 		})
 	}
-	return result, nil
+	return result, total, nil
 }

@@ -53,10 +53,6 @@ func (d *minuteKLineDAO) WithKLines(ctx context.Context, write bool, fn func(mar
 	return d.Transaction(ctx, func(tx *gorm.DB) error { return fn(klineTx{tx, write}) })
 }
 
-func (d *minuteKLineDAO) MinuteStocks(ctx context.Context) ([]*model.Stock, error) {
-	return NewStockDao(d.conn).Find(ctx, nil, db.WithWhere("id IN (SELECT stock_id FROM market_kline_minute)"))
-}
-
 // SUBSTR operates on UTC DATETIME text in both MySQL and SQLite.
 func (d *minuteKLineDAO) MinuteHours(ctx context.Context, stockID int64, since time.Time) ([]time.Time, error) {
 	q := d.conn.WithContext(ctx).Model(&model.MinuteKLine{}).Where("stock_id = ?", stockID)
@@ -90,14 +86,12 @@ func findKLines[T schema.Tabler](t klineTx, stockID int64, start, end time.Time,
 	return db.NewBaseDAO[T, model.KLineFilter](t.tx).Find(t.tx.Statement.Context, filter, opts...)
 }
 
-func (t klineTx) Minutes(stockID int64, start, end time.Time) ([]model.MinuteKLine, error) {
-	rows, err := findKLines[model.MinuteKLine](t, stockID, start, end)
-	return lo.FromSlicePtr(rows), err
+func (t klineTx) Minutes(stockID int64, start, end time.Time) ([]*model.MinuteKLine, error) {
+	return findKLines[model.MinuteKLine](t, stockID, start, end)
 }
 
-func (t klineTx) Hours(day market.TradingDay) ([]model.HourKLine, error) {
-	rows, err := findKLines[model.HourKLine](t, day.StockID, day.Start, day.End)
-	return lo.FromSlicePtr(rows), err
+func (t klineTx) Hours(day market.TradingDay) ([]*model.HourKLine, error) {
+	return findKLines[model.HourKLine](t, day.StockID, day.Start, day.End)
 }
 
 func (t klineTx) Day(day market.TradingDay) (*model.DayKLine, error) {
@@ -115,8 +109,8 @@ func aggregateUpsert() db.Option {
 	})
 }
 
-func (t klineTx) SaveHours(rows []model.HourKLine) error {
-	return NewHourKLineDao(t.tx).CreateInBatches(t.tx.Statement.Context, rows, 100, aggregateUpsert())
+func (t klineTx) SaveHours(rows []*model.HourKLine) error {
+	return NewHourKLineDao(t.tx).CreateInBatches(t.tx.Statement.Context, lo.FromSlicePtr(rows), 100, aggregateUpsert())
 }
 
 func (t klineTx) SaveDay(row *model.DayKLine) error {

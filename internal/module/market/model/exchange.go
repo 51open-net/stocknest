@@ -31,3 +31,13 @@ type ExchangeFilter struct {
 	ID   db.F[int64]
 	Code db.F[string]
 }
+
+// ListExchangesRequest selects the exchange rows to return.
+type ListExchangesRequest struct {
+	// Count asks for the total number of matching rows.
+	Count bool
+	// Page and PageSize select a page of rows. A PageSize of zero returns
+	// every matching row.
+	Page     int
+	PageSize int
+}

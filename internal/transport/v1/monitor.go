@@ -18,7 +18,7 @@ func (s *MarketService) monitorUser(ctx context.Context, requireAdmin bool) (int
 		return 0, false, connect.NewError(connect.CodeUnauthenticated, "请先登录")
 	}
 	session, err := s.users.Current(ctx, token)
-	if err != nil || session.User.ID <= 0 {
+	if err != nil || session.User == nil || session.User.ID <= 0 {
 		return 0, false, connect.NewError(connect.CodeUnauthenticated, "登录已失效")
 	}
 	admin := session.User.Username != "" && slices.Contains(s.monitorAdmins, session.User.Username)
@@ -68,14 +68,18 @@ func (s *MarketService) ListTaskRuns(ctx context.Context, req *marketv1.ListTask
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, "每页条数应为 10、20 或 50")
 	}
-	runs, total, err := s.market.ListTaskRuns(ctx, market.RunQuery{
+	pageSize := int(req.GetPageSize())
+	if pageSize == 0 {
+		pageSize = 20
+	}
+	runs, total, err := s.market.ListTaskRuns(ctx, &model.ListTaskRunsRequest{
 		Task: req.Task, Status: req.Status, Symbol: req.Symbol, Start: req.Start, End: req.End,
-		Page: int64(req.Page), PageSize: int64(req.PageSize),
+		Page: int(req.Page), PageSize: pageSize, Count: req.GetCount(),
 	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法查询执行记录")
 	}
-	out := &marketv1.ListTaskRunsResponse{Total: total}
+	out := &marketv1.ListTaskRunsResponse{Total: int64(total)}
 	for _, r := range runs {
 		out.Runs = append(out.Runs, taskMessage(r))
 	}
@@ -108,14 +112,14 @@ func (s *MarketService) ListStockCollectionStatus(ctx context.Context, req *mark
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.market.StockStatus(ctx, req.GetSortBy())
+	rows, total, err := s.market.StockStatus(ctx, &model.ListStockCollectionStatusRequest{SortBy: req.GetSortBy(), Count: req.GetCount()})
 	if errors.Is(err, market.ErrSort) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "不支持的排序字段")
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "无法加载股票采集状态")
 	}
-	out := &marketv1.ListStockCollectionStatusResponse{Admin: admin}
+	out := &marketv1.ListStockCollectionStatusResponse{Admin: admin, Total: int32(total)}
 	for _, r := range rows {
 		out.Stocks = append(out.Stocks, &marketv1.StockCollectionStatus{Symbol: r.Symbol, Name: r.Name, Status: r.Status, Attempt: r.Attempt, Success: r.Success, Latest: r.Latest, Failures: int32(r.Failures)})
 	}

@@ -25,6 +25,33 @@ func (Stock) TableName() string { return "market_stocks" }
 // schema.
 var StockSortFields = []string{"symbol", "market", "collection"}
 
+// ListStocksRequest selects the catalog rows to return.
+type ListStocksRequest struct {
+	// SortBy is a comma-separated field list such as "collection,-market".
+	// A leading "-" orders descending and unsupported fields are ignored.
+	SortBy string
+	// Count asks for the total number of matching rows.
+	Count bool
+	// Page and PageSize select a page of rows. A PageSize of zero returns
+	// every matching row.
+	Page     int
+	PageSize int
+}
+
+// ListStockCollectionStatusRequest selects the collection status rows to
+// return.
+type ListStockCollectionStatusRequest struct {
+	// SortBy is a comma-separated field list such as "status,-latest". A
+	// leading "-" orders descending and unsupported fields are ignored.
+	SortBy string
+	// Count asks for the total number of matching rows.
+	Count bool
+	// Page and PageSize select a page of rows. A PageSize of zero returns
+	// every matching row.
+	Page     int
+	PageSize int
+}
+
 type StockFilter struct {
 	ID                db.F[int64]
 	ExchangeID        db.F[int64]

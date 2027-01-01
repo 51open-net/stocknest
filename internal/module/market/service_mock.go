@@ -149,10 +149,10 @@ func (mr *MockServiceMockRecorder) GetKLines(ctx, symbol, date interface{}) *gom
 }
 
 // GetMinutes mocks base method.
-func (m *MockService) GetMinutes(ctx context.Context, symbol, date string) ([]model.MinuteKLine, error) {
+func (m *MockService) GetMinutes(ctx context.Context, symbol, date string) ([]*model.MinuteKLine, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetMinutes", ctx, symbol, date)
-	ret0, _ := ret[0].([]model.MinuteKLine)
+	ret0, _ := ret[0].([]*model.MinuteKLine)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -180,42 +180,45 @@ func (mr *MockServiceMockRecorder) GetTaskRun(arg0, arg1 interface{}) *gomock.Ca
 }
 
 // ListExchanges mocks base method.
-func (m *MockService) ListExchanges(ctx context.Context) ([]*model.Exchange, error) {
+func (m *MockService) ListExchanges(ctx context.Context, req *model.ListExchangesRequest) ([]*model.Exchange, int, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListExchanges", ctx)
+	ret := m.ctrl.Call(m, "ListExchanges", ctx, req)
 	ret0, _ := ret[0].([]*model.Exchange)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // ListExchanges indicates an expected call of ListExchanges.
-func (mr *MockServiceMockRecorder) ListExchanges(ctx interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) ListExchanges(ctx, req interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListExchanges", reflect.TypeOf((*MockService)(nil).ListExchanges), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListExchanges", reflect.TypeOf((*MockService)(nil).ListExchanges), ctx, req)
 }
 
 // ListQuotes mocks base method.
-func (m *MockService) ListQuotes(ctx context.Context) ([]model.Quote, error) {
+func (m *MockService) ListQuotes(ctx context.Context, req *model.ListQuotesRequest) ([]*model.Quote, int, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListQuotes", ctx)
-	ret0, _ := ret[0].([]model.Quote)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret := m.ctrl.Call(m, "ListQuotes", ctx, req)
+	ret0, _ := ret[0].([]*model.Quote)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // ListQuotes indicates an expected call of ListQuotes.
-func (mr *MockServiceMockRecorder) ListQuotes(ctx interface{}) *gomock.Call {
+func (mr *MockServiceMockRecorder) ListQuotes(ctx, req interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListQuotes", reflect.TypeOf((*MockService)(nil).ListQuotes), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListQuotes", reflect.TypeOf((*MockService)(nil).ListQuotes), ctx, req)
 }
 
 // ListStocks mocks base method.
-func (m *MockService) ListStocks(ctx context.Context, req ListStocksRequest) ([]*model.Stock, error) {
+func (m *MockService) ListStocks(ctx context.Context, req *model.ListStocksRequest) ([]*model.Stock, int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListStocks", ctx, req)
 	ret0, _ := ret[0].([]*model.Stock)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // ListStocks indicates an expected call of ListStocks.
@@ -225,11 +228,11 @@ func (mr *MockServiceMockRecorder) ListStocks(ctx, req interface{}) *gomock.Call
 }
 
 // ListTaskRuns mocks base method.
-func (m *MockService) ListTaskRuns(arg0 context.Context, arg1 RunQuery) ([]*model.TaskRun, int64, error) {
+func (m *MockService) ListTaskRuns(arg0 context.Context, arg1 *model.ListTaskRunsRequest) ([]*model.TaskRun, int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListTaskRuns", arg0, arg1)
 	ret0, _ := ret[0].([]*model.TaskRun)
-	ret1, _ := ret[1].(int64)
+	ret1, _ := ret[1].(int)
 	ret2, _ := ret[2].(error)
 	return ret0, ret1, ret2
 }
@@ -367,12 +370,13 @@ func (mr *MockServiceMockRecorder) SetTradingHours(ctx, code, sessions interface
 }
 
 // StockStatus mocks base method.
-func (m *MockService) StockStatus(arg0 context.Context, arg1 string) ([]StockStatus, error) {
+func (m *MockService) StockStatus(arg0 context.Context, arg1 *model.ListStockCollectionStatusRequest) ([]StockStatus, int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "StockStatus", arg0, arg1)
 	ret0, _ := ret[0].([]StockStatus)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // StockStatus indicates an expected call of StockStatus.

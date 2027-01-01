@@ -110,7 +110,7 @@ func TestStockCatalog(t *testing.T) {
 			t.Fatalf("add: %+v, %v", stock, err)
 		}
 	}
-	rows, err := s.ListStocks(ctx, market.ListStocksRequest{})
+	rows, _, err := s.ListStocks(ctx, &model.ListStocksRequest{})
 	if err != nil || len(rows) != 1 || rows[0].Symbol != "HK.00700" || pulls != 2 {
 		t.Fatalf("list: %+v, %v, pulls=%d", rows, err, pulls)
 	}
@@ -205,7 +205,7 @@ func TestBadQuotes(t *testing.T) {
 			t.Errorf("accepted %q", invalid)
 		}
 	}
-	symbols, err := s.ListStocks(ctx, market.ListStocksRequest{})
+	symbols, _, err := s.ListStocks(ctx, &model.ListStocksRequest{})
 	if err != nil || len(symbols) != 0 {
 		t.Fatalf("bad stock %v %v", symbols, err)
 	}
@@ -246,7 +246,7 @@ func TestTencentLive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rows, err := s.ListQuotes(ctx)
+	rows, _, err := s.ListQuotes(ctx, &model.ListQuotesRequest{})
 	if err != nil || len(rows) != len(symbols) {
 		t.Fatalf("quotes %v %v", rows, err)
 	}
@@ -309,7 +309,7 @@ func TestListStocksOrder(t *testing.T) {
 		{"unsupported field", "symbol,price", [][]string{{"HK.00700"}, {"SH.600519"}, {"US.AAPL"}}},
 		{"unsupported field desc", "-price,-symbol", [][]string{{"US.AAPL"}, {"SH.600519"}, {"HK.00700"}}},
 	} {
-		rows, err := s.ListStocks(ctx, market.ListStocksRequest{SortBy: tc.sortBy})
+		rows, _, err := s.ListStocks(ctx, &model.ListStocksRequest{SortBy: tc.sortBy})
 		if err != nil || len(rows) != 3 {
 			t.Fatalf("%s: %v %v", tc.name, rows, err)
 		}
@@ -317,7 +317,7 @@ func TestListStocksOrder(t *testing.T) {
 	}
 	// Without a supported field the database returns the rows in its own order.
 	for _, sortBy := range []string{"", "price"} {
-		if rows, err := s.ListStocks(ctx, market.ListStocksRequest{SortBy: sortBy}); err != nil || len(rows) != 3 {
+		if rows, _, err := s.ListStocks(ctx, &model.ListStocksRequest{SortBy: sortBy}); err != nil || len(rows) != 3 {
 			t.Fatalf("%q: %v %v", sortBy, rows, err)
 		}
 	}
@@ -359,5 +359,25 @@ func checkGroups(t *testing.T, name string, got []string, want [][]string) {
 	}
 	if total != len(got) {
 		t.Fatalf("%s: got %v, want groups %v", name, got, want)
+	}
+}
+
+func TestListStocksCount(t *testing.T) {
+	ctx := t.Context()
+	s, conn := testService(t)
+	for _, symbol := range []string{"US.AAPL", "SH.600519"} {
+		testStock(t, conn, symbol)
+	}
+	rows, total, err := s.ListStocks(ctx, &model.ListStocksRequest{Count: true})
+	if err != nil || len(rows) != 2 || total != 2 {
+		t.Fatalf("counted list: %d rows, total %d, err %v", len(rows), total, err)
+	}
+	rows, total, err = s.ListStocks(ctx, &model.ListStocksRequest{})
+	if err != nil || len(rows) != 2 || total != 0 {
+		t.Fatalf("uncounted list: %d rows, total %d, err %v", len(rows), total, err)
+	}
+	rows, total, err = s.ListStocks(ctx, &model.ListStocksRequest{Count: true, Page: 2, PageSize: 1})
+	if err != nil || len(rows) != 1 || total != 2 {
+		t.Fatalf("paged list: %d rows, total %d, err %v", len(rows), total, err)
 	}
 }

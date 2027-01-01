@@ -12,7 +12,9 @@ import (
 
 	"github.com/51open-net/stocknest/internal/config"
 	"github.com/51open-net/stocknest/internal/module/market"
+	"github.com/51open-net/stocknest/internal/module/market/model"
 	"github.com/51open-net/stocknest/internal/module/user"
+	usermodel "github.com/51open-net/stocknest/internal/module/user/model"
 )
 
 func TestMonitorHTTP(t *testing.T) {
@@ -32,9 +34,7 @@ func TestMonitorHTTP(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/stocknest.market.v1.MarketService/"+method, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		if name != "" {
-			session := user.Session{}
-			session.User.ID = 7
-			session.User.Username = name
+			session := user.Session{User: &usermodel.User{ID: 7, Username: name}}
 			users.EXPECT().Current(gomock.Any(), "session").Return(session, nil)
 			r.AddCookie(&http.Cookie{Name: "stocknest_session", Value: "session"})
 		}
@@ -55,16 +55,16 @@ func TestMonitorHTTP(t *testing.T) {
 			check("reader", method, 403)
 		}
 	}
-	markets.EXPECT().StockStatus(gomock.Any(), "")
+	markets.EXPECT().StockStatus(gomock.Any(), &model.ListStockCollectionStatusRequest{})
 	check("reader", "ListStockCollectionStatus", 200)
-	markets.EXPECT().StockStatus(gomock.Any(), "")
+	markets.EXPECT().StockStatus(gomock.Any(), &model.ListStockCollectionStatusRequest{})
 	check("ops", "ListStockCollectionStatus", 200)
-	markets.EXPECT().StockStatus(gomock.Any(), "-latest").Return(nil, market.ErrSort)
+	markets.EXPECT().StockStatus(gomock.Any(), &model.ListStockCollectionStatusRequest{SortBy: "-latest"}).Return(nil, 0, market.ErrSort)
 	request("reader", "ListStockCollectionStatus", `{"sortBy":"-latest"}`, http.StatusBadRequest)
 	markets.EXPECT().CollectionOverview(gomock.Any())
 	check("ops", "GetCollectionOverview", 200)
 	request("ops", "ListTaskRuns", `{"pageSize":12}`, http.StatusBadRequest)
-	markets.EXPECT().ListTaskRuns(gomock.Any(), market.RunQuery{Page: 2, PageSize: 10}).Return(nil, int64(10), nil)
+	markets.EXPECT().ListTaskRuns(gomock.Any(), &model.ListTaskRunsRequest{Page: 2, PageSize: 10}).Return(nil, 10, nil)
 	body := request("ops", "ListTaskRuns", `{"page":2,"pageSize":10}`, http.StatusOK)
 	if !strings.Contains(body, `"total":"10"`) {
 		t.Fatalf("missing filtered total: %s", body)

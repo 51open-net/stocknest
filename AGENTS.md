@@ -40,7 +40,8 @@ as in `user` and `market`.
 
 - Define the `Service` interface, shared errors, and service input and result
   types in the module root's `service.go`. Define DAO interfaces in `dao.go`.
-  Keep the root package independent of the implementation subpackages.
+  Keep the root package independent of the implementation subpackages. List
+  request structs live in `model/` beside the model they select.
 - Put persistence models in `model/` and database operations and migrations
   in `dao/`. DAO constructors return the module's DAO interfaces.
 - Define a focused `<Model>DAO` interface for each persisted model. Put its
@@ -77,6 +78,12 @@ as in `user` and `market`.
   express.
 - Sort on the server. The request carries the order and the response rows are
   returned in that order, so the frontend must not re-sort the list.
+- Return the models a service reads from the database as pointers, for example
+  `[]*model.Quote`, `[]*model.MinuteKLine`, and `market.KLines.Hours` as
+  `[]*model.HourKLine`. Copying struct values duplicates every row. The
+  transaction scope in `market.KLineTx` follows the same rule. Keep value
+  slices for payloads the service builds for a write, such as provider quotes
+  and minute bars.
 
 ```go
 func (s *Service) ListStocks(ctx context.Context, req market.ListStocksRequest) ([]*model.Stock, error) {
@@ -88,6 +95,18 @@ func (s *Service) ListStocks(ctx context.Context, req market.ListStocksRequest) 
 }
 ```
 
+## List Requests
+
+- List service methods take a `*model.<Name>Request` and return the rows plus
+  the total count: `([]*model.<Model>, int, error)`.
+- The request carries a `Count bool`. The service counts the matching rows only
+  when it is true and returns 0 otherwise, so callers that render a whole list
+  skip the extra query.
+- Requests that page carry `Page` and `PageSize`. A `PageSize` of zero returns
+  every matching row, and the transport layer applies the API defaults.
+- A list that does not select a persisted model, such as the collection status
+  list, keeps its rows in the module root and follows the same request shape.
+
 ## Sorting Contract
 
 - List requests take a `sortBy` string: a comma-separated field list such as
@@ -98,7 +117,9 @@ func (s *Service) ListStocks(ctx context.Context, req market.ListStocksRequest) 
   reaches SQL with an unknown column.
 - List the sortable fields in `model/` beside the model, for example
   `model.StockSortFields`. Use a select alias when a client-facing name differs
-  from a column, so requests can name the alias directly.
+  from a column, so requests can name the alias directly. Lists that are not
+  backed by a persisted model keep their field list beside the type, for
+  example `market.StatusSortFields`.
 - Only the requested fields order the result. Rows that tie on every requested
   field keep the database order, so list the extra fields explicitly instead of
   relying on an implicit tie-breaker.

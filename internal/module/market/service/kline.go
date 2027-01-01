@@ -9,6 +9,7 @@ import (
 
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
+	"github.com/51open-net/stocknest/pkg/db"
 )
 
 // RunKLineSync works independently of network polling, including lunch breaks
@@ -63,7 +64,7 @@ func (s *Service) settleBatch(ctx context.Context, last *settlement, now time.Ti
 	if !cutoff.Truncate(time.Hour).After(last.cutoff) && maps.Equal(last.closed, closed) {
 		return nil
 	}
-	stocks, err := s.minutes.MinuteStocks(ctx)
+	stocks, err := s.stocks.Find(ctx, nil, db.WithWhere("id IN (SELECT stock_id FROM market_kline_minute)"))
 	if err != nil {
 		return err
 	}
@@ -153,12 +154,12 @@ func (s *Service) stockDay(ctx context.Context, input, date string, now time.Tim
 }
 
 // GetMinutes reads stored minutes in chronological order for one exchange-local date.
-func (s *Service) GetMinutes(ctx context.Context, input, date string) ([]model.MinuteKLine, error) {
+func (s *Service) GetMinutes(ctx context.Context, input, date string) ([]*model.MinuteKLine, error) {
 	day, err := s.stockDay(ctx, input, date, time.Now())
 	if err != nil {
 		return nil, err
 	}
-	var rows []model.MinuteKLine
+	var rows []*model.MinuteKLine
 	err = s.minutes.WithKLines(ctx, false, func(tx market.KLineTx) error {
 		var err error
 		rows, err = tx.Minutes(day.StockID, day.Start, day.End)
@@ -227,6 +228,6 @@ func readKLines(tx market.KLineTx, day market.TradingDay, now time.Time) (market
 	if err != nil {
 		return result, err
 	}
-	provisional := model.DayKLine(line)
+	provisional := model.DayKLine(*line)
 	return market.KLines{Hours: hours, Day: &provisional}, nil
 }

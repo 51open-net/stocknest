@@ -32,7 +32,7 @@ func (s *AuthService) Login(ctx context.Context, request *authv1.LoginRequest) (
 		return nil, connect.NewError(connect.CodeInternal, "login failed")
 	}
 	setSessionCookie(ctx, session)
-	return &authv1.LoginResponse{User: &authv1.User{Username: session.User.Username}}, nil
+	return &authv1.LoginResponse{User: &authv1.User{Username: sessionUsername(session)}}, nil
 }
 
 func (s *AuthService) CurrentSession(ctx context.Context, _ *authv1.CurrentSessionRequest) (*authv1.CurrentSessionResponse, error) {
@@ -43,7 +43,7 @@ func (s *AuthService) CurrentSession(ctx context.Context, _ *authv1.CurrentSessi
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "session lookup failed")
 	}
-	return &authv1.CurrentSessionResponse{User: &authv1.User{Username: session.User.Username}}, nil
+	return &authv1.CurrentSessionResponse{User: &authv1.User{Username: sessionUsername(session)}}, nil
 }
 
 func (s *AuthService) Logout(ctx context.Context, _ *authv1.LogoutRequest) (*authv1.LogoutResponse, error) {
@@ -92,7 +92,23 @@ func currentUserID(ctx context.Context, users user.Service) (int64, error) {
 	if err != nil {
 		return 0, connect.NewError(connect.CodeUnauthenticated, "登录已失效，请重新登录")
 	}
-	return session.User.ID, nil
+	return sessionUserID(session), nil
+}
+
+// sessionUserID returns the account ID carried by a session.
+func sessionUserID(session user.Session) int64 {
+	if session.User == nil {
+		return 0
+	}
+	return session.User.ID
+}
+
+// sessionUsername returns the account name carried by a session.
+func sessionUsername(session user.Session) string {
+	if session.User == nil {
+		return ""
+	}
+	return session.User.Username
 }
 
 func requestCookie(ctx context.Context) string {

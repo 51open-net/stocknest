@@ -28,6 +28,19 @@ type TaskRunFilter struct {
 	Started      db.F[string]
 }
 
+// ListTaskRunsRequest selects the execution records to return.
+type ListTaskRunsRequest struct {
+	Task, Status, Symbol string
+	// Start and End are Unix milliseconds.
+	Start, End int64
+	// Page and PageSize select a page of rows. A PageSize of zero returns
+	// every matching row.
+	Page     int
+	PageSize int
+	// Count asks for the total number of matching rows.
+	Count bool
+}
+
 type TaskItem struct {
 	ID                int64     `gorm:"primaryKey"`
 	RunID             int64     `gorm:"index:idx_run_symbol,priority:1"`

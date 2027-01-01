@@ -43,3 +43,13 @@ type QuoteFilter struct {
 	Symbol   db.F[string]
 	OpenTime db.F[string]
 }
+
+// ListQuotesRequest selects the quote rows to return.
+type ListQuotesRequest struct {
+	// Count asks for the total number of matching rows.
+	Count bool
+	// Page and PageSize select a page of rows. A PageSize of zero returns
+	// every matching row.
+	Page     int
+	PageSize int
+}

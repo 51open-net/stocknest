@@ -67,12 +67,26 @@ func New(i do.Injector) (market.Service, error) {
 }
 
 // ListStocks returns the shared catalog in the order selected by the request.
-func (s *Service) ListStocks(ctx context.Context, req market.ListStocksRequest) ([]*model.Stock, error) {
-	return s.stocks.Find(ctx, nil,
+func (s *Service) ListStocks(ctx context.Context, req *model.ListStocksRequest) ([]*model.Stock, int, error) {
+	opts := []db.Option{
 		db.WithField("market_stocks.*, market_exchanges.name AS market, market_stocks.collection_enabled AS collection"),
 		db.WithJoin("LEFT JOIN market_exchanges ON market_exchanges.id = market_stocks.exchange_id"),
 		db.WithOrder(req.SortBy, model.StockSortFields),
-	)
+	}
+	opts = append(opts, listPaging(req.Page, req.PageSize)...)
+	rows, err := s.stocks.Find(ctx, nil, opts...)
+	if err != nil {
+		return nil, 0, err
+	}
+	total := 0
+	if req.Count {
+		count, err := s.stocks.Count(ctx, nil)
+		if err != nil {
+			return nil, 0, err
+		}
+		total = int(count)
+	}
+	return rows, total, nil
 }
 
 // PreviewStock returns the existing stock or an unsaved provider result with ID zero.
@@ -147,8 +161,29 @@ func (s *Service) findStock(ctx context.Context, symbol string) (*model.Stock, e
 	return stock, nil
 }
 
-func (s *Service) ListQuotes(ctx context.Context) ([]model.Quote, error) {
-	return s.quotes.Latest(ctx)
+// ListQuotes returns the newest snapshot of every stock in the catalog.
+func (s *Service) ListQuotes(ctx context.Context, req *model.ListQuotesRequest) ([]*model.Quote, int, error) {
+	join := db.WithJoin(`JOIN market_quotes AS q ON q.symbol = s.symbol AND q.open_time = (
+		SELECT MAX(h.open_time) FROM market_quotes AS h WHERE h.symbol = s.symbol
+	)`)
+	opts := []db.Option{
+		db.WithTable("market_stocks AS s"), db.WithField("q.*"), join,
+		db.WithOrder("-s.created_at,s.symbol", nil),
+	}
+	opts = append(opts, listPaging(req.Page, req.PageSize)...)
+	rows, err := s.quotes.Find(ctx, nil, opts...)
+	if err != nil {
+		return nil, 0, err
+	}
+	total := 0
+	if req.Count {
+		count, err := s.quotes.Count(ctx, nil, db.WithTable("market_stocks AS s"), join)
+		if err != nil {
+			return nil, 0, err
+		}
+		total = int(count)
+	}
+	return rows, total, nil
 }
 
 func (s *Service) stockForQuote(ctx context.Context, q model.Quote) (*model.Stock, error) {

@@ -18,8 +18,23 @@ import (
 
 var exchangeCode = regexp.MustCompile("^[A-Z][A-Z0-9]{1,11}$")
 
-func (s *Service) ListExchanges(ctx context.Context) ([]*model.Exchange, error) {
-	return s.exchanges.Find(ctx, nil, db.WithOrder("code", nil))
+// ListExchanges returns the configured markets in code order.
+func (s *Service) ListExchanges(ctx context.Context, req *model.ListExchangesRequest) ([]*model.Exchange, int, error) {
+	opts := []db.Option{db.WithOrder("code", nil)}
+	opts = append(opts, listPaging(req.Page, req.PageSize)...)
+	rows, err := s.exchanges.Find(ctx, nil, opts...)
+	if err != nil {
+		return nil, 0, err
+	}
+	total := 0
+	if req.Count {
+		count, err := s.exchanges.Count(ctx, nil)
+		if err != nil {
+			return nil, 0, err
+		}
+		total = int(count)
+	}
+	return rows, total, nil
 }
 
 func (s *Service) AddExchange(ctx context.Context, e model.Exchange) (*model.Exchange, error) {
@@ -193,7 +208,7 @@ func parseSessions(rows []model.TradingSession) ([]session, error) {
 }
 
 func (s *Service) schedules(ctx context.Context) (schedules, error) {
-	rows, err := s.ListExchanges(ctx)
+	rows, _, err := s.ListExchanges(ctx, &model.ListExchangesRequest{})
 	if err != nil {
 		return nil, err
 	}

@@ -15,7 +15,7 @@ var (
 
 type Session struct {
 	ID        string
-	User      model.User
+	User      *model.User
 	ExpiresAt time.Time
 }
 

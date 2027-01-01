@@ -70,7 +70,9 @@ type ListStocksRequest struct {
 	// Comma-separated sort fields, for example "collection,-market". A leading
 	// "-" orders descending. Supported fields: symbol, market, collection.
 	// Empty keeps the default order.
-	SortBy        string `protobuf:"bytes,1,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
+	SortBy string `protobuf:"bytes,1,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
+	// Count asks the service to report the total number of matching rows.
+	Count         bool `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -112,9 +114,18 @@ func (x *ListStocksRequest) GetSortBy() string {
 	return ""
 }
 
+func (x *ListStocksRequest) GetCount() bool {
+	if x != nil {
+		return x.Count
+	}
+	return false
+}
+
 type ListStocksResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Stocks        []*Stock               `protobuf:"bytes,1,rep,name=stocks,proto3" json:"stocks,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Stocks []*Stock               `protobuf:"bytes,1,rep,name=stocks,proto3" json:"stocks,omitempty"`
+	// Total is the number of matching rows, reported when the request asks for it.
+	Total         int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -154,6 +165,13 @@ func (x *ListStocksResponse) GetStocks() []*Stock {
 		return x.Stocks
 	}
 	return nil
+}
+
+func (x *ListStocksResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type Stock struct {
@@ -926,7 +944,9 @@ func (x *SetStockCollectionRequest) GetEnabled() bool {
 }
 
 type ListQuotesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Count asks the service to report the total number of matching rows.
+	Count         bool `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -961,9 +981,18 @@ func (*ListQuotesRequest) Descriptor() ([]byte, []int) {
 	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{16}
 }
 
+func (x *ListQuotesRequest) GetCount() bool {
+	if x != nil {
+		return x.Count
+	}
+	return false
+}
+
 type ListQuotesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Quotes        []*Quote               `protobuf:"bytes,1,rep,name=quotes,proto3" json:"quotes,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Quotes []*Quote               `protobuf:"bytes,1,rep,name=quotes,proto3" json:"quotes,omitempty"`
+	// Total is the number of matching rows, reported when the request asks for it.
+	Total         int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1003,6 +1032,13 @@ func (x *ListQuotesResponse) GetQuotes() []*Quote {
 		return x.Quotes
 	}
 	return nil
+}
+
+func (x *ListQuotesResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type Quote struct {
@@ -1436,7 +1472,9 @@ func (x *SetTradingHoursResponse) GetBackupSources() []string {
 }
 
 type ListExchangesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Count asks the service to report the total number of matching rows.
+	Count         bool `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1471,9 +1509,18 @@ func (*ListExchangesRequest) Descriptor() ([]byte, []int) {
 	return file_stocknest_market_v1_market_proto_rawDescGZIP(), []int{23}
 }
 
+func (x *ListExchangesRequest) GetCount() bool {
+	if x != nil {
+		return x.Count
+	}
+	return false
+}
+
 type ListExchangesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Exchanges     []*Exchange            `protobuf:"bytes,1,rep,name=exchanges,proto3" json:"exchanges,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Exchanges []*Exchange            `protobuf:"bytes,1,rep,name=exchanges,proto3" json:"exchanges,omitempty"`
+	// Total is the number of matching rows, reported when the request asks for it.
+	Total         int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1513,6 +1560,13 @@ func (x *ListExchangesResponse) GetExchanges() []*Exchange {
 		return x.Exchanges
 	}
 	return nil
+}
+
+func (x *ListExchangesResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type AddExchangeRequest struct {
@@ -1829,14 +1883,16 @@ func (x *ScheduleStatus) GetTimeline() []*TaskRun {
 }
 
 type ListTaskRunsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Task          string                 `protobuf:"bytes,1,opt,name=task,proto3" json:"task,omitempty"`
-	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
-	Symbol        string                 `protobuf:"bytes,3,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	Start         int64                  `protobuf:"varint,4,opt,name=start,proto3" json:"start,omitempty"`
-	End           int64                  `protobuf:"varint,5,opt,name=end,proto3" json:"end,omitempty"`
-	Page          int32                  `protobuf:"varint,6,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,7,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Task     string                 `protobuf:"bytes,1,opt,name=task,proto3" json:"task,omitempty"`
+	Status   string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Symbol   string                 `protobuf:"bytes,3,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	Start    int64                  `protobuf:"varint,4,opt,name=start,proto3" json:"start,omitempty"`
+	End      int64                  `protobuf:"varint,5,opt,name=end,proto3" json:"end,omitempty"`
+	Page     int32                  `protobuf:"varint,6,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,7,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Count asks the service to report the total number of matching rows.
+	Count         bool `protobuf:"varint,8,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1918,6 +1974,13 @@ func (x *ListTaskRunsRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *ListTaskRunsRequest) GetCount() bool {
+	if x != nil {
+		return x.Count
+	}
+	return false
 }
 
 type ListTaskRunsResponse struct {
@@ -2345,7 +2408,9 @@ type ListStockCollectionStatusRequest struct {
 	// Comma-separated sort fields, for example "status,-latest". A leading "-"
 	// orders descending. Supported fields: symbol, status, attempt, success,
 	// latest, failures. Empty orders by status severity.
-	SortBy        string `protobuf:"bytes,1,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
+	SortBy string `protobuf:"bytes,1,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
+	// Count asks the service to report the total number of matching rows.
+	Count         bool `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2387,10 +2452,19 @@ func (x *ListStockCollectionStatusRequest) GetSortBy() string {
 	return ""
 }
 
+func (x *ListStockCollectionStatusRequest) GetCount() bool {
+	if x != nil {
+		return x.Count
+	}
+	return false
+}
+
 type ListStockCollectionStatusResponse struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Admin         bool                     `protobuf:"varint,1,opt,name=admin,proto3" json:"admin,omitempty"`
-	Stocks        []*StockCollectionStatus `protobuf:"bytes,2,rep,name=stocks,proto3" json:"stocks,omitempty"`
+	state  protoimpl.MessageState   `protogen:"open.v1"`
+	Admin  bool                     `protobuf:"varint,1,opt,name=admin,proto3" json:"admin,omitempty"`
+	Stocks []*StockCollectionStatus `protobuf:"bytes,2,rep,name=stocks,proto3" json:"stocks,omitempty"`
+	// Total is the number of matching rows, reported when the request asks for it.
+	Total         int32 `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2437,6 +2511,13 @@ func (x *ListStockCollectionStatusResponse) GetStocks() []*StockCollectionStatus
 		return x.Stocks
 	}
 	return nil
+}
+
+func (x *ListStockCollectionStatusResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type StockCollectionStatus struct {
@@ -2841,11 +2922,13 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\n" +
 	" stocknest/market/v1/market.proto\x12\x13stocknest.market.v1\")\n" +
 	"\x0fAddStockRequest\x12\x16\n" +
-	"\x06symbol\x18\x01 \x01(\tR\x06symbol\",\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\"B\n" +
 	"\x11ListStocksRequest\x12\x17\n" +
-	"\asort_by\x18\x01 \x01(\tR\x06sortBy\"H\n" +
+	"\asort_by\x18\x01 \x01(\tR\x06sortBy\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\bR\x05count\"^\n" +
 	"\x12ListStocksResponse\x122\n" +
-	"\x06stocks\x18\x01 \x03(\v2\x1a.stocknest.market.v1.StockR\x06stocks\"~\n" +
+	"\x06stocks\x18\x01 \x03(\v2\x1a.stocknest.market.v1.StockR\x06stocks\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\"~\n" +
 	"\x05Stock\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2897,10 +2980,12 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1d\n" +
 	"\aenabled\x18\x02 \x01(\bH\x00R\aenabled\x88\x01\x01B\n" +
 	"\n" +
-	"\b_enabled\"\x13\n" +
-	"\x11ListQuotesRequest\"H\n" +
+	"\b_enabled\")\n" +
+	"\x11ListQuotesRequest\x12\x14\n" +
+	"\x05count\x18\x01 \x01(\bR\x05count\"^\n" +
 	"\x12ListQuotesResponse\x122\n" +
-	"\x06quotes\x18\x01 \x03(\v2\x1a.stocknest.market.v1.QuoteR\x06quotes\"\xa2\x02\n" +
+	"\x06quotes\x18\x01 \x03(\v2\x1a.stocknest.market.v1.QuoteR\x06quotes\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\"\xa2\x02\n" +
 	"\x05Quote\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2937,10 +3022,12 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\ttime_zone\x18\x03 \x01(\tR\btimeZone\x12?\n" +
 	"\bsessions\x18\x04 \x03(\v2#.stocknest.market.v1.TradingSessionR\bsessions\x12%\n" +
 	"\x0eprimary_source\x18\x05 \x01(\tR\rprimarySource\x12%\n" +
-	"\x0ebackup_sources\x18\x06 \x03(\tR\rbackupSources\"\x16\n" +
-	"\x14ListExchangesRequest\"T\n" +
+	"\x0ebackup_sources\x18\x06 \x03(\tR\rbackupSources\",\n" +
+	"\x14ListExchangesRequest\x12\x14\n" +
+	"\x05count\x18\x01 \x01(\bR\x05count\"j\n" +
 	"\x15ListExchangesResponse\x12;\n" +
-	"\texchanges\x18\x01 \x03(\v2\x1d.stocknest.market.v1.ExchangeR\texchanges\"\xe8\x01\n" +
+	"\texchanges\x18\x01 \x03(\v2\x1d.stocknest.market.v1.ExchangeR\texchanges\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\"\xe8\x01\n" +
 	"\x12AddExchangeRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -2967,7 +3054,7 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\x04next\x18\x05 \x01(\x03R\x04next\x12!\n" +
 	"\flast_success\x18\x06 \x01(\x03R\vlastSuccess\x120\n" +
 	"\x04last\x18\a \x01(\v2\x1c.stocknest.market.v1.TaskRunR\x04last\x128\n" +
-	"\btimeline\x18\b \x03(\v2\x1c.stocknest.market.v1.TaskRunR\btimeline\"\xb2\x01\n" +
+	"\btimeline\x18\b \x03(\v2\x1c.stocknest.market.v1.TaskRunR\btimeline\"\xc8\x01\n" +
 	"\x13ListTaskRunsRequest\x12\x12\n" +
 	"\x04task\x18\x01 \x01(\tR\x04task\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n" +
@@ -2975,7 +3062,8 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\x05start\x18\x04 \x01(\x03R\x05start\x12\x10\n" +
 	"\x03end\x18\x05 \x01(\x03R\x03end\x12\x12\n" +
 	"\x04page\x18\x06 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\a \x01(\x05R\bpageSize\"^\n" +
+	"\tpage_size\x18\a \x01(\x05R\bpageSize\x12\x14\n" +
+	"\x05count\x18\b \x01(\bR\x05count\"^\n" +
 	"\x14ListTaskRunsResponse\x120\n" +
 	"\x04runs\x18\x01 \x03(\v2\x1c.stocknest.market.v1.TaskRunR\x04runs\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\"#\n" +
@@ -3012,12 +3100,14 @@ const file_stocknest_market_v1_market_proto_rawDesc = "" +
 	"\amessage\x18\b \x01(\tR\amessage\x12\x1a\n" +
 	"\bfallback\x18\t \x01(\tR\bfallback\x12\x18\n" +
 	"\aattempt\x18\n" +
-	" \x01(\x03R\aattempt\";\n" +
+	" \x01(\x03R\aattempt\"Q\n" +
 	" ListStockCollectionStatusRequest\x12\x17\n" +
-	"\asort_by\x18\x01 \x01(\tR\x06sortBy\"}\n" +
+	"\asort_by\x18\x01 \x01(\tR\x06sortBy\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\bR\x05count\"\x93\x01\n" +
 	"!ListStockCollectionStatusResponse\x12\x14\n" +
 	"\x05admin\x18\x01 \x01(\bR\x05admin\x12B\n" +
-	"\x06stocks\x18\x02 \x03(\v2*.stocknest.market.v1.StockCollectionStatusR\x06stocks\"\xc3\x01\n" +
+	"\x06stocks\x18\x02 \x03(\v2*.stocknest.market.v1.StockCollectionStatusR\x06stocks\x12\x14\n" +
+	"\x05total\x18\x03 \x01(\x05R\x05total\"\xc3\x01\n" +
 	"\x15StockCollectionStatus\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +

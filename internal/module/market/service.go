@@ -23,17 +23,8 @@ var (
 	ErrSort           = errors.New("invalid sort")
 )
 
-// Sort fields accepted by stock list queries.
-const (
-	SortSymbol     = "symbol"
-	SortMarket     = "market"
-	SortCollection = "collection"
-	SortStatus     = "status"
-	SortAttempt    = "attempt"
-	SortSuccess    = "success"
-	SortLatest     = "latest"
-	SortFailures   = "failures"
-)
+// StatusSortFields lists the fields that collection status lists can order by.
+var StatusSortFields = []string{"symbol", "status", "attempt", "success", "latest", "failures"}
 
 // SortField selects one field and the direction it orders results in.
 type SortField struct {
@@ -94,7 +85,7 @@ type KLineAggregator interface {
 
 // KLines includes stored lines and provisional lines with ID zero.
 type KLines struct {
-	Hours []model.HourKLine
+	Hours []*model.HourKLine
 	Day   *model.DayKLine
 }
 
@@ -104,10 +95,10 @@ type KLines struct {
 type Service interface {
 	RunMonitor(context.Context, *slog.Logger, bool)
 	CollectionOverview(context.Context) (Overview, error)
-	ListTaskRuns(context.Context, RunQuery) ([]*model.TaskRun, int64, error)
+	ListTaskRuns(context.Context, *model.ListTaskRunsRequest) ([]*model.TaskRun, int, error)
 	GetTaskRun(context.Context, int64) (*model.TaskRun, []*model.TaskItem, error)
-	StockStatus(context.Context, string) ([]StockStatus, error)
-	ListExchanges(ctx context.Context) ([]*model.Exchange, error)
+	StockStatus(context.Context, *model.ListStockCollectionStatusRequest) ([]StockStatus, int, error)
+	ListExchanges(ctx context.Context, req *model.ListExchangesRequest) ([]*model.Exchange, int, error)
 	AddExchange(ctx context.Context, exchange model.Exchange) (*model.Exchange, error)
 	SetTradingHours(ctx context.Context, code string, sessions []model.TradingSession) (*model.Exchange, error)
 	SetExchangeSettings(ctx context.Context, code string, sessions []model.TradingSession, primarySource string, backupSources []string) (*model.Exchange, error)
@@ -115,26 +106,14 @@ type Service interface {
 	SearchStocks(ctx context.Context, name string) ([]StockMatch, error)
 	AddStock(ctx context.Context, input string) (*model.Stock, error)
 	DeleteStock(ctx context.Context, input string) error
-	ListStocks(ctx context.Context, req ListStocksRequest) ([]*model.Stock, error)
+	ListStocks(ctx context.Context, req *model.ListStocksRequest) ([]*model.Stock, int, error)
 	SetStockCollection(ctx context.Context, symbol string, enabled bool) (*model.Stock, error)
-	ListQuotes(ctx context.Context) ([]model.Quote, error)
+	ListQuotes(ctx context.Context, req *model.ListQuotesRequest) ([]*model.Quote, int, error)
 	PullMinutes(ctx context.Context, userID int64, input string, start, end time.Time) ([]MinuteResult, error)
 	RunMinuteSync(ctx context.Context, logger *slog.Logger)
 	RunKLineSync(ctx context.Context, logger *slog.Logger)
-	GetMinutes(ctx context.Context, symbol, date string) ([]model.MinuteKLine, error)
+	GetMinutes(ctx context.Context, symbol, date string) ([]*model.MinuteKLine, error)
 	GetKLines(ctx context.Context, symbol, date string) (KLines, error)
-}
-
-// ListStocksRequest selects the order of the shared stock catalog.
-type ListStocksRequest struct {
-	// SortBy is a comma-separated field list such as "collection,-market".
-	// A leading "-" orders descending and unsupported fields are ignored.
-	SortBy string
-}
-
-type RunQuery struct {
-	Task, Status, Symbol       string
-	Start, End, Page, PageSize int64
 }
 
 type Overview struct {

@@ -37,6 +37,26 @@ func (m *MockExchangeDAO) EXPECT() *MockExchangeDAOMockRecorder {
 	return m.recorder
 }
 
+// Count mocks base method.
+func (m *MockExchangeDAO) Count(arg0 context.Context, arg1 *model.ExchangeFilter, arg2 ...db.Option) (int64, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Count", varargs...)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Count indicates an expected call of Count.
+func (mr *MockExchangeDAOMockRecorder) Count(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Count", reflect.TypeOf((*MockExchangeDAO)(nil).Count), varargs...)
+}
+
 // Create mocks base method.
 func (m *MockExchangeDAO) Create(arg0 context.Context, arg1 *model.Exchange, arg2 ...db.Option) error {
 	m.ctrl.T.Helper()
@@ -153,6 +173,26 @@ func (m *MockStockDAO) EXPECT() *MockStockDAOMockRecorder {
 	return m.recorder
 }
 
+// Count mocks base method.
+func (m *MockStockDAO) Count(arg0 context.Context, arg1 *model.StockFilter, arg2 ...db.Option) (int64, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Count", varargs...)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Count indicates an expected call of Count.
+func (mr *MockStockDAOMockRecorder) Count(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Count", reflect.TypeOf((*MockStockDAO)(nil).Count), varargs...)
+}
+
 // Create mocks base method.
 func (m *MockStockDAO) Create(arg0 context.Context, arg1 *model.Stock, arg2 ...db.Option) error {
 	m.ctrl.T.Helper()
@@ -265,19 +305,44 @@ func (m *MockQuoteDAO) EXPECT() *MockQuoteDAOMockRecorder {
 	return m.recorder
 }
 
-// Latest mocks base method.
-func (m *MockQuoteDAO) Latest(ctx context.Context) ([]model.Quote, error) {
+// Count mocks base method.
+func (m *MockQuoteDAO) Count(arg0 context.Context, arg1 *model.QuoteFilter, arg2 ...db.Option) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Latest", ctx)
-	ret0, _ := ret[0].([]model.Quote)
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Count", varargs...)
+	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// Latest indicates an expected call of Latest.
-func (mr *MockQuoteDAOMockRecorder) Latest(ctx interface{}) *gomock.Call {
+// Count indicates an expected call of Count.
+func (mr *MockQuoteDAOMockRecorder) Count(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Latest", reflect.TypeOf((*MockQuoteDAO)(nil).Latest), ctx)
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Count", reflect.TypeOf((*MockQuoteDAO)(nil).Count), varargs...)
+}
+
+// Find mocks base method.
+func (m *MockQuoteDAO) Find(arg0 context.Context, arg1 *model.QuoteFilter, arg2 ...db.Option) ([]*model.Quote, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Find", varargs...)
+	ret0, _ := ret[0].([]*model.Quote)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Find indicates an expected call of Find.
+func (mr *MockQuoteDAOMockRecorder) Find(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Find", reflect.TypeOf((*MockQuoteDAO)(nil).Find), varargs...)
 }
 
 // SaveQuotes mocks base method.
@@ -352,21 +417,6 @@ func (mr *MockMinuteKLineDAOMockRecorder) MinuteHours(ctx, stockID, since interf
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MinuteHours", reflect.TypeOf((*MockMinuteKLineDAO)(nil).MinuteHours), ctx, stockID, since)
 }
 
-// MinuteStocks mocks base method.
-func (m *MockMinuteKLineDAO) MinuteStocks(ctx context.Context) ([]*model.Stock, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "MinuteStocks", ctx)
-	ret0, _ := ret[0].([]*model.Stock)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// MinuteStocks indicates an expected call of MinuteStocks.
-func (mr *MockMinuteKLineDAOMockRecorder) MinuteStocks(ctx interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MinuteStocks", reflect.TypeOf((*MockMinuteKLineDAO)(nil).MinuteStocks), ctx)
-}
-
 // SaveMinutes mocks base method.
 func (m *MockMinuteKLineDAO) SaveMinutes(ctx context.Context, rows []model.MinuteKLine) error {
 	m.ctrl.T.Helper()
@@ -434,10 +484,10 @@ func (mr *MockKLineTxMockRecorder) Day(day interface{}) *gomock.Call {
 }
 
 // Hours mocks base method.
-func (m *MockKLineTx) Hours(day TradingDay) ([]model.HourKLine, error) {
+func (m *MockKLineTx) Hours(day TradingDay) ([]*model.HourKLine, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Hours", day)
-	ret0, _ := ret[0].([]model.HourKLine)
+	ret0, _ := ret[0].([]*model.HourKLine)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -449,10 +499,10 @@ func (mr *MockKLineTxMockRecorder) Hours(day interface{}) *gomock.Call {
 }
 
 // Minutes mocks base method.
-func (m *MockKLineTx) Minutes(stockID int64, start, end time.Time) ([]model.MinuteKLine, error) {
+func (m *MockKLineTx) Minutes(stockID int64, start, end time.Time) ([]*model.MinuteKLine, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Minutes", stockID, start, end)
-	ret0, _ := ret[0].([]model.MinuteKLine)
+	ret0, _ := ret[0].([]*model.MinuteKLine)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -478,7 +528,7 @@ func (mr *MockKLineTxMockRecorder) SaveDay(arg0 interface{}) *gomock.Call {
 }
 
 // SaveHours mocks base method.
-func (m *MockKLineTx) SaveHours(arg0 []model.HourKLine) error {
+func (m *MockKLineTx) SaveHours(arg0 []*model.HourKLine) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SaveHours", arg0)
 	ret0, _ := ret[0].(error)
@@ -571,6 +621,26 @@ func (m *MockTaskRunDAO) EXPECT() *MockTaskRunDAOMockRecorder {
 	return m.recorder
 }
 
+// Count mocks base method.
+func (m *MockTaskRunDAO) Count(arg0 context.Context, arg1 *model.TaskRunFilter, arg2 ...db.Option) (int64, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Count", varargs...)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Count indicates an expected call of Count.
+func (mr *MockTaskRunDAOMockRecorder) Count(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Count", reflect.TypeOf((*MockTaskRunDAO)(nil).Count), varargs...)
+}
+
 // Create mocks base method.
 func (m *MockTaskRunDAO) Create(arg0 context.Context, arg1 *model.TaskRun, arg2 ...db.Option) error {
 	m.ctrl.T.Helper()
@@ -637,22 +707,6 @@ func (m *MockTaskRunDAO) Finish(arg0 context.Context, arg1 *model.TaskRun, arg2 
 func (mr *MockTaskRunDAOMockRecorder) Finish(arg0, arg1, arg2 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Finish", reflect.TypeOf((*MockTaskRunDAO)(nil).Finish), arg0, arg1, arg2)
-}
-
-// List mocks base method.
-func (m *MockTaskRunDAO) List(arg0 context.Context, arg1 RunQuery) ([]*model.TaskRun, int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "List", arg0, arg1)
-	ret0, _ := ret[0].([]*model.TaskRun)
-	ret1, _ := ret[1].(int64)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// List indicates an expected call of List.
-func (mr *MockTaskRunDAOMockRecorder) List(arg0, arg1 interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockTaskRunDAO)(nil).List), arg0, arg1)
 }
 
 // Maintain mocks base method.
