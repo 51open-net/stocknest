@@ -35,7 +35,7 @@ func TestFutuFetchMinutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	privatePEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privateDER})
-	provider := NewFutu(nil, "test-api-key", string(privatePEM))
+	provider := NewFutu(nil, nil, "test-api-key", string(privatePEM))
 	provider.now = func() time.Time { return start }
 	client := &http.Client{Transport: futuTransport(func(req *http.Request) (*http.Response, error) {
 		if req.URL.Host != "webapi.futunn.com" || req.URL.Path != "/api/v1.0/quote/US.AAPL/history-kline" {
@@ -75,7 +75,7 @@ func TestFutuRequiresAPIKeyPrivateKey(t *testing.T) {
 		calls++
 		return nil, nil
 	})}
-	_, err := NewFutu(client, "test-api-key").FetchMinutes(t.Context(), &model.Stock{Symbol: "US.AAPL"}, time.Now(), time.Now().Add(time.Minute), 1)
+	_, err := NewFutu(client, nil, "test-api-key", "").FetchMinutes(t.Context(), &model.Stock{Symbol: "US.AAPL"}, time.Now(), time.Now().Add(time.Minute), 1)
 	if err == nil || calls != 0 {
 		t.Fatalf("err=%v calls=%d", err, calls)
 	}
@@ -103,7 +103,7 @@ func TestFutuSkipsUnsupportedExchange(t *testing.T) {
 		calls++
 		return nil, nil
 	})}
-	_, err := NewFutu(client).FetchMinutes(t.Context(), &model.Stock{Symbol: "JP.7203"}, time.Now(), time.Now().Add(time.Minute), 1)
+	_, err := NewFutu(client, nil, "", "").FetchMinutes(t.Context(), &model.Stock{Symbol: "JP.7203"}, time.Now(), time.Now().Add(time.Minute), 1)
 	if err == nil || calls != 0 {
 		t.Fatalf("err=%v calls=%d", err, calls)
 	}

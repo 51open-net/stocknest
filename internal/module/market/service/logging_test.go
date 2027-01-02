@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -144,6 +145,44 @@ func TestProviderFailuresKeepTheModuleError(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "fetch quotes failed") {
 		t.Fatalf("log record = %q", buf.String())
+	}
+}
+
+func TestQuoteFailuresRecordTheCause(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		want string
+	}{
+		{"no row", `v_sh600000="1~2~3";`, "quote row missing"},
+		{"unreadable row", `v_sh600519="a~b~c";`, "quote row unreadable"},
+		{"truncated row", `v_sh600519="a~b`, "quote row truncated"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			s := &Service{
+				client: &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
+					return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+				})},
+				logger: slog.New(slog.NewJSONHandler(&buf, nil)),
+			}
+			_, err := s.fetchQuote(t.Context(), "SH.600519")
+			if err == nil {
+				t.Fatal("error = nil, want the quote failure")
+			}
+			if !errors.Is(err, market.ErrUnavailable) {
+				t.Fatalf("error = %v, want %v", err, market.ErrUnavailable)
+			}
+			if !logging.IsLogged(err) {
+				t.Fatal("the failure was not recorded")
+			}
+			record := buf.String()
+			for _, want := range []string{tc.want, `"symbol":"SH.600519"`} {
+				if !strings.Contains(record, want) {
+					t.Fatalf("logs miss %q: %s", want, record)
+				}
+			}
+		})
 	}
 }
 

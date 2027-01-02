@@ -87,23 +87,72 @@ func (s *Service) fetch(ctx context.Context, symbols []string) (map[string]model
 		return nil, logging.Error(ctx, s.log(ctx), "decode quotes failed", fmt.Errorf("decode quotes: %w", err), "symbols", len(symbols))
 	}
 	quotes := make(map[string]model.Quote)
+	failures := make(map[string]error)
 	for line := range strings.SplitSeq(string(decoded), ";") {
 		key, data, ok := strings.Cut(strings.TrimSpace(line), `="`)
-		symbol, known := requested[key]
-		if !ok || !known || !strings.HasSuffix(data, `"`) {
+		if !ok {
 			continue
 		}
-		if quote, ok := parseQuote(symbol, strings.Split(strings.TrimSuffix(data, `"`), "~")); ok {
-			quotes[symbol] = quote
+		symbol, known := requested[key]
+		if !known {
+			continue
+		}
+		if !strings.HasSuffix(data, `"`) {
+			failures[symbol] = logging.Error(ctx, s.log(ctx), "quote row truncated", errors.New("the row ended before its closing quote"), "symbol", symbol, "provider", "tencent", "stage", "parse")
+			continue
+		}
+		quote, reason := parseQuote(symbol, strings.Split(strings.TrimSuffix(data, `"`), "~"))
+		if reason != nil {
+			failures[symbol] = logging.Error(ctx, s.log(ctx), "quote row unreadable", reason, "symbol", symbol, "provider", "tencent", "stage", "parse")
+			continue
+		}
+		quotes[symbol] = quote
+		delete(failures, symbol)
+	}
+	for _, symbol := range symbols {
+		if _, ok := quotes[symbol]; ok {
+			continue
+		}
+		if _, ok := failures[symbol]; ok {
+			continue
+		}
+		failures[symbol] = logging.Error(ctx, s.log(ctx), "quote row missing", errors.New("the provider returned no row for the symbol"), "symbol", symbol, "provider", "tencent", "stage", "lookup", "body", snippet(string(decoded)))
+	}
+	for _, symbol := range symbols {
+		if failure, ok := failures[symbol]; ok {
+			return quotes, failure
 		}
 	}
 	return quotes, nil
 }
 
-func parseQuote(symbol string, f []string) (model.Quote, bool) {
+// snippet keeps the beginning of a response body, so that a record shows what
+// the provider answered without carrying the whole body.
+func snippet(body string) string {
+	const limit = 200
+	body = strings.TrimSpace(body)
+	if len(body) <= limit {
+		return body
+	}
+	return body[:limit] + "..."
+}
+
+// parseQuote reads one quote row and returns the reason when the row cannot
+// be used, so that a caller reports why the quote is unavailable.
+func parseQuote(symbol string, f []string) (model.Quote, error) {
 	var empty model.Quote
-	if len(f) < 35 || strings.TrimSpace(f[1]) == "" || strings.ContainsRune(f[1], utf8.RuneError) || utf8.RuneCountInString(f[1]) > 128 {
-		return empty, false
+	if len(f) < 35 {
+		return empty, fmt.Errorf("the row held %d fields", len(f))
+	}
+	name := strings.TrimSpace(f[1])
+	if name == "" {
+		return empty, errors.New("the row held no name")
+	}
+	if strings.ContainsRune(f[1], utf8.RuneError) {
+		return empty, errors.New("the name was not valid text")
+	}
+	if utf8.RuneCountInString(f[1]) > 128 {
+		return empty, fmt.Errorf("the name held %d characters", utf8.RuneCountInString(f[1]))
 	}
 	code := f[2]
 	layout, currency := "20060102150405", "CNY"
@@ -115,27 +164,33 @@ func parseQuote(symbol string, f []string) (model.Quote, bool) {
 		layout, currency = time.DateTime, "USD"
 	}
 	if code != symbol[3:] {
-		return empty, false
+		return empty, fmt.Errorf("the row held the code %q", code)
 	}
 	at, err := time.ParseInLocation(layout, f[30], model.ExchangeZone(currency))
-	if err != nil || at.Unix() <= 0 {
-		return empty, false
+	if err != nil {
+		return empty, fmt.Errorf("the row held the invalid time %q", f[30])
+	}
+	if at.Unix() <= 0 {
+		return empty, fmt.Errorf("the row held the time %q", f[30])
 	}
 	for _, v := range []string{f[3], f[4], f[5], f[33], f[34], strings.TrimPrefix(f[32], "-")} {
 		if !decimal.MatchString(v) {
-			return empty, false
+			return empty, fmt.Errorf("the row held the invalid number %q", v)
 		}
 	}
-	if strings.Trim(f[3], "0.") == "" || !volume.MatchString(f[6]) {
-		return empty, false
+	if strings.Trim(f[3], "0.") == "" {
+		return empty, fmt.Errorf("the row held the price %q", f[3])
+	}
+	if !volume.MatchString(f[6]) {
+		return empty, fmt.Errorf("the row held the invalid volume %q", f[6])
 	}
 	units, _, _ := strings.Cut(f[6], ".")
 	n, err := strconv.ParseInt(units, 10, 64)
 	if err != nil {
-		return empty, false
+		return empty, fmt.Errorf("the row held the invalid volume %q", f[6])
 	}
 	return model.Quote{
 		Symbol: symbol, Name: f[1], Currency: currency, OpenTime: at.UTC(),
 		Price: f[3], PreviousClose: f[4], Open: f[5], High: f[33], Low: f[34], ChangePercent: f[32], Volume: n,
-	}, true
+	}, nil
 }

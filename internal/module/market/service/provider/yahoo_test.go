@@ -27,7 +27,7 @@ func TestYahooFetchMinutes(t *testing.T) {
 		body := `{"chart":{"result":[{"timestamp":[1751895000,1751895060,1751895120],"indicators":{"quote":[{"open":[120,121,null],"high":[121,122,null],"low":[119,120,null],"close":[120.5,121.5,null],"volume":[100,200,null]}]}}],"error":null}}`
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}
-	rows, err := NewYahoo(client).FetchMinutes(t.Context(), &model.Stock{ID: 7, Symbol: "US.AAPL"}, start, end, 1)
+	rows, err := NewYahoo(client, nil).FetchMinutes(t.Context(), &model.Stock{ID: 7, Symbol: "US.AAPL"}, start, end, 1)
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("rows=%+v err=%v", rows, err)
 	}
@@ -45,7 +45,7 @@ func TestYahooSkipsNonUS(t *testing.T) {
 		calls++
 		return nil, nil
 	})}
-	_, err := NewYahoo(client).FetchMinutes(t.Context(), &model.Stock{Symbol: "SH.600519"}, time.Now(), time.Now().Add(time.Minute), 1)
+	_, err := NewYahoo(client, nil).FetchMinutes(t.Context(), &model.Stock{Symbol: "SH.600519"}, time.Now(), time.Now().Add(time.Minute), 1)
 	if err == nil || calls != 0 {
 		t.Fatalf("err=%v calls=%d", err, calls)
 	}

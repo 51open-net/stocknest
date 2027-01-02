@@ -76,6 +76,7 @@ func New(i do.Injector) (market.Service, error) {
 		}
 		privateKey = string(contents)
 	}
+	moduleLogger := logger.With("module", "market")
 	return &Service{
 		runs: dao.NewTaskRunDao(conn), items: dao.NewTaskItemDao(conn), states: dao.NewTaskStateDao(conn),
 		instance: rand.Text()[:12], delay: cfg.Market.DelayMinutes, stale: cfg.Market.StaleMinutes,
@@ -84,8 +85,13 @@ func New(i do.Injector) (market.Service, error) {
 		quotes:    dao.NewQuoteDao(conn),
 		minutes:   dao.NewMinuteKLineDao(conn, KLineAggregator{}),
 		client:    client,
-		logger:    logger.With("module", "market"),
-		providers: []provider.Provider{provider.NewEastmoney(client), provider.NewFutu(client, cfg.Market.FutuAPIKey, privateKey), provider.NewYahoo(client), provider.NewTencent(client)},
+		logger:    moduleLogger,
+		providers: []provider.Provider{
+			provider.NewEastmoney(client, moduleLogger),
+			provider.NewFutu(client, moduleLogger, cfg.Market.FutuAPIKey, privateKey),
+			provider.NewYahoo(client, moduleLogger),
+			provider.NewTencent(client, moduleLogger),
+		},
 	}, nil
 }
 
@@ -228,7 +234,8 @@ func (s *Service) fetchQuote(ctx context.Context, symbol string) (model.Quote, e
 	}
 	q, ok := quotes[symbol]
 	if !ok {
-		return model.Quote{}, market.ErrUnavailable
+		return model.Quote{}, fmt.Errorf("%w: %w", market.ErrUnavailable,
+			logging.Error(ctx, s.log(ctx), "quote unavailable", fmt.Errorf("the provider returned no usable row"), "symbol", symbol, "provider", "tencent"))
 	}
 	return q, nil
 }

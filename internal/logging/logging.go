@@ -13,18 +13,25 @@ import (
 // Error records err at error level and returns an error that marks the failure
 // as recorded. The returned error keeps errors.Is and errors.As working, so
 // callers still match the sentinel errors of their module.
+//
+// A failure that another layer already recorded keeps its first record: the
+// layer that knows the cause writes it, and the layers above only pass it on.
 func Error(ctx context.Context, logger *slog.Logger, message string, err error, attrs ...any) error {
 	if err == nil {
 		return nil
+	}
+	if IsLogged(err) {
+		return err
 	}
 	resolve(logger).ErrorContext(ctx, message, append([]any{"error", err}, attrs...)...)
 	return &recorded{err: err}
 }
 
 // Record writes err at error level without changing the error the caller
-// returns. It suits failures that a caller reports as a business error.
+// returns. It suits failures that a caller reports as a business error. A
+// failure that another layer already recorded is not written again.
 func Record(ctx context.Context, logger *slog.Logger, message string, err error, attrs ...any) {
-	if err == nil {
+	if err == nil || IsLogged(err) {
 		return
 	}
 	resolve(logger).ErrorContext(ctx, message, append([]any{"error", err}, attrs...)...)

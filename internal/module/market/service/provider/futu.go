@@ -15,12 +15,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/51open-net/stocknest/internal/logging"
 	"github.com/51open-net/stocknest/internal/module/market"
 	"github.com/51open-net/stocknest/internal/module/market/model"
 )
@@ -32,19 +35,29 @@ type Futu struct {
 	signer crypto.Signer
 	keyErr error
 	now    func() time.Time
+	base
+	warned sync.Once
 }
 
 // NewFutu creates a Futu minute-bar provider.
-func NewFutu(client *http.Client, credentials ...string) *Futu {
-	apiKey, privateKey := "", ""
-	if len(credentials) > 0 {
-		apiKey = strings.TrimSpace(credentials[0])
-	}
-	if len(credentials) > 1 {
-		privateKey = credentials[1]
-	}
+func NewFutu(client *http.Client, logger *slog.Logger, apiKey, privateKey string) *Futu {
 	signer, err := parseFutuPrivateKey(privateKey)
-	return &Futu{client: clientOrDefault(client), apiKey: apiKey, signer: signer, keyErr: err, now: time.Now}
+	return &Futu{
+		client: clientOrDefault(client), apiKey: strings.TrimSpace(apiKey), signer: signer, keyErr: err,
+		now: time.Now, base: base{logger: providerLogger(logger, "futu"), name: "futu"},
+	}
+}
+
+// warnCredentials records the missing credentials once, because the source is
+// skipped for every stock until an operator configures it.
+func (p *Futu) warnCredentials(ctx context.Context) {
+	p.warned.Do(func() {
+		reason := p.keyErr
+		if reason == nil {
+			reason = errors.New("the provider has no API key")
+		}
+		logging.Warn(ctx, p.log(ctx), "futu source skipped", reason, "provider", p.name, "stage", "credentials")
+	})
 }
 
 func (p *Futu) Name() string { return "futu" }
@@ -76,12 +89,14 @@ func (p *Futu) FetchMinutes(ctx context.Context, stock *model.Stock, start, end 
 	if stock == nil {
 		return nil, market.ErrSymbol
 	}
+	symbol := stock.Symbol
 	if p.apiKey == "" || p.signer == nil || p.keyErr != nil {
+		p.warnCredentials(ctx)
 		return nil, market.ErrUnavailable
 	}
-	_, zone, _, ok := futuMarket(stock.Symbol)
+	_, zone, _, ok := futuMarket(symbol)
 	if !ok {
-		return nil, market.ErrUnavailable
+		return nil, p.skip(symbol, fmt.Errorf("the symbol is not listed by a supported market"))
 	}
 	if end.IsZero() {
 		end = time.Now()
@@ -105,30 +120,47 @@ func (p *Futu) FetchMinutes(ctx context.Context, stock *model.Stock, start, end 
 	endpoint := "https://webapi.futunn.com/api/v1.0/quote/" + url.PathEscape(stock.Symbol) + "/history-kline?" + query.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, err
+		return nil, p.failure(ctx, symbol, "request", fmt.Errorf("create request: %w", err))
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "StockNest/1.0")
 	if err := p.signRequest(req); err != nil {
-		return nil, market.ErrUnavailable
+		return nil, p.failure(ctx, symbol, "request", fmt.Errorf("sign request: %w", err))
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, p.failure(ctx, symbol, "request", fmt.Errorf("request minute data: %w", err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, market.ErrUnavailable
+		return nil, p.failure(ctx, symbol, "response", fmt.Errorf("minute HTTP status %d", resp.StatusCode))
 	}
 	var payload futuResponse
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&payload); err != nil || !futuSuccess(payload) {
-		return nil, market.ErrUnavailable
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&payload); err != nil {
+		return nil, p.failure(ctx, symbol, "decode", fmt.Errorf("decode response: %w", err))
+	}
+	if !futuSuccess(payload) {
+		return nil, p.failure(ctx, symbol, "response", fmt.Errorf("the provider returned code %d", futuCode(payload)))
 	}
 	lines := payload.Data.KLineList
 	if len(lines) == 0 {
 		lines = payload.Data.Klines
 	}
-	return parseFutuMinutes(stock.ID, lines, payload.Data.VolumePrecision, zone, start, end)
+	if len(lines) == 0 {
+		return nil, p.skip(symbol, fmt.Errorf("the response held no minute"))
+	}
+	return p.parseMinutes(ctx, symbol, stock.ID, lines, payload.Data.VolumePrecision, zone, start, end)
+}
+
+// futuCode returns the code the provider reported.
+func futuCode(payload futuResponse) int {
+	if payload.RetCode != nil {
+		return *payload.RetCode
+	}
+	if payload.Code != nil {
+		return *payload.Code
+	}
+	return -1
 }
 
 func parseFutuPrivateKey(value string) (crypto.Signer, error) {
@@ -211,39 +243,42 @@ func futuMarket(symbol string) (string, *time.Location, string, bool) {
 	}
 }
 
-func parseFutuMinutes(stockID int64, lines []futuKLine, volumePrecision int, zone *time.Location, start, end time.Time) ([]model.MinuteKLine, error) {
+func (p *Futu) parseMinutes(ctx context.Context, symbol string, stockID int64, lines []futuKLine, volumePrecision int, zone *time.Location, start, end time.Time) ([]model.MinuteKLine, error) {
 	var rows []model.MinuteKLine
 	var previous time.Time
 	for _, line := range lines {
 		at, err := futuTime(line.Time, firstRaw(line.TimeKey, line.Timestamp), zone)
 		if err != nil {
-			return nil, market.ErrUnavailable
+			return nil, p.failure(ctx, symbol, "parse", fmt.Errorf("the line held an invalid time: %w", err))
 		}
 		if at.Before(start) || at.After(end) {
 			continue
 		}
 		if !previous.IsZero() && !previous.Before(at) {
-			return nil, market.ErrUnavailable
+			return nil, p.failure(ctx, symbol, "parse", fmt.Errorf("the lines were not in time order at %s", at.Format(time.RFC3339)))
 		}
 		open, ok := futuDecimal(line.Open)
 		if !ok {
-			return nil, market.ErrUnavailable
+			return nil, p.failure(ctx, symbol, "parse", fmt.Errorf("the line held an invalid open price"))
 		}
 		high, ok := futuDecimal(line.High)
 		if !ok {
-			return nil, market.ErrUnavailable
+			return nil, p.failure(ctx, symbol, "parse", fmt.Errorf("the line held an invalid high price"))
 		}
 		low, ok := futuDecimal(line.Low)
 		if !ok {
-			return nil, market.ErrUnavailable
+			return nil, p.failure(ctx, symbol, "parse", fmt.Errorf("the line held an invalid low price"))
 		}
 		close, ok := futuDecimal(line.Close)
-		if !ok || strings.Trim(close, "0.") == "" {
-			return nil, market.ErrUnavailable
+		if !ok {
+			return nil, p.failure(ctx, symbol, "parse", fmt.Errorf("the line held an invalid close price"))
+		}
+		if strings.Trim(close, "0.") == "" {
+			return nil, p.failure(ctx, symbol, "parse", fmt.Errorf("the line held no close price"))
 		}
 		volume, ok := futuVolume(line.Volume, volumePrecision)
 		if !ok {
-			return nil, market.ErrUnavailable
+			return nil, p.failure(ctx, symbol, "parse", fmt.Errorf("the line held an invalid volume"))
 		}
 		rows = append(rows, model.MinuteKLine{
 			StockID: stockID, OpenTime: at.UTC(), Source: "futu", Close: close, Volume: volume,
@@ -252,7 +287,7 @@ func parseFutuMinutes(stockID int64, lines []futuKLine, volumePrecision int, zon
 		previous = at
 	}
 	if len(rows) == 0 {
-		return nil, market.ErrUnavailable
+		return nil, p.skip(symbol, fmt.Errorf("the response held no minute in the requested range"))
 	}
 	return rows, nil
 }

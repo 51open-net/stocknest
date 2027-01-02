@@ -91,8 +91,11 @@ func (s *Service) syncMinutes(ctx context.Context, stock *model.Stock, start, en
 		if (err == nil && len(rows) > 0) || ctx.Err() != nil || i == len(order)-1 {
 			break
 		}
-		if err != nil {
-			logging.Warn(ctx, s.log(ctx), "minute provider failed", "symbol", symbol, "provider", name, "error", err)
+		if err != nil && logging.IsLogged(err) {
+			// The provider recorded the cause; this record only states that the
+			// collection falls back to the next source. A source that merely had
+			// no data leaves no record.
+			logging.Warn(ctx, s.log(ctx), "minute provider fallback", "symbol", symbol, "provider", name, "reason", reason(err))
 		}
 		if result.FallbackReason == "" {
 			if err == nil {
